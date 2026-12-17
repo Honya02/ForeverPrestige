@@ -1593,9 +1593,11 @@ local function ImportNativeLegacyAchievements()
                     meta.name = type(achievementName) == "string" and achievementName or ("Legacy Challenge " .. key)
                     meta.description = type(description) == "string" and description or "Complete this native WoW Forever Legacy challenge."
                     meta.category = "Legacy"
-                    local categoryOK, categoryName = pcall(GetCategoryInfo, categoryID)
-                    if categoryOK and type(categoryName) == "string" and categoryName ~= "" then
-                        meta.category = "Legacy - " .. categoryName
+                    if type(GetCategoryInfo) == "function" then
+                        local categoryOK, categoryName = pcall(GetCategoryInfo, categoryID)
+                        if categoryOK and type(categoryName) == "string" and categoryName ~= "" then
+                            meta.category = "Legacy - " .. categoryName
+                        end
                     end
                     meta.completed = meta.completed or completed == true
                     ForeverPrestigeAccountDB.legacyAchievementMeta[key] = meta
