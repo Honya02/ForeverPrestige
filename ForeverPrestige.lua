@@ -307,12 +307,27 @@ local function GetNotificationSettings()
     return ForeverPrestigeDB.settings
 end
 
-local ACHIEVEMENT_SOUND_OPTIONS = {
-    -- soundName keeps the preview compatible with the legacy WoW client API.
-    { key = "ACHIEVEMENT", label = "Achievement", soundKitKey = "ACHIEVEMENT", soundName = "igMainMenuOpen" },
-    { key = "LEVELUP", label = "Level Up", soundKitKey = "LEVELUP", soundName = "LEVELUP" },
-    { key = "QUEST_COMPLETE", label = "Quest Complete", soundKitKey = "QUEST_COMPLETE", soundName = "QUESTCOMPLETE" },
-}
+local ACHIEVEMENT_SOUND_OPTIONS = {}
+
+local function BuildAchievementSoundOptions()
+    local options = {}
+    if type(SOUNDKIT) == "table" then
+        for name, soundKitID in pairs(SOUNDKIT) do
+            if type(name) == "string" and type(soundKitID) == "number" then
+                options[#options + 1] = {
+                    key = name,
+                    label = name,
+                    soundKitID = soundKitID,
+                }
+            end
+        end
+    end
+    table.sort(options, function(a, b)
+        return a.label < b.label
+    end)
+    ACHIEVEMENT_SOUND_OPTIONS = options
+    return options
+end
 
 local function GetAchievementSoundOption(settings)
     settings = settings or GetNotificationSettings()
@@ -325,29 +340,32 @@ end
 
 local function GetAchievementSoundKit(settings)
     local option = GetAchievementSoundOption(settings)
-    if option and SOUNDKIT and option.soundKitKey and SOUNDKIT[option.soundKitKey] then
-        return SOUNDKIT[option.soundKitKey]
-    end
-    return nil
+    return option and option.soundKitID or nil
 end
 
 local function PlayAchievementSound(preview)
     local settings = GetNotificationSettings()
     if not preview and not settings.playAchievementSound then return end
 
-    local option = GetAchievementSoundOption(settings)
-    local soundKit = GetAchievementSoundKit(settings)
-    local volume = math.max(0, math.min(1, tonumber(settings.achievementSoundVolume) or 0.8))
-
-    -- Modern clients expose C_Sound and numeric SoundKit IDs.
-    if soundKit and C_Sound and C_Sound.PlaySound then
-        local ok, played = pcall(C_Sound.PlaySound, soundKit, "SFX", true, false, nil, volume)
-        if ok and played ~= false then return end
+    local soundKitID = GetAchievementSoundKit(settings)
+    if not soundKitID then
+        Print("No SoundKit selected or SOUNDKIT is unavailable in this client.")
+        return
     end
 
-    -- WoW Forever's legacy UI sound API accepts named sounds.
-    if PlaySound and option and option.soundName then
-        pcall(PlaySound, option.soundName)
+    -- The WoW Forever client exposes the legacy numeric PlaySound(SoundKitID) API.
+    if type(PlaySound) == "function" then
+        local ok = pcall(PlaySound, soundKitID, "SFX")
+        if ok then return end
+        pcall(PlaySound, soundKitID)
+        return
+    end
+
+    -- Newer clients may expose C_Sound instead.
+    if C_Sound and type(C_Sound.PlaySound) == "function" then
+        pcall(C_Sound.PlaySound, soundKitID)
+    else
+        Print("This client does not expose a supported sound playback API.")
     end
 end
 
@@ -1681,20 +1699,31 @@ local function OpenPrestigeUI()
             "Pick a sound, preview it, and set its playback volume.",
             -306, 166
         )
-        -- A small custom popup is used instead of UIDropDownMenuTemplate.
-        -- The stock template can be clipped/covered when parented inside our scroll page.
+        -- Build the complete list from every numeric SOUNDKIT entry exposed by the client.
+        BuildAchievementSoundOptions()
+
         local soundDropdownButton
         local soundMenu = CreateFrame("Frame", nil, UIParent)
         soundMenu:SetFrameStrata("DIALOG")
         soundMenu:SetFrameLevel(100)
-        soundMenu:SetSize(190, 116)
+        soundMenu:SetSize(270, 320)
         local soundMenuBG = CreateUITexture(soundMenu, "BACKGROUND", { 0.055, 0.05, 0.045, 0.99 })
         soundMenuBG:SetAllPoints(soundMenu)
         soundMenu:Hide()
 
-        local selectedSoundLabel = "Achievement"
-        for _, option in ipairs(ACHIEVEMENT_SOUND_OPTIONS) do
-            if option.key == settings.achievementSound then selectedSoundLabel = option.label end
+        local soundMenuScroll = CreateFrame("ScrollFrame", nil, soundMenu, "UIPanelScrollFrameTemplate")
+        soundMenuScroll:SetPoint("TOPLEFT", soundMenu, "TOPLEFT", 8, -8)
+        soundMenuScroll:SetPoint("BOTTOMRIGHT", soundMenu, "BOTTOMRIGHT", -28, 8)
+        local soundMenuContent = CreateFrame("Frame", nil, soundMenuScroll)
+        soundMenuContent:SetSize(224, math.max(1, #ACHIEVEMENT_SOUND_OPTIONS * 30))
+        soundMenuScroll:SetScrollChild(soundMenuContent)
+
+        local selectedSoundLabel = settings.achievementSound or "ACHIEVEMENT"
+        local soundMenuButtons = {}
+        local function RefreshSoundMenuSelection()
+            local selected = settings.achievementSound or "ACHIEVEMENT"
+            local option = GetAchievementSoundOption(settings)
+            soundDropdownButton.label:SetText((option and option.label or selected) .. "  v")
         end
 
         local function CloseSoundMenu()
@@ -1712,14 +1741,17 @@ local function OpenPrestigeUI()
         end)
 
         for index, option in ipairs(ACHIEVEMENT_SOUND_OPTIONS) do
-            local itemButton = MakeSettingsButton(soundMenu, option.label, 166, 10, -8 - ((index - 1) * 34), function()
+            local itemButton = MakeSettingsButton(soundMenuContent, option.label, 224, 0, -((index - 1) * 30), function()
                 settings.achievementSound = option.key
-                soundDropdownButton.label:SetText(option.label .. "  v")
+                RefreshSoundMenuSelection()
                 CloseSoundMenu()
                 PlayAchievementSound(true)
             end)
-            itemButton:SetFrameLevel(soundMenu:GetFrameLevel() + 1)
+            itemButton:SetSize(224, 26)
+            soundMenuButtons[#soundMenuButtons + 1] = itemButton
         end
+        soundMenuContent:SetHeight(math.max(1, #ACHIEVEMENT_SOUND_OPTIONS * 30))
+        RefreshSoundMenuSelection()
 
         local soundPreviewButton = MakeSettingsButton(soundCard, "", 34, 198, -58, function()
             PlayAchievementSound(true)
@@ -1754,7 +1786,10 @@ local function OpenPrestigeUI()
             settings.achievementSoundVolume = math.max(0, math.min(1, value / 100))
             soundVolumeLabel:SetText("Volume: " .. math.floor(settings.achievementSoundVolume * 100 + 0.5) .. "%")
         end)
-        if not (C_Sound and C_Sound.PlaySound) then soundVolumeSlider:Disable() end
+        if not (C_Sound and C_Sound.PlaySound) then
+            soundVolumeSlider:Disable()
+            soundVolumeLabel:SetText("Volume: controlled by game SFX settings")
+        end
 
         -- Close the popup when the settings panel is hidden.
         soundCard:SetScript("OnHide", CloseSoundMenu)
