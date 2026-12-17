@@ -245,6 +245,9 @@ local function InitializeProfile(profile)
     profile.settings = profile.settings or {}
     profile.settings.showAchievementToast = profile.settings.showAchievementToast ~= false
     profile.settings.showFloatingXP = profile.settings.showFloatingXP ~= false
+    profile.settings.playAchievementSound = profile.settings.playAchievementSound ~= false
+    profile.settings.achievementSound = profile.settings.achievementSound or "ACHIEVEMENT"
+    profile.settings.achievementSoundVolume = math.max(0, math.min(1, tonumber(profile.settings.achievementSoundVolume) or 0.8))
     profile.settings.toastPosition = profile.settings.toastPosition or "TOP"
     profile.settings.toastX = tonumber(profile.settings.toastX)
     profile.settings.toastY = tonumber(profile.settings.toastY)
@@ -302,6 +305,41 @@ local RefreshPrestigeUI
 local function GetNotificationSettings()
     InitializeProfile(ForeverPrestigeDB)
     return ForeverPrestigeDB.settings
+end
+
+local ACHIEVEMENT_SOUND_OPTIONS = {
+    { key = "ACHIEVEMENT", label = "Achievement", soundKitKey = "ACHIEVEMENT" },
+    { key = "LEVELUP", label = "Level Up", soundKitKey = "LEVELUP" },
+    { key = "QUEST_COMPLETE", label = "Quest Complete", soundKitKey = "QUEST_COMPLETE" },
+}
+
+local function GetAchievementSoundKit(settings)
+    settings = settings or GetNotificationSettings()
+    local selected = settings.achievementSound or "ACHIEVEMENT"
+    for _, option in ipairs(ACHIEVEMENT_SOUND_OPTIONS) do
+        if option.key == selected and SOUNDKIT and SOUNDKIT[option.soundKitKey] then
+            return SOUNDKIT[option.soundKitKey]
+        end
+    end
+    if SOUNDKIT and SOUNDKIT.ACHIEVEMENT then return SOUNDKIT.ACHIEVEMENT end
+    if SOUNDKIT and SOUNDKIT.LEVELUP then return SOUNDKIT.LEVELUP end
+    return nil
+end
+
+local function PlayAchievementSound(preview)
+    local settings = GetNotificationSettings()
+    if not preview and not settings.playAchievementSound then return end
+    local soundKit = GetAchievementSoundKit(settings)
+    if not soundKit then return end
+
+    local volume = math.max(0, math.min(1, tonumber(settings.achievementSoundVolume) or 0.8))
+    if C_Sound and C_Sound.PlaySound then
+        local ok = pcall(C_Sound.PlaySound, soundKit, "SFX", true, false, nil, volume)
+        if ok then return end
+    end
+    if PlaySound then
+        PlaySound(soundKit, "SFX")
+    end
 end
 
 local XP_FLOATING_FRAMES = {}
@@ -624,6 +662,7 @@ CheckAchievements = function(profile)
                     Print("|cff00ff00Achievement unlocked: "
                         .. achievement.name .. "!|r")
                     if profile == ForeverPrestigeDB then
+                        PlayAchievementSound(false)
                         ShowAchievementCelebration(achievement)
                     end
 
@@ -646,7 +685,25 @@ end
 -- QUEST TRACKING
 -- =========================================================
 
-local function RegisterQuest(profile, questID)
+local function GetQuestPrestigeXP(questID, eventXP)
+    local awardedXP = tonumber(eventXP) or 0
+    if awardedXP > 0 then return math.floor(awardedXP) end
+
+    -- At level 60 the event's awarded XP is commonly zero. Ask the quest
+    -- reward API for its base reward as a fallback (second return value).
+    if GetQuestLogRewardXP then
+        local ok, totalXP, baseXP = pcall(GetQuestLogRewardXP, questID)
+        if ok then
+            baseXP = tonumber(baseXP) or 0
+            totalXP = tonumber(totalXP) or 0
+            if baseXP > 0 then return math.floor(baseXP) end
+            if totalXP > 0 then return math.floor(totalXP) end
+        end
+    end
+    return 0
+end
+
+local function RegisterQuest(profile, questID, questXP)
     if not questID then
         return false
     end
@@ -660,7 +717,10 @@ local function RegisterQuest(profile, questID)
     profile.completedQuestIDs[questKey] = true
     profile.completedQuests = profile.completedQuests + 1
 
-    AddXPToProfile(profile, 10000, "Quest", true)
+    questXP = math.max(0, math.floor(tonumber(questXP) or 0))
+    if questXP > 0 then
+        AddXPToProfile(profile, questXP, "Quest", true)
+    end
     CheckAchievements(profile)
 
     return true
@@ -1556,6 +1616,61 @@ local function OpenPrestigeUI()
             settings.showAchievementToast = wasEnabled
         end)
 
+        CreateUILabel(settingsPage, "ACHIEVEMENT SOUND", "GameFontNormal", "TOPLEFT", settingsPage, "TOPLEFT", 4, -202, UI_COLORS.gold)
+        local soundDropdown = CreateFrame("Frame", "ForeverPrestigeSoundDropdown", settingsPage, "UIDropDownMenuTemplate")
+        soundDropdown:SetPoint("TOPLEFT", settingsPage, "TOPLEFT", -8, -218)
+        if UIDropDownMenu_SetWidth then UIDropDownMenu_SetWidth(soundDropdown, 190) end
+        local soundPreviewButton = CreateUIButton(settingsPage, "", 36, 28, "LEFT", soundDropdown, "RIGHT", 2, 0, function()
+            PlayAchievementSound(true)
+        end)
+        local speakerIcon = soundPreviewButton:CreateTexture(nil, "ARTWORK")
+        speakerIcon:SetTexture("Interface\\Common\\VoiceChat-Speaker")
+        speakerIcon:SetAllPoints(soundPreviewButton)
+        local soundToggle = CreateUIButton(settingsPage, "", 170, 28, "TOPLEFT", settingsPage, "TOPLEFT", 264, -224, function()
+            settings.playAchievementSound = not settings.playAchievementSound
+        end)
+        local soundVolumeLabel = CreateUILabel(settingsPage, "", "GameFontHighlightSmall", "TOPLEFT", settingsPage, "TOPLEFT", 4, -254, UI_COLORS.text)
+        local soundVolumeSlider = CreateFrame("Slider", "ForeverPrestigeSoundVolumeSlider", settingsPage, "OptionsSliderTemplate")
+        soundVolumeSlider:SetPoint("TOPLEFT", settingsPage, "TOPLEFT", 8, -276)
+        soundVolumeSlider:SetWidth(220)
+        soundVolumeSlider:SetMinMaxValues(0, 100)
+        soundVolumeSlider:SetValueStep(5)
+        soundVolumeSlider:SetObeyStepOnDrag(true)
+        soundVolumeSlider:SetValue((settings.achievementSoundVolume or 0.8) * 100)
+        if soundVolumeSlider.SetHitRectInsets then soundVolumeSlider:SetHitRectInsets(0, 0, -8, -8) end
+        soundVolumeSlider:SetScript("OnValueChanged", function(self, value)
+            settings.achievementSoundVolume = math.max(0, math.min(1, value / 100))
+            soundVolumeLabel:SetText("Volume: " .. math.floor(settings.achievementSoundVolume * 100 + 0.5) .. "%")
+        end)
+        if not (C_Sound and C_Sound.PlaySound) then
+            soundVolumeSlider:Disable()
+        end
+        local soundDropdownReady = false
+        if UIDropDownMenu_Initialize and UIDropDownMenu_CreateInfo and UIDropDownMenu_AddButton then
+            UIDropDownMenu_Initialize(soundDropdown, function(self, level)
+                for _, option in ipairs(ACHIEVEMENT_SOUND_OPTIONS) do
+                    if SOUNDKIT and SOUNDKIT[option.soundKitKey] then
+                        local info = UIDropDownMenu_CreateInfo()
+                        info.text = option.label
+                        info.checked = settings.achievementSound == option.key
+                        info.func = function()
+                            settings.achievementSound = option.key
+                            if UIDropDownMenu_SetText then UIDropDownMenu_SetText(soundDropdown, option.label) end
+                        end
+                        UIDropDownMenu_AddButton(info, level)
+                    end
+                end
+            end)
+            soundDropdownReady = true
+        end
+        if soundDropdownReady and UIDropDownMenu_SetText then
+            local selectedLabel = "Achievement"
+            for _, option in ipairs(ACHIEVEMENT_SOUND_OPTIONS) do
+                if option.key == settings.achievementSound then selectedLabel = option.label end
+            end
+            UIDropDownMenu_SetText(soundDropdown, selectedLabel)
+        end
+
         CreateUILabel(settingsPage, "FLOATING XP TEXT", "GameFontNormal", "TOPLEFT", settingsPage, "TOPLEFT", 4, -214, UI_COLORS.gold)
         local xpLiveText, xpColorSwatch
         local xpFontLabel = CreateUILabel(settingsPage, "", "GameFontHighlightSmall", "TOPLEFT", settingsPage, "TOPLEFT", 4, -238, UI_COLORS.text)
@@ -1638,6 +1753,9 @@ local function OpenPrestigeUI()
         local function RefreshSettingsLabels()
             achievementToggle.label:SetText("Achievement toast: " .. (settings.showAchievementToast and "ON" or "OFF"))
             xpToggle.label:SetText("Floating XP: " .. (settings.showFloatingXP and "ON" or "OFF"))
+            soundToggle.label:SetText("Achievement sound: " .. (settings.playAchievementSound and "ON" or "OFF"))
+            soundVolumeLabel:SetText("Volume: " .. math.floor((settings.achievementSoundVolume or 0.8) * 100 + 0.5) .. "%" ..
+                (C_Sound and C_Sound.PlaySound and "" or " (not supported by this client)"))
             positionLabel:SetText((settings.toastX ~= nil and settings.toastY ~= nil) and "Position: saved" or "Position: default")
             scaleLabel:SetText("Size: " .. math.floor((settings.toastScale or 1) * 100) .. "%")
             xpFontLabel:SetText("Font: " .. (XP_FONTS[settings.xpFont] or XP_FONTS[1]).name .. " (" .. #XP_FONTS .. " found)")
@@ -1653,6 +1771,10 @@ local function OpenPrestigeUI()
         end)
         xpToggle:SetScript("OnClick", function()
             settings.showFloatingXP = not settings.showFloatingXP
+            RefreshSettingsLabels()
+        end)
+        soundToggle:SetScript("OnClick", function()
+            settings.playAchievementSound = not settings.playAchievementSound
             RefreshSettingsLabels()
         end)
         RefreshSettingsLabels()
@@ -2159,20 +2281,26 @@ eventFrame:SetScript("OnEvent", function(self, event, ...)
             return
         end
 
-        local questID = ...
+        local questID, xpReward = ...
 
         if not questID then
             Print("Quest event received without a quest ID.")
             return
         end
 
+        local questXP = GetQuestPrestigeXP(questID, xpReward)
         local registered = RegisterQuest(
             ForeverPrestigeDB,
-            questID
+            questID,
+            questXP
         )
 
         if registered then
-            Print("Unique quest recorded.")
+            if questXP > 0 then
+                Print("Unique quest recorded: +" .. questXP .. " Prestige XP.")
+            else
+                Print("Unique quest recorded, but the client did not expose its base XP reward.")
+            end
         end
 
     elseif event == "PARTY_KILL" then
