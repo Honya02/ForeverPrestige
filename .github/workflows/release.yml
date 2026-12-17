@@ -1,10 +1,9 @@
-
 name: Build and Release
 
 on:
   push:
-    tags:
-      - "v*"
+    branches:
+      - main
 
 permissions:
   contents: write
@@ -16,24 +15,42 @@ jobs:
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
 
-      - name: Package addon
+      - name: Read version and package addon
+        id: package
+        shell: bash
         run: |
-          VERSION="${GITHUB_REF_NAME#v}"
+          VERSION="$(sed -n 's/^## Version: *//p' ForeverPrestige.toc | head -n 1)"
+          if [[ -z "$VERSION" ]]; then
+            echo "Could not read addon version from ForeverPrestige.toc"
+            exit 1
+          fi
+
+          TAG="v$VERSION"
+          ZIP="ForeverPrestige-$VERSION-forever.zip"
+
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            echo "Release $TAG already exists. Bump ## Version in ForeverPrestige.toc before publishing another update."
+            exit 1
+          fi
+
           mkdir -p dist/ForeverPrestige
+          cp ForeverPrestige.lua ForeverPrestige.toc dist/ForeverPrestige/
+          (cd dist && zip -r "../$ZIP" ForeverPrestige)
 
-          cp ForeverPrestige.lua dist/ForeverPrestige/
-          cp ForeverPrestige.toc dist/ForeverPrestige/
+          echo "tag=$TAG" >> "$GITHUB_OUTPUT"
+          echo "zip=$ZIP" >> "$GITHUB_OUTPUT"
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
-          cd dist
-          zip -r "../ForeverPrestige-${VERSION}-forever.zip" ForeverPrestige
-
-      - name: Upload ZIP to GitHub Release
+      - name: Create GitHub Release and upload ZIP
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          VERSION="${GITHUB_REF_NAME#v}"
-
-          gh release upload "$GITHUB_REF_NAME" \
-            "ForeverPrestige-${VERSION}-forever.zip" \
-            --clobber
+          gh release create "${{ steps.package.outputs.tag }}" \
+            "${{ steps.package.outputs.zip }}" \
+            --target "$GITHUB_SHA" \
+            --title "ForeverPrestige ${{ steps.package.outputs.tag }}" \
+            --generate-notes
