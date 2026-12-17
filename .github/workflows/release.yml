@@ -28,13 +28,12 @@ jobs:
           cd dist
           zip -r "../ForeverPrestige-${VERSION}-forever.zip" ForeverPrestige
 
-      - name: Create GitHub Release
+      - name: Upload ZIP to GitHub Release
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           VERSION="${GITHUB_REF_NAME#v}"
 
-          gh release create "$GITHUB_REF_NAME" \
+          gh release upload "$GITHUB_REF_NAME" \
             "ForeverPrestige-${VERSION}-forever.zip" \
-            --title "ForeverPrestige ${VERSION}" \
-            --generate-notes
+            --clobber
