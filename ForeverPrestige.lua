@@ -2573,6 +2573,7 @@ local function OpenPrestigeUI()
             { key = "floating", label = "FLOATING XP", cards = { xpCard } },
         }
         local activeSettingsCategory = "general"
+        local settingsCategoryButtons = {}
         local function ShowSettingsCategory(key)
             activeSettingsCategory = key
             local category
@@ -2610,7 +2611,6 @@ local function OpenPrestigeUI()
                 selected.label:SetTextColor(UI_COLORS.gold[1], UI_COLORS.gold[2], UI_COLORS.gold[3])
             end
         end
-        local settingsCategoryButtons = {}
         local categoryX = 0
         for _, item in ipairs(settingsCategories) do
             local categoryKey = item.key
