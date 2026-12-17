@@ -1530,8 +1530,10 @@ local function ImportNativeLegacyAchievements()
 
     if imported > 0 then
         Print("Imported " .. imported .. " previously completed native achievements.")
-        CheckAchievements(ForeverPrestigeDB)
     end
+    -- Synchronize account-wide unlocks to this character without re-paying
+    -- achievements already claimed by another character.
+    CheckAchievements(ForeverPrestigeDB)
 end
 
 local function RegisterVisitedZone()
@@ -3737,9 +3739,10 @@ eventFrame:SetScript("OnEvent", function(self, event, ...)
         if not addonInitialized then
             addonInitialized = true
             InitializeDatabase()
+            CreatePrestigeHUD()
             ReconcilePrestigeProgress(ForeverPrestigeDB)
             RegisterVisitedZone()
-            CreatePrestigeHUD()
+            ImportNativeLegacyAchievements()
             InstallPrestigeTooltipSharing()
             Print("Loaded successfully. Use /prestige for commands.")
         end
