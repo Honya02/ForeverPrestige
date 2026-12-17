@@ -774,7 +774,11 @@ local function UpdatePrestigeHUD()
     local levelColor = GetPrestigeHUDColor(settings.prestigeTextColor)
     PRESTIGE_HUD.level.number:SetTextColor(levelColor.r, levelColor.g, levelColor.b)
     local ringR, ringG, ringB = GetPrestigeRingColor(level)
-    if PRESTIGE_HUD.level.ornament then PRESTIGE_HUD.level.ornament:SetVertexColor(ringR, ringG, ringB, 1) end
+    if PRESTIGE_HUD.level.ringSegments then
+        for _, segment in ipairs(PRESTIGE_HUD.level.ringSegments) do
+            segment:SetVertexColor(ringR, ringG, ringB, 1)
+        end
+    end
     ApplyPrestigeHUDFont(PRESTIGE_HUD.level.number, settings.prestigeLevelFont, 20)
 
     PRESTIGE_HUD.bar:SetSize(settings.prestigeBarWidth or 320, settings.prestigeBarHeight or 18)
@@ -849,21 +853,33 @@ local function CreatePrestigeHUD()
         level:RegisterForDrag("LeftButton")
         level:SetClampedToScreen(true)
 
+        -- Build the medallion rim from native square textures instead of
+        -- MiniMap-TrackingBorder. That artwork has large transparent margins,
+        -- so its visible ring never reliably matches its texture dimensions.
         local circleFill = level:CreateTexture(nil, "BACKGROUND")
         circleFill:SetTexture("Interface\\Minimap\\UI-Minimap-Background")
         circleFill:SetVertexColor(0.035, 0.03, 0.022, 0.98)
-        -- Keep the dark medallion inside the actual gold rim. The tracking
-        -- border texture contains transparent outer padding, so it must be
-        -- smaller than the old 64px frame rather than stretched to its edges.
-        circleFill:SetSize(42, 42)
+        circleFill:SetSize(46, 46)
         circleFill:SetPoint("CENTER", level, "CENTER", 0, 0)
 
-        local ornament = level:CreateTexture(nil, "ARTWORK")
-        ornament:SetTexture("Interface\\Minimap\\MiniMap-TrackingBorder")
-        ornament:SetVertexColor(0.95, 0.76, 0.39, 1)
-        ornament:SetSize(54, 54)
-        ornament:SetPoint("CENTER", level, "CENTER", 0, 0)
-        level.ornament = ornament
+        -- 64 tiny overlapping tiles form a predictable, centered circular rim.
+        -- Every tile uses WHITE8X8, so there are no hidden image margins.
+        level.ringSegments = {}
+        local segmentCount = 64
+        local ringRadius = 25
+        for index = 1, segmentCount do
+            local angle = (index - 1) * (2 * math.pi / segmentCount)
+            local segment = level:CreateTexture(nil, "ARTWORK")
+            segment:SetTexture("Interface\\Buttons\\WHITE8X8")
+            segment:SetSize(3.2, 3.2)
+            segment:SetPoint(
+                "CENTER", level, "CENTER",
+                math.cos(angle) * ringRadius,
+                math.sin(angle) * ringRadius
+            )
+            segment:SetVertexColor(0.95, 0.76, 0.39, 1)
+            level.ringSegments[index] = segment
+        end
 
         level.number = level:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge")
         level.number:SetPoint("CENTER", level, "CENTER", 0, 0)
