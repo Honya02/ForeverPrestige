@@ -22,9 +22,9 @@ jobs:
         id: package
         shell: bash
         run: |
-          VERSION="$(sed -n 's/^## Version: *//p' ForeverPrestige.toc | head -n 1)"
+          VERSION="$(sed -n 's/^## Version: *//p' ForeverPrestige_Forever.toc | head -n 1)"
           if [[ -z "$VERSION" ]]; then
-            echo "Could not read addon version from ForeverPrestige.toc"
+            echo "Could not read addon version from ForeverPrestige_Forever.toc"
             exit 1
           fi
 
@@ -32,12 +32,12 @@ jobs:
           ZIP="ForeverPrestige-$VERSION-forever.zip"
 
           if gh release view "$TAG" >/dev/null 2>&1; then
-            echo "Release $TAG already exists. Bump ## Version in ForeverPrestige.toc before publishing another update."
+            echo "Release $TAG already exists. Bump ## Version in ForeverPrestige_Forever.toc before publishing another update."
             exit 1
           fi
 
           mkdir -p dist/ForeverPrestige
-          cp ForeverPrestige.lua ForeverPrestige.toc dist/ForeverPrestige/
+          cp ForeverPrestige.lua ForeverPrestige_Forever.toc dist/ForeverPrestige/
           (cd dist && zip -r "../$ZIP" ForeverPrestige)
 
           echo "tag=$TAG" >> "$GITHUB_OUTPUT"
