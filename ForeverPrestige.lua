@@ -260,6 +260,20 @@ local function InitializeProfile(profile)
     profile.settings.xpDirection = profile.settings.xpDirection == "DOWN" and "DOWN" or "UP"
     profile.settings.xpStackMode = profile.settings.xpStackMode == "STACK" and "STACK" or "OVERLAP"
     profile.settings.xpDuration = math.max(1, math.min(10, tonumber(profile.settings.xpDuration) or 3))
+
+    -- Persistent HUD widgets: XP progress bar and current Prestige level.
+    profile.settings.showPrestigeXPBar = profile.settings.showPrestigeXPBar ~= false
+    profile.settings.showPrestigeLevelHUD = profile.settings.showPrestigeLevelHUD ~= false
+    profile.settings.prestigeBarX = tonumber(profile.settings.prestigeBarX)
+    profile.settings.prestigeBarY = tonumber(profile.settings.prestigeBarY)
+    profile.settings.prestigeLevelX = tonumber(profile.settings.prestigeLevelX)
+    profile.settings.prestigeLevelY = tonumber(profile.settings.prestigeLevelY)
+    profile.settings.prestigeBarScale = math.max(0.65, math.min(1.8, tonumber(profile.settings.prestigeBarScale) or 1))
+    profile.settings.prestigeLevelScale = math.max(0.65, math.min(1.8, tonumber(profile.settings.prestigeLevelScale) or 1))
+    profile.settings.prestigeBarFont = math.max(1, tonumber(profile.settings.prestigeBarFont) or 1)
+    profile.settings.prestigeLevelFont = math.max(1, tonumber(profile.settings.prestigeLevelFont) or 1)
+    profile.settings.prestigeBarColor = math.max(1, tonumber(profile.settings.prestigeBarColor) or 2)
+    profile.settings.prestigeTextColor = math.max(1, tonumber(profile.settings.prestigeTextColor) or 2)
 end
 
 local function InitializeDatabase()
@@ -697,6 +711,136 @@ local function ShowPrestigeLevelUp(level)
             self:Hide()
         end
     end)
+end
+
+local PRESTIGE_HUD = {}
+
+local function GetPrestigeHUDColor(index)
+    return XP_COLORS[tonumber(index) or 2] or XP_COLORS[2]
+end
+
+local function ApplyPrestigeHUDFont(fontString, fontIndex, size)
+    local font = XP_FONTS[tonumber(fontIndex) or 1] or XP_FONTS[1]
+    fontString:SetFont(font.path, size, "OUTLINE")
+end
+
+local function UpdatePrestigeHUD()
+    if not PRESTIGE_HUD.bar or not PRESTIGE_HUD.level then return end
+    local settings = GetNotificationSettings()
+    local level = tonumber(ForeverPrestigeDB.prestigeLevel) or 0
+    local current = tonumber(ForeverPrestigeDB.currentXP) or 0
+    local required = math.max(1, GetRequiredXP(level + 1))
+    local progress = math.min(current / required, 1)
+
+    PRESTIGE_HUD.bar:SetMinMaxValues(0, required)
+    PRESTIGE_HUD.bar:SetValue(math.min(current, required))
+    PRESTIGE_HUD.bar.value:SetText(FormatNumber(current) .. " / " .. FormatNumber(required) .. " XP  (" .. math.floor(progress * 100) .. "%)")
+    PRESTIGE_HUD.bar.value:SetTextColor(
+        GetPrestigeHUDColor(settings.prestigeTextColor).r,
+        GetPrestigeHUDColor(settings.prestigeTextColor).g,
+        GetPrestigeHUDColor(settings.prestigeTextColor).b
+    )
+    PRESTIGE_HUD.bar:SetStatusBarColor(
+        GetPrestigeHUDColor(settings.prestigeBarColor).r,
+        GetPrestigeHUDColor(settings.prestigeBarColor).g,
+        GetPrestigeHUDColor(settings.prestigeBarColor).b,
+        1
+    )
+    ApplyPrestigeHUDFont(PRESTIGE_HUD.bar.value, settings.prestigeBarFont, 13)
+
+    PRESTIGE_HUD.level.text:SetText("PRESTIGE  " .. FormatNumber(level))
+    local levelColor = GetPrestigeHUDColor(settings.prestigeTextColor)
+    PRESTIGE_HUD.level.text:SetTextColor(levelColor.r, levelColor.g, levelColor.b)
+    ApplyPrestigeHUDFont(PRESTIGE_HUD.level.text, settings.prestigeLevelFont, 22)
+
+    PRESTIGE_HUD.bar:SetScale(settings.prestigeBarScale or 1)
+    PRESTIGE_HUD.level:SetScale(settings.prestigeLevelScale or 1)
+    if settings.showPrestigeXPBar then PRESTIGE_HUD.bar:Show() else PRESTIGE_HUD.bar:Hide() end
+    if settings.showPrestigeLevelHUD then PRESTIGE_HUD.level:Show() else PRESTIGE_HUD.level:Hide() end
+end
+
+local function CreatePrestigeHUD()
+    if not UIParent or not CreateFrame then return end
+    local settings = GetNotificationSettings()
+
+    if not PRESTIGE_HUD.bar then
+        local bar = CreateFrame("StatusBar", "ForeverPrestigeXPBar", UIParent)
+        bar:SetSize(300, 22)
+        bar:SetStatusBarTexture("Interface\\TargetingFrame\\UI-StatusBar")
+        bar:SetFrameStrata("MEDIUM")
+        bar:SetMinMaxValues(0, 1)
+        bar:SetValue(0)
+        bar:SetMovable(true)
+        bar:EnableMouse(true)
+        bar:RegisterForDrag("LeftButton")
+        bar:SetClampedToScreen(true)
+
+        local bg = bar:CreateTexture(nil, "BACKGROUND")
+        bg:SetTexture("Interface\\Buttons\\WHITE8X8")
+        bg:SetVertexColor(0.035, 0.03, 0.025, 0.92)
+        bg:SetAllPoints(bar)
+        bar.value = bar:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
+        bar.value:SetPoint("CENTER", bar, "CENTER", 0, 0)
+        bar.value:SetJustifyH("CENTER")
+        bar:SetScript("OnDragStart", function(self)
+            if self.moveMode then self:StartMoving() end
+        end)
+        bar:SetScript("OnDragStop", function(self)
+            self:StopMovingOrSizing()
+        end)
+        PRESTIGE_HUD.bar = bar
+    end
+
+    if not PRESTIGE_HUD.level then
+        local level = CreateFrame("Frame", "ForeverPrestigeLevelHUD", UIParent)
+        level:SetSize(260, 38)
+        level:SetFrameStrata("MEDIUM")
+        level:SetMovable(true)
+        level:EnableMouse(true)
+        level:RegisterForDrag("LeftButton")
+        level:SetClampedToScreen(true)
+        level.text = level:CreateFontString(nil, "OVERLAY", "GameFontNormalHuge")
+        level.text:SetPoint("CENTER", level, "CENTER", 0, 0)
+        level.text:SetJustifyH("CENTER")
+        level:SetScript("OnDragStart", function(self)
+            if self.moveMode then self:StartMoving() end
+        end)
+        level:SetScript("OnDragStop", function(self)
+            self:StopMovingOrSizing()
+        end)
+        PRESTIGE_HUD.level = level
+    end
+
+    PRESTIGE_HUD.bar:ClearAllPoints()
+    PRESTIGE_HUD.bar:SetPoint("CENTER", UIParent, "CENTER", settings.prestigeBarX or 0, settings.prestigeBarY or -180)
+    PRESTIGE_HUD.level:ClearAllPoints()
+    PRESTIGE_HUD.level:SetPoint("CENTER", UIParent, "CENTER", settings.prestigeLevelX or 0, settings.prestigeLevelY or -140)
+    UpdatePrestigeHUD()
+end
+
+local function SetPrestigeHUDMoveMode(widget, enabled)
+    if not widget then return end
+    widget.moveMode = enabled and true or false
+    widget:EnableMouse(widget.moveMode)
+    if widget.moveMode then
+        widget:SetMovable(true)
+        widget:SetAlpha(0.85)
+    else
+        widget:StopMovingOrSizing()
+        widget:SetAlpha(1)
+    end
+end
+
+local function SavePrestigeHUDPosition(widget, keyX, keyY)
+    if not widget then return end
+    local x, y = widget:GetCenter()
+    local parentX, parentY = UIParent:GetCenter()
+    if x and y and parentX and parentY then
+        local settings = GetNotificationSettings()
+        settings[keyX], settings[keyY] = x - parentX, y - parentY
+    end
+    SetPrestigeHUDMoveMode(widget, false)
+    UpdatePrestigeHUD()
 end
 
 local function AddXPToProfile(profile, amount, source, skipAchievements, targetName)
@@ -1727,7 +1871,7 @@ local function OpenPrestigeUI()
         settingsScroll:EnableMouseWheel(true)
 
         local settingsContent = CreateFrame("Frame", nil, settingsScroll)
-        settingsContent:SetSize(480, 820)
+        settingsContent:SetSize(480, 1120)
         settingsScroll:SetScrollChild(settingsContent)
         settingsScroll:SetScript("OnMouseWheel", function(self, delta)
             local current = self:GetVerticalScroll()
@@ -1776,11 +1920,78 @@ local function OpenPrestigeUI()
             settings.showFloatingXP = not settings.showFloatingXP
         end)
 
-        -- 2. Achievement celebration
+        -- 2. Prestige HUD: independently configurable XP bar and level indicator.
+        local hudCard = CreateSettingsCard(
+            "PRESTIGE HUD",
+            "Two independent on-screen widgets. Move each one, then lock its position.",
+            -130, 270
+        )
+        local function HUDButton(parent, text, x, y, callback)
+            return MakeSettingsButton(parent, text, 202, x, y, callback)
+        end
+        local hudBarToggle = HUDButton(hudCard, "", 14, -66, function()
+            settings.showPrestigeXPBar = not settings.showPrestigeXPBar
+            UpdatePrestigeHUD()
+        end)
+        local hudBarMove = HUDButton(hudCard, "Move XP bar", 14, -102, function()
+            CreatePrestigeHUD()
+            SetPrestigeHUDMoveMode(PRESTIGE_HUD.bar, true)
+            PRESTIGE_HUD.bar:Show()
+        end)
+        local hudBarLock = HUDButton(hudCard, "Lock XP bar", 14, -138, function()
+            SavePrestigeHUDPosition(PRESTIGE_HUD.bar, "prestigeBarX", "prestigeBarY")
+        end)
+        local hudBarFont = HUDButton(hudCard, "XP font: next", 14, -174, function()
+            settings.prestigeBarFont = (settings.prestigeBarFont or 1) % #XP_FONTS + 1
+            UpdatePrestigeHUD()
+        end)
+        local hudBarColor = HUDButton(hudCard, "Bar color: next", 14, -210, function()
+            settings.prestigeBarColor = (settings.prestigeBarColor or 2) % #XP_COLORS + 1
+            UpdatePrestigeHUD()
+        end)
+        local hudBarSizeMinus = MakeSettingsButton(hudCard, "−", 38, 14, -246, function()
+            settings.prestigeBarScale = math.max(0.65, (settings.prestigeBarScale or 1) - 0.05)
+            UpdatePrestigeHUD()
+        end)
+        local hudBarSizePlus = MakeSettingsButton(hudCard, "+", 38, 60, -246, function()
+            settings.prestigeBarScale = math.min(1.8, (settings.prestigeBarScale or 1) + 0.05)
+            UpdatePrestigeHUD()
+        end)
+
+        local hudLevelToggle = HUDButton(hudCard, "", 238, -66, function()
+            settings.showPrestigeLevelHUD = not settings.showPrestigeLevelHUD
+            UpdatePrestigeHUD()
+        end)
+        local hudLevelMove = HUDButton(hudCard, "Move level", 238, -102, function()
+            CreatePrestigeHUD()
+            SetPrestigeHUDMoveMode(PRESTIGE_HUD.level, true)
+            PRESTIGE_HUD.level:Show()
+        end)
+        local hudLevelLock = HUDButton(hudCard, "Lock level", 238, -138, function()
+            SavePrestigeHUDPosition(PRESTIGE_HUD.level, "prestigeLevelX", "prestigeLevelY")
+        end)
+        local hudLevelFont = HUDButton(hudCard, "Level font: next", 238, -174, function()
+            settings.prestigeLevelFont = (settings.prestigeLevelFont or 1) % #XP_FONTS + 1
+            UpdatePrestigeHUD()
+        end)
+        local hudLevelColor = HUDButton(hudCard, "Text color: next", 238, -210, function()
+            settings.prestigeTextColor = (settings.prestigeTextColor or 2) % #XP_COLORS + 1
+            UpdatePrestigeHUD()
+        end)
+        local hudLevelSizeMinus = MakeSettingsButton(hudCard, "−", 38, 238, -246, function()
+            settings.prestigeLevelScale = math.max(0.65, (settings.prestigeLevelScale or 1) - 0.05)
+            UpdatePrestigeHUD()
+        end)
+        local hudLevelSizePlus = MakeSettingsButton(hudCard, "+", 38, 284, -246, function()
+            settings.prestigeLevelScale = math.min(1.8, (settings.prestigeLevelScale or 1) + 0.05)
+            UpdatePrestigeHUD()
+        end)
+
+        -- 3. Achievement celebration
         local celebrationCard = CreateSettingsCard(
             "ACHIEVEMENT CELEBRATION",
             "Move the unlock notification and adjust its size.",
-            -130, 164
+            -414, 164
         )
         local positionLabel = CreateUILabel(celebrationCard, "", "GameFontHighlightSmall",
             "TOPLEFT", celebrationCard, "TOPLEFT", 14, -58, UI_COLORS.text)
@@ -1865,7 +2076,7 @@ local function OpenPrestigeUI()
         local soundCard = CreateSettingsCard(
             "ACHIEVEMENT SOUND",
             "Pick a sound, preview it, and set its playback volume.",
-            -306, 166
+            -590, 166
         )
         -- Build the complete list from every numeric SOUNDKIT entry exposed by the client.
         BuildAchievementSoundOptions()
@@ -1967,7 +2178,7 @@ local function OpenPrestigeUI()
         local xpCard = CreateSettingsCard(
             "FLOATING XP TEXT",
             "Customize the floating reward text shown after gaining Prestige XP.",
-            -482, 218
+            -766, 218
         )
         local xpLiveText = xpCard:CreateFontString(nil, "OVERLAY", "GameFontNormalHuge")
         xpLiveText:SetPoint("TOPRIGHT", xpCard, "TOPRIGHT", -18, -16)
@@ -2055,6 +2266,14 @@ local function OpenPrestigeUI()
         local xpStackModeButton = MakeSettingsButton(xpCard, "Switch layout", 184, 236, -184, function()
             settings.xpStackMode = settings.xpStackMode == "STACK" and "OVERLAP" or "STACK"
             xpStackModeLabel:SetText("Layout: " .. (settings.xpStackMode == "STACK" and "No overlap" or "Original overlap"))
+
+            hudBarToggle.label:SetText("XP BAR: " .. (settings.showPrestigeXPBar and "ON" or "OFF"))
+            hudLevelToggle.label:SetText("LEVEL: " .. (settings.showPrestigeLevelHUD and "ON" or "OFF"))
+            hudBarFont.label:SetText("XP font: " .. (XP_FONTS[settings.prestigeBarFont] or XP_FONTS[1]).name)
+            hudLevelFont.label:SetText("Level font: " .. (XP_FONTS[settings.prestigeLevelFont] or XP_FONTS[1]).name)
+            hudBarColor.label:SetText("Bar: " .. (XP_COLORS[settings.prestigeBarColor] or XP_COLORS[2]).name)
+            hudLevelColor.label:SetText("Text: " .. (XP_COLORS[settings.prestigeTextColor] or XP_COLORS[2]).name)
+            UpdatePrestigeHUD()
         end)
 
         local function RefreshSettingsLabels()
@@ -2087,6 +2306,7 @@ local function OpenPrestigeUI()
             RefreshSettingsLabels()
         end)
         RefreshSettingsLabels()
+        CreatePrestigeHUD()
         -- OVERVIEW PAGE
         local overview = pages.overview
         CreateUILabel(overview, "YOUR PRESTIGE", "GameFontHighlightSmall", "TOP", overview, "TOP", 0, -5, UI_COLORS.muted)
@@ -2405,6 +2625,7 @@ RefreshPrestigeUI = function()
     end
 
     prestigeUI.RefreshAchievements()
+    UpdatePrestigeHUD()
 end
 
 -- =========================================================
@@ -2659,5 +2880,6 @@ end)
 -- =========================================================
 
 InitializeDatabase()
+CreatePrestigeHUD()
 
 Print("Loaded successfully. Use /prestige for commands.")
