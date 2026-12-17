@@ -1014,6 +1014,7 @@ local NAMEPLATE_DIAGNOSTICS = {
     classifiedKills = 0,
     scanMisses = 0,
     bossFlagsDetected = 0,
+    bossNameMatches = 0,
     byClass = { normal = 0, elite = 0, rare = 0, rareelite = 0, worldboss = 0, minus = 0 },
 }
 
@@ -1027,7 +1028,21 @@ end
 -- During a restricted UNIT_DIED event, the event GUID can be secret while
 -- the corresponding dead nameplate still exposes its classification.
 
+-- Some classic dungeon bosses are exposed by this client as ordinary "elite"
+-- nameplates and do not set UnitIsBossMob. Use explicit name fallbacks only
+-- for confirmed bosses; keep all other elite mobs classified as Elite.
+local KNOWN_BOSS_NAMES = {
+    ["pyroguard emberseer"] = true,
+    ["general drakkisath"] = true,
+}
+
 local function GetNameplateKillClassification(unit)
+    local creatureName = GetReadableUnitName(unit)
+    if creatureName and KNOWN_BOSS_NAMES[string.lower(creatureName)] then
+        NAMEPLATE_DIAGNOSTICS.bossNameMatches =
+            NAMEPLATE_DIAGNOSTICS.bossNameMatches + 1
+        return "worldboss"
+    end
     -- Forever exposes UnitIsBossMob in API 1.60.1. This is separate
     -- from UnitClassification: classic dungeon bosses can still be "elite".
     if type(UnitIsBossMob) == "function" then
@@ -2372,6 +2387,7 @@ SlashCmdList["FOREVERPRESTIGE"] = function(message)
             Print("Kills classified by nameplate: " .. NAMEPLATE_DIAGNOSTICS.classifiedKills)
             Print("Nameplate scan misses: " .. NAMEPLATE_DIAGNOSTICS.scanMisses)
             Print("Boss flags detected: " .. NAMEPLATE_DIAGNOSTICS.bossFlagsDetected)
+            Print("Known boss names matched: " .. NAMEPLATE_DIAGNOSTICS.bossNameMatches)
             local c = NAMEPLATE_DIAGNOSTICS.byClass
             Print("Nameplate classes N/E/R/RE/B: " .. c.normal .. "/" .. c.elite .. "/" .. c.rare .. "/" .. c.rareelite .. "/" .. c.worldboss)
         else
