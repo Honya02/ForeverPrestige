@@ -1,8 +1,0 @@
-## Interface: 16001
-## Title: ForeverPrestige
-## Notes: Prestige progression beyond level 60
-## Author: ForeverPrestige
-## Version: 0.8.0.40
-## SavedVariablesPerCharacter: ForeverPrestigeDB
-
-ForeverPrestige.lua
