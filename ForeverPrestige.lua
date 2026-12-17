@@ -17,7 +17,7 @@ local ACHIEVEMENTS = {
     -- QUESTING
     {
         id = "QUEST_FIRST",
-        icon = "Interface\\\\Icons\\\\INV_Misc_Note_01",
+        icon = "Interface/Icons/INV_Misc_Note_01",
         category = "Questing",
         name = "First Steps",
         description = "Complete your first unique quest.",
@@ -28,7 +28,7 @@ local ACHIEVEMENTS = {
     },
     {
         id = "QUEST_100",
-        icon = "Interface\\\\Icons\\\\INV_Misc_Compass_01",
+        icon = "Interface/Icons/INV_Misc_Compass_01",
         category = "Questing",
         name = "Quest Novice",
         description = "Complete 100 unique quests.",
@@ -39,7 +39,7 @@ local ACHIEVEMENTS = {
     },
     {
         id = "QUEST_250",
-        icon = "Interface\\\\Icons\\\\INV_Misc_Map_01",
+        icon = "Interface/Icons/INV_Misc_Map_01",
         category = "Questing",
         name = "Quest Adventurer",
         description = "Complete 250 unique quests.",
@@ -50,7 +50,7 @@ local ACHIEVEMENTS = {
     },
     {
         id = "QUEST_500",
-        icon = "Interface\\\\Icons\\\\INV_Misc_Book_09",
+        icon = "Interface/Icons/INV_Misc_Book_09",
         category = "Questing",
         name = "Quest Veteran",
         description = "Complete 500 unique quests.",
@@ -61,7 +61,7 @@ local ACHIEVEMENTS = {
     },
     {
         id = "QUEST_1000",
-        icon = "Interface\\\\Icons\\\\INV_Scroll_03",
+        icon = "Interface/Icons/INV_Scroll_03",
         category = "Questing",
         name = "Quest Expert",
         description = "Complete 1,000 unique quests.",
@@ -72,7 +72,7 @@ local ACHIEVEMENTS = {
     },
     {
         id = "QUEST_2000",
-        icon = "Interface\\\\Icons\\\\INV_Misc_Book_11",
+        icon = "Interface/Icons/INV_Misc_Book_11",
         category = "Questing",
         name = "Quest Master",
         description = "Complete 2,000 unique quests.",
@@ -83,7 +83,7 @@ local ACHIEVEMENTS = {
     },
     {
         id = "QUEST_3500",
-        icon = "Interface\\\\Icons\\\\Achievement_Quests_Completed_08",
+        icon = "Interface/Icons/Achievement_Quests_Completed_08",
         category = "Questing",
         name = "Quest Champion",
         description = "Complete 3,500 unique quests.",
@@ -94,7 +94,7 @@ local ACHIEVEMENTS = {
     },
     {
         id = "QUEST_5000",
-        icon = "Interface\\\\Icons\\\\Achievement_Quests_Completed_10",
+        icon = "Interface/Icons/Achievement_Quests_Completed_10",
         category = "Questing",
         name = "Quest Legend",
         description = "Complete 5,000 unique quests.",
@@ -105,7 +105,7 @@ local ACHIEVEMENTS = {
     },
     {
         id = "QUEST_6000",
-        icon = "Interface\\\\Icons\\\\Achievement_Quests_Completed_12",
+        icon = "Interface/Icons/Achievement_Quests_Completed_12",
         category = "Questing",
         name = "Loremaster of Forever",
         description = "Complete 6,000 unique quests.",
@@ -118,7 +118,7 @@ local ACHIEVEMENTS = {
     -- PRESTIGE
     {
         id = "PRESTIGE_1",
-        icon = "Interface\\\\Icons\\\\Achievement_Level_10",
+        icon = "Interface/Icons/Achievement_Level_10",
         category = "Prestige",
         name = "The Beginning",
         description = "Reach Prestige 1.",
@@ -128,7 +128,7 @@ local ACHIEVEMENTS = {
     },
     {
         id = "PRESTIGE_10",
-        icon = "Interface\\\\Icons\\\\Achievement_Level_20",
+        icon = "Interface/Icons/Achievement_Level_20",
         category = "Prestige",
         name = "Rising Star",
         description = "Reach Prestige 10.",
@@ -138,7 +138,7 @@ local ACHIEVEMENTS = {
     },
     {
         id = "PRESTIGE_50",
-        icon = "Interface\\\\Icons\\\\Achievement_Level_30",
+        icon = "Interface/Icons/Achievement_Level_30",
         category = "Prestige",
         name = "Prestige Veteran",
         description = "Reach Prestige 50.",
@@ -148,7 +148,7 @@ local ACHIEVEMENTS = {
     },
     {
         id = "PRESTIGE_100",
-        icon = "Interface\\\\Icons\\\\Achievement_Level_40",
+        icon = "Interface/Icons/Achievement_Level_40",
         category = "Prestige",
         name = "Prestige Champion",
         description = "Reach Prestige 100.",
@@ -158,7 +158,7 @@ local ACHIEVEMENTS = {
     },
     {
         id = "PRESTIGE_500",
-        icon = "Interface\\\\Icons\\\\Achievement_Level_50",
+        icon = "Interface/Icons/Achievement_Level_50",
         category = "Prestige",
         name = "Prestige Master",
         description = "Reach Prestige 500.",
@@ -168,7 +168,7 @@ local ACHIEVEMENTS = {
     },
     {
         id = "PRESTIGE_1000",
-        icon = "Interface\\\\Icons\\\\Achievement_Level_60",
+        icon = "Interface/Icons/Achievement_Level_60",
         category = "Prestige",
         name = "Prestige Legend",
         description = "Reach Prestige 1,000.",
@@ -178,7 +178,7 @@ local ACHIEVEMENTS = {
     },
     {
         id = "PRESTIGE_2500",
-        icon = "Interface\\\\Icons\\\\Achievement_Level_70",
+        icon = "Interface/Icons/Achievement_Level_70",
         category = "Prestige",
         name = "Eternal",
         description = "Reach Prestige 2,500.",
@@ -188,7 +188,7 @@ local ACHIEVEMENTS = {
     },
     {
         id = "PRESTIGE_5000",
-        icon = "Interface\\\\Icons\\\\Achievement_Leader",
+        icon = "Interface/Icons/Achievement_Leader",
         category = "Prestige",
         name = "Beyond Eternity",
         description = "Reach Prestige 5,000.",
@@ -235,6 +235,8 @@ local function InitializeProfile(profile)
     profile.settings.showAchievementToast = profile.settings.showAchievementToast ~= false
     profile.settings.showFloatingXP = profile.settings.showFloatingXP ~= false
     profile.settings.toastPosition = profile.settings.toastPosition or "TOP"
+    profile.settings.toastX = tonumber(profile.settings.toastX)
+    profile.settings.toastY = tonumber(profile.settings.toastY)
     profile.settings.toastScale = tonumber(profile.settings.toastScale) or 1
 end
 
@@ -314,13 +316,17 @@ local function ShowAchievementCelebration(achievement)
     frame:SetFrameStrata("DIALOG")
     frame:SetSize(360, 92)
     frame:SetScale(math.max(0.75, math.min(1.5, settings.toastScale or 1)))
-    local position = settings.toastPosition or "TOP"
-    if position == "CENTER" then
-        frame:SetPoint("CENTER", UIParent, "CENTER", 0, 80)
-    elseif position == "BOTTOM" then
-        frame:SetPoint("BOTTOM", UIParent, "BOTTOM", 0, 170)
+    if settings.toastX ~= nil and settings.toastY ~= nil then
+        frame:SetPoint("CENTER", UIParent, "CENTER", settings.toastX, settings.toastY)
     else
-        frame:SetPoint("TOP", UIParent, "TOP", 0, -150)
+        local position = settings.toastPosition or "TOP"
+        if position == "CENTER" then
+            frame:SetPoint("CENTER", UIParent, "CENTER", 0, 80)
+        elseif position == "BOTTOM" then
+            frame:SetPoint("BOTTOM", UIParent, "BOTTOM", 0, 170)
+        else
+            frame:SetPoint("TOP", UIParent, "TOP", 0, -150)
+        end
     end
 
     local bg = frame:CreateTexture(nil, "BACKGROUND")
@@ -1007,33 +1013,98 @@ local function OpenPrestigeUI()
         local xpToggle = CreateUIButton(settingsPage, "", 300, 34, "TOPLEFT", settingsPage, "TOPLEFT", 4, -104, function()
             settings.showFloatingXP = not settings.showFloatingXP
         end)
-        local positionLabel = CreateUILabel(settingsPage, "", "GameFontHighlight", "TOPLEFT", settingsPage, "TOPLEFT", 4, -164, UI_COLORS.text)
-        local positionButton = CreateUIButton(settingsPage, "Change position", 150, 32, "TOPLEFT", settingsPage, "TOPLEFT", 4, -190, function()
-            if settings.toastPosition == "TOP" then
-                settings.toastPosition = "CENTER"
-            elseif settings.toastPosition == "CENTER" then
-                settings.toastPosition = "BOTTOM"
-            else
-                settings.toastPosition = "TOP"
+        local positionLabel = CreateUILabel(settingsPage, "Celebration position: default", "GameFontHighlight", "TOPLEFT", settingsPage, "TOPLEFT", 4, -164, UI_COLORS.text)
+        local positionButton = CreateUIButton(settingsPage, "Set position", 150, 32, "TOPLEFT", settingsPage, "TOPLEFT", 4, -190, function()
+            if _G.ForeverPrestigePositionPreview then
+                _G.ForeverPrestigePositionPreview:Show()
+                _G.ForeverPrestigePositionPreview:ClearAllPoints()
+                if settings.toastX ~= nil and settings.toastY ~= nil then
+                    _G.ForeverPrestigePositionPreview:SetPoint("CENTER", UIParent, "CENTER", settings.toastX, settings.toastY)
+                else
+                    _G.ForeverPrestigePositionPreview:SetPoint("CENTER", UIParent, "CENTER", 0, 80)
+                end
+                return
             end
-            positionLabel:SetText("Celebration position: " .. settings.toastPosition)
+
+            local preview = CreateFrame("Frame", nil, UIParent)
+            _G.ForeverPrestigePositionPreview = preview
+            preview:SetFrameStrata("DIALOG")
+            preview:SetSize(360, 92)
+            preview:SetScale(math.max(0.75, math.min(1.5, settings.toastScale or 1)))
+            preview:SetClampedToScreen(true)
+            preview:SetMovable(true)
+            preview:EnableMouse(true)
+            preview:RegisterForDrag("LeftButton")
+            if settings.toastX ~= nil and settings.toastY ~= nil then
+                preview:SetPoint("CENTER", UIParent, "CENTER", settings.toastX, settings.toastY)
+            else
+                preview:SetPoint("CENTER", UIParent, "CENTER", 0, 80)
+            end
+
+            local bg = preview:CreateTexture(nil, "BACKGROUND")
+            bg:SetTexture("Interface/Buttons/WHITE8X8")
+            bg:SetVertexColor(0.025, 0.022, 0.018, 0.96)
+            bg:SetAllPoints(preview)
+            local accent = preview:CreateTexture(nil, "BORDER")
+            accent:SetTexture("Interface/Buttons/WHITE8X8")
+            accent:SetVertexColor(0.78, 0.58, 0.24, 1)
+            accent:SetPoint("TOPLEFT", preview, "TOPLEFT", 0, 0)
+            accent:SetPoint("TOPRIGHT", preview, "TOPRIGHT", 0, 0)
+            accent:SetHeight(2)
+            local icon = preview:CreateTexture(nil, "ARTWORK")
+            icon:SetTexture("Interface/Icons/Achievement_Quests_Completed_08")
+            icon:SetSize(58, 58)
+            icon:SetPoint("LEFT", preview, "LEFT", 16, -2)
+            icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
+            local heading = preview:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+            heading:SetPoint("TOPLEFT", icon, "TOPRIGHT", 14, -4)
+            heading:SetText("|cffffd34eACHIEVEMENT UNLOCKED!|r")
+            local name = preview:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge")
+            name:SetPoint("TOPLEFT", heading, "BOTTOMLEFT", 0, -8)
+            name:SetWidth(255)
+            name:SetJustifyH("LEFT")
+            name:SetText("Drag this window to move it")
+            local lock = CreateUIButton(preview, "Lock Position", 112, 24, "BOTTOMRIGHT", preview, "BOTTOMRIGHT", -10, 8, function()
+                local x, y = preview:GetCenter()
+                local parentX, parentY = UIParent:GetCenter()
+                if x and y and parentX and parentY then
+                    settings.toastX = x - parentX
+                    settings.toastY = y - parentY
+                end
+                preview:StopMovingOrSizing()
+                preview:SetScript("OnDragStart", nil)
+                preview:SetScript("OnDragStop", nil)
+                preview:Hide()
+                positionLabel:SetText("Celebration position: saved")
+            end)
+            preview:SetScript("OnDragStart", function(self) self:StartMoving() end)
+            preview:SetScript("OnDragStop", function(self) self:StopMovingOrSizing() end)
+            preview:Show()
+            positionLabel:SetText("Drag the preview, then click Lock Position")
         end)
         local scaleLabel = CreateUILabel(settingsPage, "", "GameFontHighlight", "TOPLEFT", settingsPage, "TOPLEFT", 4, -244, UI_COLORS.text)
         local smallerButton = CreateUIButton(settingsPage, "−", 48, 32, "TOPLEFT", settingsPage, "TOPLEFT", 4, -270, function()
             settings.toastScale = math.max(0.75, math.floor((settings.toastScale - 0.05) * 100 + 0.5) / 100)
             scaleLabel:SetText("Celebration size: " .. math.floor(settings.toastScale * 100) .. "%")
+            if _G.ForeverPrestigePositionPreview then _G.ForeverPrestigePositionPreview:SetScale(settings.toastScale) end
         end)
         local largerButton = CreateUIButton(settingsPage, "+", 48, 32, "LEFT", smallerButton, "RIGHT", 8, 0, function()
             settings.toastScale = math.min(1.5, math.floor((settings.toastScale + 0.05) * 100 + 0.5) / 100)
             scaleLabel:SetText("Celebration size: " .. math.floor(settings.toastScale * 100) .. "%")
+            if _G.ForeverPrestigePositionPreview then _G.ForeverPrestigePositionPreview:SetScale(settings.toastScale) end
         end)
         local previewButton = CreateUIButton(settingsPage, "Preview celebration", 180, 32, "TOPLEFT", settingsPage, "TOPLEFT", 4, -322, function()
+            local settingsNow = GetNotificationSettings()
+            local wasEnabled = settingsNow.showAchievementToast
+            settingsNow.showAchievementToast = true
             ShowAchievementCelebration(ACHIEVEMENTS[1])
+            settingsNow.showAchievementToast = wasEnabled
         end)
         local function RefreshSettingsLabels()
             achievementToggle.label:SetText("Achievement celebration: " .. (settings.showAchievementToast and "ON" or "OFF"))
             xpToggle.label:SetText("Floating Prestige XP: " .. (settings.showFloatingXP and "ON" or "OFF"))
-            positionLabel:SetText("Celebration position: " .. settings.toastPosition)
+            positionLabel:SetText((settings.toastX ~= nil and settings.toastY ~= nil)
+                and "Celebration position: saved" or "Celebration position: default")
             scaleLabel:SetText("Celebration size: " .. math.floor(settings.toastScale * 100) .. "%")
         end
         achievementToggle:SetScript("OnClick", function()
