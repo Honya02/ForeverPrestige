@@ -249,6 +249,7 @@ local function AddHistory(profile, amount, source)
 end
 
 local CheckAchievements
+local RefreshPrestigeUI
 
 local function AddXPToProfile(profile, amount, source, skipAchievements)
     amount = tonumber(amount)
@@ -279,6 +280,10 @@ local function AddXPToProfile(profile, amount, source, skipAchievements)
 
     if not skipAchievements and CheckAchievements then
         CheckAchievements(profile)
+    end
+
+    if profile == ForeverPrestigeDB and RefreshPrestigeUI then
+        RefreshPrestigeUI()
     end
 end
 
@@ -614,36 +619,39 @@ local function ShowHistory(profile)
 end
 
 -- =========================================================
--- IN-GAME TEST UI
+-- MAIN PRESTIGE UI
 -- =========================================================
 
 local prestigeUI = nil
 
 local function CreateUIButton(parent, text, width, x, y, onClick)
-    -- Avoid UIPanelButtonTemplate: its inherited XML texture nodes are not
-    -- compatible with every WoW Forever client build.
+    -- Plain button: avoids inherited XML templates on custom client builds.
     local button = CreateFrame("Button", nil, parent)
-    button:SetSize(width, 24)
+    button:SetSize(width, 26)
     button:SetPoint("TOPLEFT", parent, "TOPLEFT", x, y)
     button:SetNormalTexture("Interface\\Buttons\\UI-Panel-Button-Up")
     button:SetPushedTexture("Interface\\Buttons\\UI-Panel-Button-Down")
     button:SetHighlightTexture("Interface\\Buttons\\UI-Panel-Button-Highlight")
+
     local label = button:CreateFontString(nil, "OVERLAY", "GameFontNormal")
     label:SetPoint("CENTER", button, "CENTER", 0, 0)
     label:SetText(text)
     button:SetScript("OnClick", onClick)
+
     return button
 end
 
-local function RefreshPrestigeUI()
+RefreshPrestigeUI = function()
     if not prestigeUI then
         return
     end
 
-    local profile = ForeverPrestigeDB.test
+    local profile = ForeverPrestigeDB
     InitializeProfile(profile)
 
     local required = GetRequiredXP(profile.prestigeLevel + 1)
+    local currentXP = tonumber(profile.currentXP) or 0
+    local progress = math.min(currentXP / math.max(required, 1), 1)
     local unlocked = 0
 
     for _, achievement in ipairs(ACHIEVEMENTS) do
@@ -652,38 +660,29 @@ local function RefreshPrestigeUI()
         end
     end
 
-    prestigeUI.levelText:SetText("Prestige Level: " .. FormatNumber(profile.prestigeLevel))
-    prestigeUI.xpText:SetText(FormatNumber(profile.currentXP) .. " / " .. FormatNumber(required) .. " XP")
+    prestigeUI.levelText:SetText(FormatNumber(profile.prestigeLevel))
+    prestigeUI.xpText:SetText(
+        FormatNumber(currentXP) .. " / " .. FormatNumber(required) .. " XP"
+    )
+    prestigeUI.progressText:SetText(math.floor(progress * 100) .. "%")
     prestigeUI.xpBar:SetMinMaxValues(0, math.max(required, 1))
-    prestigeUI.xpBar:SetValue(math.min(profile.currentXP, required))
-    prestigeUI.questText:SetText("Unique quests: " .. FormatNumber(profile.completedQuests))
-    prestigeUI.killText:SetText("Kills: " .. FormatNumber(profile.stats.kills or 0))
-    prestigeUI.achievementText:SetText("Achievements: " .. unlocked .. " / " .. #ACHIEVEMENTS)
+    prestigeUI.xpBar:SetValue(math.min(currentXP, required))
 
-    local historyLines = {}
-    for i = 1, math.min(5, #profile.history) do
-        local entry = profile.history[i]
-        historyLines[#historyLines + 1] = "+" .. entry.amount .. " XP - " .. entry.source
-    end
-
-    if #historyLines == 0 then
-        prestigeUI.historyText:SetText("No XP history yet.")
-    else
-        prestigeUI.historyText:SetText(table.concat(historyLines, "\n"))
-    end
-end
-
-local function ResetTestProfile()
-    ForeverPrestigeDB.test = {}
-    InitializeProfile(ForeverPrestigeDB.test)
-    Print("Test profile reset.")
-    RefreshPrestigeUI()
+    prestigeUI.questText:SetText(
+        "Quests completed: " .. FormatNumber(profile.completedQuests)
+    )
+    prestigeUI.killText:SetText(
+        "Enemies defeated: " .. FormatNumber(profile.stats.kills or 0)
+    )
+    prestigeUI.achievementText:SetText(
+        "Achievements: " .. unlocked .. " / " .. #ACHIEVEMENTS
+    )
 end
 
 local function OpenPrestigeUI()
     if not prestigeUI then
-        local frame = CreateFrame("Frame", "ForeverPrestigeTestWindow", UIParent)
-        frame:SetSize(390, 420)
+        local frame = CreateFrame("Frame", "ForeverPrestigeMainWindow", UIParent)
+        frame:SetSize(430, 310)
         frame:SetPoint("CENTER", UIParent, "CENTER", 0, 0)
         frame:SetFrameStrata("DIALOG")
         frame:SetClampedToScreen(true)
@@ -693,15 +692,11 @@ local function OpenPrestigeUI()
         frame:SetScript("OnDragStart", function(self) self:StartMoving() end)
         frame:SetScript("OnDragStop", function(self) self:StopMovingOrSizing() end)
 
-        -- Draw the window background manually instead of relying on SetBackdrop.
-        -- Some WoW clients (including newer/custom API builds) do not expose
-        -- Frame:SetBackdrop unless a BackdropTemplate is used.
         local background = frame:CreateTexture(nil, "BACKGROUND")
         background:SetTexture("Interface\\Buttons\\WHITE8X8")
         background:SetVertexColor(0.035, 0.030, 0.025, 0.97)
         background:SetAllPoints(frame)
 
-        -- Subtle gold border, built from ordinary textures for compatibility.
         local borderColor = { 0.62, 0.45, 0.16, 0.95 }
 
         local borderTop = frame:CreateTexture(nil, "BORDER")
@@ -734,41 +729,45 @@ local function OpenPrestigeUI()
 
         local title = frame:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge")
         title:SetPoint("TOP", frame, "TOP", 0, -18)
-        title:SetText("ForeverPrestige - Test Panel")
+        title:SetText("FOREVER PRESTIGE")
 
         local subtitle = frame:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
         subtitle:SetPoint("TOP", title, "BOTTOM", 0, -5)
-        subtitle:SetText("All actions below affect the TEST profile only")
+        subtitle:SetText("Your journey beyond level 60")
 
-        -- Build a simple close button without UIPanelCloseButtonTemplate.
         local close = CreateFrame("Button", nil, frame)
         close:SetSize(22, 22)
-        close:SetPoint("TOPRIGHT", frame, "TOPRIGHT", -6, -6)
+        close:SetPoint("TOPRIGHT", frame, "TOPRIGHT", -7, -7)
         local closeLabel = close:CreateFontString(nil, "OVERLAY", "GameFontNormal")
         closeLabel:SetPoint("CENTER", close, "CENTER", 0, 0)
         closeLabel:SetText("X")
         close:SetScript("OnClick", function() frame:Hide() end)
 
-        local levelText = frame:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
-        levelText:SetPoint("TOPLEFT", frame, "TOPLEFT", 24, -65)
-        levelText:SetText("Prestige Level: 0")
+        local levelCaption = frame:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+        levelCaption:SetPoint("TOP", frame, "TOP", 0, -66)
+        levelCaption:SetText("CURRENT PRESTIGE")
 
-        local xpText = frame:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-        xpText:SetPoint("TOPRIGHT", frame, "TOPRIGHT", -24, -66)
+        local levelText = frame:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge")
+        levelText:SetPoint("TOP", levelCaption, "BOTTOM", 0, -3)
+        levelText:SetText("0")
+
+        local xpText = frame:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
+        xpText:SetPoint("TOPLEFT", frame, "TOPLEFT", 28, -128)
         xpText:SetText("0 / 0 XP")
 
+        local progressText = frame:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
+        progressText:SetPoint("TOPRIGHT", frame, "TOPRIGHT", -28, -128)
+        progressText:SetText("0%")
+
         local xpBar = CreateFrame("StatusBar", nil, frame)
-        xpBar:SetPoint("TOPLEFT", frame, "TOPLEFT", 24, -87)
-        xpBar:SetSize(342, 16)
+        xpBar:SetPoint("TOPLEFT", frame, "TOPLEFT", 28, -151)
+        xpBar:SetSize(374, 18)
         xpBar:SetStatusBarTexture("Interface\\TargetingFrame\\UI-StatusBar")
         xpBar:SetMinMaxValues(0, 1)
         xpBar:SetValue(0)
 
         local xpBackground = xpBar:CreateTexture(nil, "BACKGROUND")
         xpBackground:SetAllPoints(xpBar)
-
-        -- SetColorTexture is the correct API for a solid-color texture.
-        -- Keep a fallback for older/custom client builds.
         if xpBackground.SetColorTexture then
             xpBackground:SetColorTexture(0.15, 0.15, 0.15, 0.9)
         else
@@ -776,88 +775,39 @@ local function OpenPrestigeUI()
             xpBackground:SetVertexColor(0.15, 0.15, 0.15, 0.9)
         end
 
+        local statsTitle = frame:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+        statsTitle:SetPoint("TOPLEFT", frame, "TOPLEFT", 28, -190)
+        statsTitle:SetText("PROGRESSION")
+
         local questText = frame:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
-        questText:SetPoint("TOPLEFT", frame, "TOPLEFT", 24, -116)
-        questText:SetText("Unique quests: 0")
+        questText:SetPoint("TOPLEFT", frame, "TOPLEFT", 28, -216)
+        questText:SetText("Quests completed: 0")
 
         local killText = frame:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
-        killText:SetPoint("TOPLEFT", frame, "TOPLEFT", 24, -137)
-        killText:SetText("Kills: 0")
+        killText:SetPoint("TOPLEFT", frame, "TOPLEFT", 28, -238)
+        killText:SetText("Enemies defeated: 0")
 
         local achievementText = frame:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
-        achievementText:SetPoint("TOPLEFT", frame, "TOPLEFT", 24, -158)
+        achievementText:SetPoint("TOPLEFT", frame, "TOPLEFT", 28, -260)
         achievementText:SetText("Achievements: 0 / 0")
 
-        local testLabel = frame:CreateFontString(nil, "OVERLAY", "GameFontNormal")
-        testLabel:SetPoint("TOPLEFT", frame, "TOPLEFT", 24, -190)
-        testLabel:SetText("TEST ACTIONS")
-
-        CreateUIButton(frame, "+100 XP", 104, 24, -210, function()
-            AddXPToProfile(ForeverPrestigeDB.test, 100, "Test UI")
-            RefreshPrestigeUI()
+        CreateUIButton(frame, "Achievements", 112, 28, -277, function()
+            ShowAchievements(ForeverPrestigeDB)
         end)
 
-        CreateUIButton(frame, "Complete Quest", 112, 137, -210, function()
-            local profile = ForeverPrestigeDB.test
-            profile.testQuestCounter = profile.testQuestCounter + 1
-            RegisterQuest(profile, "TEST_UI_" .. profile.testQuestCounter)
-            Print("Test quest completed from UI.")
-            RefreshPrestigeUI()
+        CreateUIButton(frame, "XP History", 112, 159, -277, function()
+            ShowHistory(ForeverPrestigeDB)
         end)
-
-        CreateUIButton(frame, "Reset Test", 104, 256, -210, function()
-            ResetTestProfile()
-        end)
-
-        CreateUIButton(frame, "Normal Kill", 104, 24, -242, function()
-            RegisterTestKill(ForeverPrestigeDB.test, "normal")
-            RefreshPrestigeUI()
-        end)
-
-        CreateUIButton(frame, "Elite Kill", 104, 137, -242, function()
-            RegisterTestKill(ForeverPrestigeDB.test, "elite")
-            RefreshPrestigeUI()
-        end)
-
-        CreateUIButton(frame, "Rare Kill", 104, 256, -242, function()
-            RegisterTestKill(ForeverPrestigeDB.test, "rare")
-            RefreshPrestigeUI()
-        end)
-
-        CreateUIButton(frame, "Rare Elite", 104, 24, -274, function()
-            RegisterTestKill(ForeverPrestigeDB.test, "rareelite")
-            RefreshPrestigeUI()
-        end)
-
-        CreateUIButton(frame, "World Boss", 104, 137, -274, function()
-            RegisterTestKill(ForeverPrestigeDB.test, "worldboss")
-            RefreshPrestigeUI()
-        end)
-
-        CreateUIButton(frame, "Achievements", 104, 256, -274, function()
-            ShowAchievements(ForeverPrestigeDB.test)
-        end)
-
-        local historyLabel = frame:CreateFontString(nil, "OVERLAY", "GameFontNormal")
-        historyLabel:SetPoint("TOPLEFT", frame, "TOPLEFT", 24, -310)
-        historyLabel:SetText("RECENT XP HISTORY")
-
-        local historyText = frame:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-        historyText:SetPoint("TOPLEFT", frame, "TOPLEFT", 24, -330)
-        historyText:SetWidth(342)
-        historyText:SetJustifyH("LEFT")
-        historyText:SetJustifyV("TOP")
-        historyText:SetText("No XP history yet.")
 
         prestigeUI = {
             frame = frame,
             levelText = levelText,
             xpText = xpText,
+            progressText = progressText,
             xpBar = xpBar,
             questText = questText,
             killText = killText,
             achievementText = achievementText,
-            historyText = historyText,
         }
     end
 
