@@ -1,0 +1,40 @@
+
+name: Build and Release
+
+on:
+  push:
+    tags:
+      - "v*"
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Package addon
+        run: |
+          VERSION="${GITHUB_REF_NAME#v}"
+          mkdir -p dist/ForeverPrestige
+
+          cp ForeverPrestige.lua dist/ForeverPrestige/
+          cp ForeverPrestige.toc dist/ForeverPrestige/
+
+          cd dist
+          zip -r "../ForeverPrestige-${VERSION}-forever.zip" ForeverPrestige
+
+      - name: Create GitHub Release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          VERSION="${GITHUB_REF_NAME#v}"
+
+          gh release create "$GITHUB_REF_NAME" \
+            "ForeverPrestige-${VERSION}-forever.zip" \
+            --title "ForeverPrestige ${VERSION}" \
+            --generate-notes
