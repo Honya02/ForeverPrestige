@@ -1953,6 +1953,9 @@ local function OpenPrestigeUI()
             local menu = CreateFrame("Frame", nil, UIParent)
             menu:SetFrameStrata("DIALOG")
             menu:SetFrameLevel(150)
+            -- Popups must start hidden; otherwise every font picker creates an
+            -- always-visible UIParent frame that can cover pages and block clicks.
+            menu:Hide()
             menu:SetSize(286, 286)
             local bg = CreateUITexture(menu, "BACKGROUND", { 0.035, 0.032, 0.028, 0.99 })
             bg:SetAllPoints(menu)
