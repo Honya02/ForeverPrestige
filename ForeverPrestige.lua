@@ -908,6 +908,7 @@ local function SetPrestigeHUDMoveMode(widget, enabled)
     widget:EnableMouse(widget.moveMode)
     if widget.moveMode then
         widget:SetMovable(true)
+        local settings = GetNotificationSettings()
         if widget == PRESTIGE_HUD.level and settings.prestigeLevelAttachToPlayerFrame then
             local x, y = widget:GetCenter()
             widget:ClearAllPoints()
@@ -2221,8 +2222,7 @@ local function OpenPrestigeUI()
             settings.prestigeLevelScale = math.min(1.8, (settings.prestigeLevelScale or 1) + 0.05)
             UpdatePrestigeHUD()
         end)
-        local hudAttachToggle
-        hudAttachToggle = HUDButton(hudCard,
+        local hudAttachToggle = MakeSettingsButton(hudCard,
             "Attach level to PlayerFrame: " .. (settings.prestigeLevelAttachToPlayerFrame and "ON" or "OFF"),
             426, 14, -282, function()
                 settings.prestigeLevelAttachToPlayerFrame = not settings.prestigeLevelAttachToPlayerFrame
