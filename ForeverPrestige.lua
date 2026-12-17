@@ -315,6 +315,7 @@ end
 
 local CheckAchievements
 local RefreshPrestigeUI
+local FormatNumber
 
 -- Lightweight, native WoW-style reward notifications.
 local function GetNotificationSettings()
@@ -1562,7 +1563,7 @@ end
 -- DISPLAY
 -- =========================================================
 
-local function FormatNumber(number)
+FormatNumber = function(number)
     local formatted = tostring(number)
     local result
 
