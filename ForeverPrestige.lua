@@ -774,10 +774,8 @@ local function UpdatePrestigeHUD()
     local levelColor = GetPrestigeHUDColor(settings.prestigeTextColor)
     PRESTIGE_HUD.level.number:SetTextColor(levelColor.r, levelColor.g, levelColor.b)
     local ringR, ringG, ringB = GetPrestigeRingColor(level)
-    if PRESTIGE_HUD.level.ringSegments then
-        for _, segment in ipairs(PRESTIGE_HUD.level.ringSegments) do
-            segment:SetVertexColor(ringR, ringG, ringB, 1)
-        end
+    if PRESTIGE_HUD.level.ring then
+        PRESTIGE_HUD.level.ring:SetVertexColor(ringR, ringG, ringB, 1)
     end
     ApplyPrestigeHUDFont(PRESTIGE_HUD.level.number, settings.prestigeLevelFont, 20)
 
@@ -853,36 +851,23 @@ local function CreatePrestigeHUD()
         level:RegisterForDrag("LeftButton")
         level:SetClampedToScreen(true)
 
-        -- Build the medallion rim from native square textures instead of
-        -- MiniMap-TrackingBorder. That artwork has large transparent margins,
-        -- so its visible ring never reliably matches its texture dimensions.
+        -- Use one native circular action-button border texture instead of
+        -- dozens of square tiles. The single alpha texture keeps the rim smooth.
         local circleFill = level:CreateTexture(nil, "BACKGROUND")
         circleFill:SetTexture("Interface\\Minimap\\UI-Minimap-Background")
         circleFill:SetVertexColor(0.035, 0.03, 0.022, 0.98)
-        circleFill:SetSize(46, 46)
+        circleFill:SetSize(44, 44)
         circleFill:SetPoint("CENTER", level, "CENTER", 0, 0)
 
-        -- 64 tiny overlapping tiles form a predictable, centered circular rim.
-        -- Every tile uses WHITE8X8, so there are no hidden image margins.
-        level.ringSegments = {}
-        local segmentCount = 64
-        local ringRadius = 25
-        for index = 1, segmentCount do
-            local angle = (index - 1) * (2 * math.pi / segmentCount)
-            local segment = level:CreateTexture(nil, "ARTWORK")
-            segment:SetTexture("Interface\\Buttons\\WHITE8X8")
-            segment:SetSize(3.2, 3.2)
-            segment:SetPoint(
-                "CENTER", level, "CENTER",
-                math.cos(angle) * ringRadius,
-                math.sin(angle) * ringRadius
-            )
-            segment:SetVertexColor(0.95, 0.76, 0.39, 1)
-            level.ringSegments[index] = segment
-        end
+        level.ring = level:CreateTexture(nil, "ARTWORK")
+        level.ring:SetTexture("Interface\\Buttons\\UI-ActionButton-Border")
+        level.ring:SetBlendMode("ADD")
+        level.ring:SetSize(60, 60)
+        level.ring:SetPoint("CENTER", level, "CENTER", 0, 0)
+        level.ring:SetVertexColor(0.78, 0.48, 0.24, 0.9)
 
         level.number = level:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge")
-        level.number:SetPoint("CENTER", level, "CENTER", 0, 0)
+        level.number:SetPoint("CENTER", level, "CENTER", 0, 1)
         level.number:SetJustifyH("CENTER")
         level.number:SetTextColor(1, 0.86, 0.58)
         level:SetScript("OnDragStart", function(self)
@@ -3234,6 +3219,7 @@ local function InstallPrestigeTooltipSharing()
 end
 
 local eventFrame = CreateFrame("Frame")
+eventFrame:RegisterEvent("PLAYER_LOGIN")
 eventFrame:RegisterEvent("QUEST_TURNED_IN")
 eventFrame:RegisterEvent("PARTY_KILL")
 eventFrame:RegisterEvent("UNIT_DIED")
@@ -3245,7 +3231,22 @@ eventFrame:RegisterEvent("ENCOUNTER_START")
 eventFrame:RegisterEvent("ENCOUNTER_END")
 eventFrame:RegisterEvent("CHAT_MSG_ADDON")
 
+local addonInitialized = false
+
 eventFrame:SetScript("OnEvent", function(self, event, ...)
+    if event == "PLAYER_LOGIN" then
+        if not addonInitialized then
+            addonInitialized = true
+            InitializeDatabase()
+            CreatePrestigeHUD()
+            InstallPrestigeTooltipSharing()
+            Print("Loaded successfully. Use /prestige for commands.")
+        end
+        return
+    end
+
+    if not addonInitialized then return end
+
     if event == "CHAT_MSG_ADDON" then
         local prefix, message, channel, sender = ...
         if prefix == PRESTIGE_COMM_PREFIX and sender and channel == "WHISPER" then
@@ -3350,9 +3351,5 @@ end)
 -- =========================================================
 -- INITIALIZATION
 -- =========================================================
-
-InitializeDatabase()
-CreatePrestigeHUD()
-InstallPrestigeTooltipSharing()
-
-Print("Loaded successfully. Use /prestige for commands.")
+-- SavedVariables and the player UI are initialized at PLAYER_LOGIN above,
+-- after the client has finished loading the character's persisted profile.
