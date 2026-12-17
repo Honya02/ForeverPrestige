@@ -851,20 +851,22 @@ local function CreatePrestigeHUD()
         level:RegisterForDrag("LeftButton")
         level:SetClampedToScreen(true)
 
-        -- Use one native circular action-button border texture instead of
-        -- dozens of square tiles. The single alpha texture keeps the rim smooth.
+        -- Use the established circular minimap tracking frame artwork.
+        -- Crop its transparent outer margins so the visible ornament sits
+        -- close to the dark disc instead of appearing as a detached square.
         local circleFill = level:CreateTexture(nil, "BACKGROUND")
         circleFill:SetTexture("Interface\\Minimap\\UI-Minimap-Background")
         circleFill:SetVertexColor(0.035, 0.03, 0.022, 0.98)
-        circleFill:SetSize(44, 44)
+        circleFill:SetSize(46, 46)
         circleFill:SetPoint("CENTER", level, "CENTER", 0, 0)
 
         level.ring = level:CreateTexture(nil, "ARTWORK")
-        level.ring:SetTexture("Interface\\Buttons\\UI-ActionButton-Border")
+        level.ring:SetTexture("Interface\\Minimap\\MiniMap-TrackingBorder")
+        level.ring:SetTexCoord(0.10, 0.90, 0.10, 0.90)
         level.ring:SetBlendMode("ADD")
-        level.ring:SetSize(60, 60)
+        level.ring:SetSize(56, 56)
         level.ring:SetPoint("CENTER", level, "CENTER", 0, 0)
-        level.ring:SetVertexColor(0.78, 0.48, 0.24, 0.9)
+        level.ring:SetVertexColor(0.78, 0.48, 0.24, 0.95)
 
         level.number = level:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge")
         level.number:SetPoint("CENTER", level, "CENTER", 0, 1)
@@ -3209,12 +3211,20 @@ local function InstallPrestigeTooltipSharing()
         pcall(register, PRESTIGE_COMM_PREFIX)
     end
 
-    if GameTooltip and GameTooltip.HookScript then
-        GameTooltip:HookScript("OnTooltipSetUnit", function(tooltip)
-            if not tooltip.GetUnit then return end
-            local _, unit = tooltip:GetUnit()
-            AddPrestigeLevelToTooltip(tooltip, unit)
-        end)
+    if GameTooltip then
+        -- Hook SetUnit itself: this also catches the player's own unit-frame
+        -- tooltip, which may not reliably fire OnTooltipSetUnit on this client.
+        if type(hooksecurefunc) == "function" then
+            hooksecurefunc(GameTooltip, "SetUnit", function(tooltip, unit)
+                AddPrestigeLevelToTooltip(tooltip, unit)
+            end)
+        elseif GameTooltip.HookScript then
+            GameTooltip:HookScript("OnTooltipSetUnit", function(tooltip)
+                if not tooltip.GetUnit then return end
+                local _, unit = tooltip:GetUnit()
+                AddPrestigeLevelToTooltip(tooltip, unit)
+            end)
+        end
     end
 end
 
