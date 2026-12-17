@@ -441,14 +441,26 @@ local function ShowFloatingPrestigeXP(amount, creatureName)
     local settings = GetNotificationSettings()
     if not settings.showFloatingXP then return end
 
-    local now = GetTime and GetTime() or 0
+    -- Keep each visible notification in its own vertical lane.
+    -- Reuse the lowest free lane so notifications never overlap when
+    -- several rewards arrive close together or older ones expire.
     local active = {}
+    local usedSlots = {}
     for _, item in ipairs(XP_FLOATING_FRAMES) do
-        if item and item:IsShown() then table.insert(active, item) end
+        if item and item:IsShown() then
+            table.insert(active, item)
+            if item.xpStackIndex ~= nil then
+                usedSlots[item.xpStackIndex] = true
+            end
+        end
     end
     XP_FLOATING_FRAMES = active
 
-    local stackIndex = #active
+    local stackIndex = 0
+    while usedSlots[stackIndex] do
+        stackIndex = stackIndex + 1
+    end
+    local stackSpacing = 60
     local direction = settings.xpDirection or "UP"
     local sign = direction == "DOWN" and -1 or 1
     local duration = math.max(1, math.min(10, settings.xpDuration or 3))
@@ -458,8 +470,9 @@ local function ShowFloatingPrestigeXP(amount, creatureName)
 
     local frame = CreateFrame("Frame", nil, UIParent)
     frame:SetFrameStrata("HIGH")
-    frame:SetSize(340, 52)
-    frame:SetPoint("CENTER", UIParent, "CENTER", x, y + sign * stackIndex * 34)
+    frame:SetSize(340, 56)
+    frame.xpStackIndex = stackIndex
+    frame:SetPoint("CENTER", UIParent, "CENTER", x, y + sign * stackIndex * stackSpacing)
     frame:SetAlpha(1)
 
     local xpText = frame:CreateFontString(nil, "OVERLAY")
@@ -482,7 +495,7 @@ local function ShowFloatingPrestigeXP(amount, creatureName)
         local progress = math.min(elapsed / duration, 1)
         self:ClearAllPoints()
         self:SetPoint("CENTER", UIParent, "CENTER",
-            x, y + sign * (stackIndex * 34 + progress * 72))
+            x, y + sign * (stackIndex * stackSpacing + progress * 90))
         local fadeStart = math.max(0, duration - 0.65)
         if elapsed > fadeStart then
             self:SetAlpha(math.max(0, 1 - (elapsed - fadeStart) / math.max(0.01, duration - fadeStart)))
