@@ -1167,16 +1167,16 @@ end
 
 -- Prestige ring tiers: the frame color becomes more distinctive as the
 -- character reaches higher milestones.
-local function GetPrestigeMilestoneIndex(level)
+local function GetPrestigeMilestoneTexture(level)
     level = tonumber(level) or 0
-    if level >= 1000 then return 8 end
-    if level >= 500 then return 7 end
-    if level >= 250 then return 6 end
-    if level >= 100 then return 5 end
-    if level >= 50 then return 4 end
-    if level >= 25 then return 3 end
-    if level >= 10 then return 2 end
-    return 1
+    if level >= 1000 then return "Interface\\Icons\\Achievement_Leader" end
+    if level >= 500 then return "Interface\\Icons\\Achievement_Gladiator_01" end
+    if level >= 250 then return "Interface\\Icons\\INV_Misc_Orb_05" end
+    if level >= 100 then return "Interface\\Icons\\Achievement_Boss_Archimonde" end
+    if level >= 50 then return "Interface\\Icons\\INV_Enchant_EssenceEternalLarge" end
+    if level >= 25 then return "Interface\\Icons\\Achievement_Explorer" end
+    if level >= 10 then return "Interface\\Icons\\Achievement_Level_20" end
+    return "Interface\\Icons\\INV_Misc_Coin_01"
 end
 
 local function ApplyPrestigeHUDFont(fontString, fontIndex, size)
@@ -1210,14 +1210,9 @@ local function UpdatePrestigeHUD()
     PRESTIGE_HUD.level.number:SetText(FormatNumber(level))
     local levelColor = GetPrestigeHUDColor(settings.prestigeTextColor)
     PRESTIGE_HUD.level.number:SetTextColor(levelColor.r, levelColor.g, levelColor.b)
-    local milestoneIndex = GetPrestigeMilestoneIndex(level)
     if PRESTIGE_HUD.level.crest then
-        local column = (milestoneIndex - 1) % 4
-        local row = math.floor((milestoneIndex - 1) / 4)
-        PRESTIGE_HUD.level.crest:SetTexCoord(
-            column * 0.25, (column + 1) * 0.25,
-            row * 0.5, (row + 1) * 0.5
-        )
+        PRESTIGE_HUD.level.crest:SetTexture(GetPrestigeMilestoneTexture(level))
+        PRESTIGE_HUD.level.crest:SetTexCoord(0.08, 0.92, 0.08, 0.92)
         PRESTIGE_HUD.level.crest:SetVertexColor(1, 1, 1, 1)
     end
     ApplyPrestigeHUDFont(PRESTIGE_HUD.level.number, settings.prestigeLevelFont, 25)
@@ -1295,10 +1290,9 @@ local function CreatePrestigeHUD()
         level:RegisterForDrag("LeftButton")
         level:SetClampedToScreen(true)
 
-        -- Eight distinct milestone crests are packed into a 4x2 TGA atlas.
+        -- Each prestige tier receives its own native WoW icon texture.
         level.crest = level:CreateTexture(nil, "ARTWORK")
-        level.crest:SetTexture("Interface\\AddOns\\ForeverPrestige\\Textures\\PrestigeMilestones.tga")
-        level.crest:SetSize(108, 108)
+        level.crest:SetSize(88, 88)
         level.crest:SetPoint("CENTER", level, "CENTER", 0, 0)
 
         level.label = level:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
