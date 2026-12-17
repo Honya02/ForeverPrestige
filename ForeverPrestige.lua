@@ -803,8 +803,6 @@ local function OpenPrestigeUI()
         frame:SetFrameStrata("DIALOG")
         frame:SetClampedToScreen(true)
         frame:SetResizable(true)
-        frame:SetMinResize(520, 520)
-        frame:SetMaxResize(1100, 900)
         frame:EnableMouse(true)
         frame:SetMovable(true)
         frame:RegisterForDrag("LeftButton")
@@ -1116,7 +1114,16 @@ local function OpenPrestigeUI()
             end
         end
 
-        frame:SetScript("OnSizeChanged", function()
+        local applyingSizeLimits = false
+        frame:SetScript("OnSizeChanged", function(self, width, height)
+            if applyingSizeLimits then return end
+            local limitedWidth = math.max(520, math.min(1100, width))
+            local limitedHeight = math.max(520, math.min(900, height))
+            if limitedWidth ~= width or limitedHeight ~= height then
+                applyingSizeLimits = true
+                self:SetSize(limitedWidth, limitedHeight)
+                applyingSizeLimits = false
+            end
             if prestigeUI and prestigeUI.frame == frame then
                 UpdateResponsiveLayout()
             end
