@@ -1708,6 +1708,65 @@ local function RegisterVisitedZone()
     CheckAchievements(ForeverPrestigeDB)
 end
 
+local function ImportCompletedQuests(profile, completedIDs)
+    if not profile or type(completedIDs) ~= "table" then return 0 end
+    profile.completedQuestIDs = profile.completedQuestIDs or {}
+
+    local imported = 0
+    for key, value in pairs(completedIDs) do
+        local questID
+        if type(key) == "number" and value == true then
+            questID = key
+        elseif type(value) == "number" then
+            questID = value
+        elseif type(key) == "number" and type(value) == "string" then
+            questID = tonumber(value)
+        end
+
+        if questID and questID > 0 then
+            local questKey = tostring(questID)
+            if not profile.completedQuestIDs[questKey] then
+                profile.completedQuestIDs[questKey] = true
+                imported = imported + 1
+            end
+        end
+    end
+
+    if imported > 0 then
+        local total = 0
+        for _ in pairs(profile.completedQuestIDs) do total = total + 1 end
+        profile.completedQuests = total
+        Print("Imported " .. FormatNumber(imported)
+            .. " previously completed quests (" .. FormatNumber(total)
+            .. " unique quests total).")
+        CheckAchievements(profile)
+        if RefreshPrestigeUI then RefreshPrestigeUI() end
+    end
+
+    return imported
+end
+
+local function SyncCompletedQuests()
+    if type(C_QuestLog) == "table"
+        and type(C_QuestLog.GetAllCompletedQuestIDs) == "function" then
+        local ok, questIDs = pcall(C_QuestLog.GetAllCompletedQuestIDs)
+        if ok and type(questIDs) == "table" then
+            return ImportCompletedQuests(ForeverPrestigeDB, questIDs)
+        end
+    end
+
+    -- Legacy fallback: query completed quests and import after the cache is ready.
+    if type(QueryQuestsCompleted) == "function" then
+        pcall(QueryQuestsCompleted)
+    elseif type(GetQuestsCompleted) == "function" then
+        local ok, questIDs = pcall(GetQuestsCompleted)
+        if ok and type(questIDs) == "table" then
+            return ImportCompletedQuests(ForeverPrestigeDB, questIDs)
+        end
+    end
+    return 0
+end
+
 local function RegisterQuest(profile, questID, questXP)
     if not questID then
         return false
@@ -3504,10 +3563,10 @@ local function OpenPrestigeUI()
             statBoss.ownerFrame:SetPoint("TOPLEFT", statistics, "TOPLEFT", 2, -274)
 
             local achievementWidth = math.max(418, achievementPage:GetWidth() - 4)
-            local visibleRows = math.max(1, math.min(#achievementRows, math.floor((achievementPage:GetHeight() - 100) / 48)))
+            local visibleRows = math.max(1, math.min(#achievementRows, math.floor((achievementPage:GetHeight() - 126) / 48)))
             for index, row in ipairs(achievementRows) do
                 row:ClearAllPoints()
-                row:SetPoint("TOPLEFT", achievementPage, "TOPLEFT", 2, -62 - ((index - 1) * 48))
+                row:SetPoint("TOPLEFT", achievementPage, "TOPLEFT", 2, -88 - ((index - 1) * 48))
                 row:SetWidth(achievementWidth)
                 row.name:SetWidth(achievementWidth - 185)
                 row.description:SetWidth(achievementWidth - 185)
@@ -3883,6 +3942,8 @@ end
 
 local eventFrame = CreateFrame("Frame")
 eventFrame:RegisterEvent("PLAYER_LOGIN")
+eventFrame:RegisterEvent("PLAYER_ENTERING_WORLD")
+eventFrame:RegisterEvent("QUEST_QUERY_COMPLETE")
 eventFrame:RegisterEvent("QUEST_TURNED_IN")
 eventFrame:RegisterEvent("PARTY_KILL")
 eventFrame:RegisterEvent("UNIT_DIED")
@@ -3910,6 +3971,7 @@ eventFrame:SetScript("OnEvent", function(self, event, ...)
             ReconcilePrestigeProgress(ForeverPrestigeDB)
             RegisterVisitedZone()
             ImportNativeLegacyAchievements()
+            SyncCompletedQuests()
             InstallPrestigeTooltipSharing()
             Print("Loaded successfully. Use /prestige for commands.")
         end
@@ -3918,7 +3980,18 @@ eventFrame:SetScript("OnEvent", function(self, event, ...)
 
     if not addonInitialized then return end
 
-    if event == "RECEIVED_ACHIEVEMENT_LIST" or event == "ACHIEVEMENT_EARNED" then
+    if event == "PLAYER_ENTERING_WORLD" then
+        SyncCompletedQuests()
+        return
+    elseif event == "QUEST_QUERY_COMPLETE" then
+        if type(GetQuestsCompleted) == "function" then
+            local ok, questIDs = pcall(GetQuestsCompleted)
+            if ok and type(questIDs) == "table" then
+                ImportCompletedQuests(ForeverPrestigeDB, questIDs)
+            end
+        end
+        return
+    elseif event == "RECEIVED_ACHIEVEMENT_LIST" or event == "ACHIEVEMENT_EARNED" then
         ImportNativeLegacyAchievements()
         return
     elseif event == "CRITERIA_COMPLETE" then
