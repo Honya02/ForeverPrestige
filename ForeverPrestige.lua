@@ -1907,6 +1907,96 @@ local function OpenPrestigeUI()
             return button
         end
 
+        -- One reusable, searchable-by-scroll font picker with a live sample preview.
+        local activeFontMenu
+        local function CreateFontDropdown(parent, x, y, width, selectedIndex, onSelect)
+            local button = MakeSettingsButton(parent, "", width, x, y, function()
+                if activeFontMenu and activeFontMenu ~= button.fontMenu then
+                    activeFontMenu:Hide()
+                end
+                local menu = button.fontMenu
+                if menu:IsShown() then
+                    menu:Hide()
+                else
+                    menu:ClearAllPoints()
+                    menu:SetPoint("TOPLEFT", button, "BOTTOMLEFT", 0, -3)
+                    menu:Show()
+                    activeFontMenu = menu
+                end
+            end)
+
+            local menu = CreateFrame("Frame", nil, UIParent)
+            menu:SetFrameStrata("DIALOG")
+            menu:SetFrameLevel(150)
+            menu:SetSize(286, 286)
+            local bg = CreateUITexture(menu, "BACKGROUND", { 0.035, 0.032, 0.028, 0.99 })
+            bg:SetAllPoints(menu)
+            local border = CreateUITexture(menu, "BORDER", UI_COLORS.goldDim)
+            border:SetPoint("TOPLEFT", menu, "TOPLEFT", 0, 0)
+            border:SetPoint("TOPRIGHT", menu, "TOPRIGHT", 0, 0)
+            border:SetHeight(2)
+
+            local preview = menu:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge")
+            preview:SetPoint("TOPLEFT", menu, "TOPLEFT", 12, -10)
+            preview:SetPoint("TOPRIGHT", menu, "TOPRIGHT", -12, -10)
+            preview:SetHeight(34)
+            preview:SetJustifyH("CENTER")
+            preview:SetText("AaBbCc 012345")
+            preview:SetTextColor(1, 0.83, 0.38)
+
+            local selectedLabel = menu:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+            selectedLabel:SetPoint("TOPLEFT", preview, "BOTTOMLEFT", 0, -2)
+            selectedLabel:SetPoint("TOPRIGHT", preview, "BOTTOMRIGHT", 0, -2)
+            selectedLabel:SetHeight(16)
+            selectedLabel:SetJustifyH("CENTER")
+            selectedLabel:SetTextColor(0.78, 0.72, 0.60)
+
+            local scroll = CreateFrame("ScrollFrame", nil, menu, "UIPanelScrollFrameTemplate")
+            scroll:SetPoint("TOPLEFT", menu, "TOPLEFT", 8, -66)
+            scroll:SetPoint("BOTTOMRIGHT", menu, "BOTTOMRIGHT", -28, 8)
+            local content = CreateFrame("Frame", nil, scroll)
+            content:SetSize(244, math.max(1, #XP_FONTS * 32))
+            scroll:SetScrollChild(content)
+
+            local rows = {}
+            local function RefreshPickerLabel()
+                local index = math.max(1, math.min(#XP_FONTS, tonumber(selectedIndex()) or 1))
+                local font = XP_FONTS[index] or XP_FONTS[1]
+                button.label:SetText(font.name .. "  v")
+                preview:SetFont(font.path, 22, "OUTLINE")
+                selectedLabel:SetText("Selected: " .. font.name)
+            end
+
+            for index, fontInfo in ipairs(XP_FONTS) do
+                local font = fontInfo
+                local row = MakeSettingsButton(content, font.name .. "  AaBb 0123", 244, 0, -((index - 1) * 32), function()
+                    onSelect(index)
+                    RefreshPickerLabel()
+                    menu:Hide()
+                    if activeFontMenu == menu then activeFontMenu = nil end
+                end)
+                row:SetScript("OnEnter", function()
+                    preview:SetFont(font.path, 22, "OUTLINE")
+                    selectedLabel:SetText(font.name .. "  •  AaBbCc 012345")
+                end)
+                row:SetScript("OnLeave", function()
+                    RefreshPickerLabel()
+                end)
+                if row.label and row.label.SetFont then
+                    row.label:SetFont(font.path, 13, "OUTLINE")
+                end
+                rows[#rows + 1] = row
+            end
+            content:SetHeight(math.max(1, #XP_FONTS * 32))
+            menu:SetScript("OnHide", function()
+                if activeFontMenu == menu then activeFontMenu = nil end
+            end)
+            button.fontMenu = menu
+            button.RefreshFontLabel = RefreshPickerLabel
+            RefreshPickerLabel()
+            return button
+        end
+
         -- 1. Notifications
         local notificationCard = CreateSettingsCard(
             "NOTIFICATIONS",
@@ -1942,11 +2032,12 @@ local function OpenPrestigeUI()
         local hudBarLock = HUDButton(hudCard, "Lock XP bar", 14, -138, function()
             SavePrestigeHUDPosition(PRESTIGE_HUD.bar, "prestigeBarX", "prestigeBarY")
         end)
-        local hudBarFont = HUDButton(hudCard, "XP font: next", 14, -174, function()
-            settings.prestigeBarFont = (settings.prestigeBarFont or 1) % #XP_FONTS + 1
-            hudBarFont.label:SetText("XP font: " .. XP_FONTS[settings.prestigeBarFont].name)
-            UpdatePrestigeHUD()
-        end)
+        local hudBarFont = CreateFontDropdown(hudCard, 14, -174, 202,
+            function() return settings.prestigeBarFont end,
+            function(index)
+                settings.prestigeBarFont = index
+                UpdatePrestigeHUD()
+            end)
         local hudBarColor = HUDButton(hudCard, "Bar color: next", 14, -210, function()
             settings.prestigeBarColor = (settings.prestigeBarColor or 2) % #XP_COLORS + 1
             hudBarColor.label:SetText("Bar: " .. XP_COLORS[settings.prestigeBarColor].name)
@@ -1974,11 +2065,12 @@ local function OpenPrestigeUI()
         local hudLevelLock = HUDButton(hudCard, "Lock level", 238, -138, function()
             SavePrestigeHUDPosition(PRESTIGE_HUD.level, "prestigeLevelX", "prestigeLevelY")
         end)
-        local hudLevelFont = HUDButton(hudCard, "Level font: next", 238, -174, function()
-            settings.prestigeLevelFont = (settings.prestigeLevelFont or 1) % #XP_FONTS + 1
-            hudLevelFont.label:SetText("Level font: " .. XP_FONTS[settings.prestigeLevelFont].name)
-            UpdatePrestigeHUD()
-        end)
+        local hudLevelFont = CreateFontDropdown(hudCard, 238, -174, 202,
+            function() return settings.prestigeLevelFont end,
+            function(index)
+                settings.prestigeLevelFont = index
+                UpdatePrestigeHUD()
+            end)
         local hudLevelColor = HUDButton(hudCard, "Text color: next", 238, -210, function()
             settings.prestigeTextColor = (settings.prestigeTextColor or 2) % #XP_COLORS + 1
             hudLevelColor.label:SetText("Text: " .. XP_COLORS[settings.prestigeTextColor].name)
@@ -2195,11 +2287,13 @@ local function OpenPrestigeUI()
 
         local xpFontLabel = CreateUILabel(xpCard, "", "GameFontHighlightSmall",
             "TOPLEFT", xpCard, "TOPLEFT", 14, -62, UI_COLORS.text)
-        local xpFontButton = MakeSettingsButton(xpCard, "Change font", 184, 14, -82, function()
-            settings.xpFont = (tonumber(settings.xpFont) or 1) % #XP_FONTS + 1
-            xpLiveText:SetFont(XP_FONTS[settings.xpFont].path, 24, "OUTLINE")
-            xpFontLabel:SetText("Font: " .. XP_FONTS[settings.xpFont].name)
-        end)
+        local xpFontButton = CreateFontDropdown(xpCard, 14, -82, 184,
+            function() return settings.xpFont end,
+            function(index)
+                settings.xpFont = index
+                xpLiveText:SetFont(XP_FONTS[index].path, 24, "OUTLINE")
+                xpFontLabel:SetText("Font: " .. XP_FONTS[index].name)
+            end)
 
         local xpColorSwatch
         local xpColorLabel = CreateUILabel(xpCard, "Text color", "GameFontHighlightSmall",
@@ -2275,8 +2369,9 @@ local function OpenPrestigeUI()
 
             hudBarToggle.label:SetText("XP BAR: " .. (settings.showPrestigeXPBar and "ON" or "OFF"))
             hudLevelToggle.label:SetText("LEVEL: " .. (settings.showPrestigeLevelHUD and "ON" or "OFF"))
-            hudBarFont.label:SetText("XP font: " .. (XP_FONTS[settings.prestigeBarFont] or XP_FONTS[1]).name)
-            hudLevelFont.label:SetText("Level font: " .. (XP_FONTS[settings.prestigeLevelFont] or XP_FONTS[1]).name)
+            hudBarFont.RefreshFontLabel()
+            hudLevelFont.RefreshFontLabel()
+            xpFontButton.RefreshFontLabel()
             hudBarColor.label:SetText("Bar: " .. (XP_COLORS[settings.prestigeBarColor] or XP_COLORS[2]).name)
             hudLevelColor.label:SetText("Text: " .. (XP_COLORS[settings.prestigeTextColor] or XP_COLORS[2]).name)
             UpdatePrestigeHUD()
