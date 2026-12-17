@@ -269,6 +269,8 @@ local function InitializeProfile(profile)
     profile.settings.prestigeBarY = tonumber(profile.settings.prestigeBarY)
     profile.settings.prestigeLevelX = tonumber(profile.settings.prestigeLevelX)
     profile.settings.prestigeLevelY = tonumber(profile.settings.prestigeLevelY)
+    profile.settings.prestigeBarWidth = math.max(220, math.min(600, tonumber(profile.settings.prestigeBarWidth) or 320))
+    profile.settings.prestigeBarHeight = math.max(18, math.min(36, tonumber(profile.settings.prestigeBarHeight) or 18))
     profile.settings.prestigeBarScale = math.max(0.65, math.min(1.8, tonumber(profile.settings.prestigeBarScale) or 1))
     profile.settings.prestigeLevelScale = math.max(0.65, math.min(1.8, tonumber(profile.settings.prestigeLevelScale) or 1))
     profile.settings.prestigeBarFont = math.max(1, tonumber(profile.settings.prestigeBarFont) or 1)
@@ -724,6 +726,22 @@ local function GetPrestigeHUDColor(index)
     return XP_COLORS[tonumber(index) or 2] or XP_COLORS[2]
 end
 
+-- Prestige ring tiers: the frame color becomes more distinctive as the
+-- character reaches higher milestones.
+local function GetPrestigeRingColor(level)
+    level = tonumber(level) or 0
+    if level >= 2500 then return 0.20, 0.92, 1.00 end       -- Celestial
+    if level >= 1000 then return 1.00, 0.78, 0.22 end       -- Legendary gold
+    if level >= 500 then return 0.95, 0.25, 0.22 end        -- Crimson
+    if level >= 250 then return 1.00, 0.48, 0.16 end        -- Ember
+    if level >= 100 then return 0.72, 0.38, 1.00 end        -- Violet
+    if level >= 50 then return 0.25, 0.58, 1.00 end         -- Sapphire
+    if level >= 25 then return 0.22, 0.78, 0.48 end         -- Emerald
+    if level >= 10 then return 0.72, 0.80, 0.88 end         -- Silver
+    if level >= 1 then return 0.78, 0.48, 0.24 end          -- Bronze
+    return 0.48, 0.50, 0.54                                 -- Iron
+end
+
 local function ApplyPrestigeHUDFont(fontString, fontIndex, size)
     local font = XP_FONTS[tonumber(fontIndex) or 1] or XP_FONTS[1]
     fontString:SetFont(font.path, size, "OUTLINE")
@@ -755,8 +773,11 @@ local function UpdatePrestigeHUD()
     PRESTIGE_HUD.level.number:SetText(FormatNumber(level))
     local levelColor = GetPrestigeHUDColor(settings.prestigeTextColor)
     PRESTIGE_HUD.level.number:SetTextColor(levelColor.r, levelColor.g, levelColor.b)
+    local ringR, ringG, ringB = GetPrestigeRingColor(level)
+    if PRESTIGE_HUD.level.ornament then PRESTIGE_HUD.level.ornament:SetVertexColor(ringR, ringG, ringB, 1) end
     ApplyPrestigeHUDFont(PRESTIGE_HUD.level.number, settings.prestigeLevelFont, 20)
 
+    PRESTIGE_HUD.bar:SetSize(settings.prestigeBarWidth or 320, settings.prestigeBarHeight or 18)
     PRESTIGE_HUD.bar:SetScale(settings.prestigeBarScale or 1)
     PRESTIGE_HUD.level:SetScale(settings.prestigeLevelScale or 1)
     if settings.showPrestigeXPBar then PRESTIGE_HUD.bar:Show() else PRESTIGE_HUD.bar:Hide() end
@@ -769,7 +790,7 @@ local function CreatePrestigeHUD()
 
     if not PRESTIGE_HUD.bar then
         local bar = CreateFrame("StatusBar", "ForeverPrestigeXPBar", UIParent)
-        bar:SetSize(320, 18)
+        bar:SetSize(settings.prestigeBarWidth or 320, settings.prestigeBarHeight or 18)
         bar:SetStatusBarTexture("Interface\\TargetingFrame\\UI-StatusBar")
         bar:SetFrameStrata("HIGH")
         bar:SetMinMaxValues(0, 1)
@@ -821,7 +842,7 @@ local function CreatePrestigeHUD()
 
     if not PRESTIGE_HUD.level then
         local level = CreateFrame("Frame", "ForeverPrestigeLevelHUD", UIParent)
-        level:SetSize(58, 58)
+        level:SetSize(64, 64)
         level:SetFrameStrata("HIGH")
         level:SetMovable(true)
         level:EnableMouse(false)
@@ -831,7 +852,7 @@ local function CreatePrestigeHUD()
         local circleFill = level:CreateTexture(nil, "BACKGROUND")
         circleFill:SetTexture("Interface\\Minimap\\UI-Minimap-Background")
         circleFill:SetVertexColor(0.035, 0.03, 0.022, 0.98)
-        circleFill:SetSize(43, 43)
+        circleFill:SetSize(49, 49)
         circleFill:SetPoint("CENTER", level, "CENTER", 0, 0)
 
         local ornament = level:CreateTexture(nil, "ARTWORK")
@@ -839,6 +860,7 @@ local function CreatePrestigeHUD()
         ornament:SetVertexColor(0.95, 0.76, 0.39, 1)
         ornament:SetSize(64, 64)
         ornament:SetPoint("CENTER", level, "CENTER", 0, 0)
+        level.ornament = ornament
 
         level.number = level:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge")
         level.number:SetPoint("CENTER", level, "CENTER", 0, 0)
@@ -1968,7 +1990,7 @@ local function OpenPrestigeUI()
         local settings = GetNotificationSettings()
 
         local settingsScroll = CreateFrame("ScrollFrame", nil, settingsPage, "UIPanelScrollFrameTemplate")
-        settingsScroll:SetPoint("TOPLEFT", settingsPage, "TOPLEFT", 0, -2)
+        settingsScroll:SetPoint("TOPLEFT", settingsPage, "TOPLEFT", 0, -36)
         settingsScroll:SetPoint("BOTTOMRIGHT", settingsPage, "BOTTOMRIGHT", -24, 2)
         settingsScroll:EnableMouseWheel(true)
 
@@ -2120,7 +2142,7 @@ local function OpenPrestigeUI()
         local hudCard = CreateSettingsCard(
             "PRESTIGE HUD",
             "Two independent on-screen widgets. Move each one, then lock its position.",
-            -130, 320
+            -130, 390
         )
         local function HUDButton(parent, text, x, y, callback)
             return MakeSettingsButton(parent, text, 202, x, y, callback)
@@ -2205,6 +2227,31 @@ local function OpenPrestigeUI()
                 hudAttachToggle.label:SetText("Attach level to PlayerFrame: " .. (settings.prestigeLevelAttachToPlayerFrame and "ON" or "OFF"))
                 CreatePrestigeHUD()
             end)
+
+        local barWidthLabel = CreateUILabel(hudCard, "", "GameFontHighlightSmall",
+            "TOPLEFT", hudCard, "TOPLEFT", 14, -318, UI_COLORS.text)
+        local barWidthMinus = MakeSettingsButton(hudCard, "−", 38, 14, -340, function()
+            settings.prestigeBarWidth = math.max(220, (settings.prestigeBarWidth or 320) - 20)
+            UpdatePrestigeHUD()
+            barWidthLabel:SetText("Width: " .. settings.prestigeBarWidth .. " px")
+        end)
+        local barWidthPlus = MakeSettingsButton(hudCard, "+", 38, 60, -340, function()
+            settings.prestigeBarWidth = math.min(600, (settings.prestigeBarWidth or 320) + 20)
+            UpdatePrestigeHUD()
+            barWidthLabel:SetText("Width: " .. settings.prestigeBarWidth .. " px")
+        end)
+        local barHeightLabel = CreateUILabel(hudCard, "", "GameFontHighlightSmall",
+            "TOPLEFT", hudCard, "TOPLEFT", 238, -318, UI_COLORS.text)
+        local barHeightMinus = MakeSettingsButton(hudCard, "−", 38, 238, -340, function()
+            settings.prestigeBarHeight = math.max(18, (settings.prestigeBarHeight or 18) - 2)
+            UpdatePrestigeHUD()
+            barHeightLabel:SetText("Height: " .. settings.prestigeBarHeight .. " px")
+        end)
+        local barHeightPlus = MakeSettingsButton(hudCard, "+", 38, 284, -340, function()
+            settings.prestigeBarHeight = math.min(36, (settings.prestigeBarHeight or 18) + 2)
+            UpdatePrestigeHUD()
+            barHeightLabel:SetText("Height: " .. settings.prestigeBarHeight .. " px")
+        end)
 
         -- 3. Achievement celebration
         local celebrationCard = CreateSettingsCard(
@@ -2491,6 +2538,8 @@ local function OpenPrestigeUI()
             xpFontButton.RefreshFontLabel()
             soundToggle.label:SetText("Achievement sound: " .. (settings.playAchievementSound and "ON" or "OFF"))
             soundVolumeLabel:SetText("Volume is controlled by WoW sound settings.")
+            barWidthLabel:SetText("Width: " .. settings.prestigeBarWidth .. " px")
+            barHeightLabel:SetText("Height: " .. settings.prestigeBarHeight .. " px")
             positionLabel:SetText((settings.toastX ~= nil and settings.toastY ~= nil) and "Position saved" or "Position: default")
             scaleLabel:SetText("Size: " .. math.floor((settings.toastScale or 1) * 100) .. "%")
             xpFontLabel:SetText("Font: " .. (XP_FONTS[settings.xpFont] or XP_FONTS[1]).name)
@@ -2515,6 +2564,63 @@ local function OpenPrestigeUI()
             RefreshSettingsLabels()
         end)
         RefreshSettingsLabels()
+
+        -- ElvUI-inspired category navigation: compact categories above a
+        -- focused settings canvas instead of one endless wall of options.
+        local settingsCategories = {
+            { key = "general", label = "GENERAL", cards = { notificationCard, celebrationCard, soundCard } },
+            { key = "hud", label = "PRESTIGE HUD", cards = { hudCard } },
+            { key = "floating", label = "FLOATING XP", cards = { xpCard } },
+        }
+        local activeSettingsCategory = "general"
+        local function ShowSettingsCategory(key)
+            activeSettingsCategory = key
+            local category
+            for _, item in ipairs(settingsCategories) do
+                if item.key == key then category = item end
+            end
+            if not category then return end
+            local y = -6
+            local totalHeight = 12
+            for _, item in ipairs(settingsCategories) do
+                for _, card in ipairs(item.cards) do
+                    if item.key == key then
+                        card:ClearAllPoints()
+                        card:SetPoint("TOPLEFT", settingsContent, "TOPLEFT", 4, y)
+                        card:SetPoint("TOPRIGHT", settingsContent, "TOPRIGHT", -4, y)
+                        card:Show()
+                        y = y - card:GetHeight() - 12
+                        totalHeight = totalHeight + card:GetHeight() + 12
+                    else
+                        card:Hide()
+                    end
+                end
+            end
+            settingsContent:SetHeight(math.max(100, totalHeight))
+            settingsScroll:SetVerticalScroll(0)
+            for _, button in pairs(settingsCategoryButtons) do
+                if button then
+                    button.background:SetVertexColor(0.12, 0.105, 0.088, 1)
+                    button.label:SetTextColor(UI_COLORS.muted[1], UI_COLORS.muted[2], UI_COLORS.muted[3])
+                end
+            end
+            local selected = settingsCategoryButtons[key]
+            if selected then
+                selected.background:SetVertexColor(0.28, 0.20, 0.10, 1)
+                selected.label:SetTextColor(UI_COLORS.gold[1], UI_COLORS.gold[2], UI_COLORS.gold[3])
+            end
+        end
+        local settingsCategoryButtons = {}
+        local categoryX = 0
+        for _, item in ipairs(settingsCategories) do
+            local categoryKey = item.key
+            local button = CreateUIButton(settingsPage, item.label, 145, 28,
+                "TOPLEFT", settingsPage, "TOPLEFT", categoryX, -2,
+                function() ShowSettingsCategory(categoryKey) end, true)
+            settingsCategoryButtons[categoryKey] = button
+            categoryX = categoryX + 151
+        end
+        ShowSettingsCategory("general")
         CreatePrestigeHUD()
         -- OVERVIEW PAGE
         local overview = pages.overview
