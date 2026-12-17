@@ -230,6 +230,12 @@ local function InitializeProfile(profile)
 
     -- Test profile support
     profile.testQuestCounter = profile.testQuestCounter or 0
+
+    profile.settings = profile.settings or {}
+    profile.settings.showAchievementToast = profile.settings.showAchievementToast ~= false
+    profile.settings.showFloatingXP = profile.settings.showFloatingXP ~= false
+    profile.settings.toastPosition = profile.settings.toastPosition or "TOP"
+    profile.settings.toastScale = tonumber(profile.settings.toastScale) or 1
 end
 
 local function InitializeDatabase()
@@ -268,6 +274,102 @@ end
 local CheckAchievements
 local RefreshPrestigeUI
 
+-- Lightweight, native WoW-style reward notifications.
+local function GetNotificationSettings()
+    InitializeProfile(ForeverPrestigeDB)
+    return ForeverPrestigeDB.settings
+end
+
+local function ShowFloatingPrestigeXP(amount)
+    if not UIParent or not CreateFrame then return end
+    local settings = GetNotificationSettings()
+    if not settings.showFloatingXP then return end
+
+    local frame = CreateFrame("Frame", nil, UIParent)
+    frame:SetFrameStrata("HIGH")
+    frame:SetSize(220, 36)
+    frame:SetPoint("CENTER", UIParent, "CENTER", 0, -70)
+    local text = frame:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge")
+    text:SetPoint("CENTER", frame, "CENTER", 0, 0)
+    text:SetText("|cffffd34e+" .. tostring(amount) .. " Prestige XP|r")
+    if text.SetShadowOffset then text:SetShadowOffset(1, -1) end
+
+    local elapsed = 0
+    frame:SetScript("OnUpdate", function(self, delta)
+        elapsed = elapsed + delta
+        local progress = math.min(elapsed / 1.65, 1)
+        self:ClearAllPoints()
+        self:SetPoint("CENTER", UIParent, "CENTER", 0, -70 + progress * 62)
+        self:SetAlpha(1 - progress)
+        if elapsed >= 1.65 then self:SetScript("OnUpdate", nil); self:Hide() end
+    end)
+end
+
+local function ShowAchievementCelebration(achievement)
+    if not UIParent or not CreateFrame or not achievement then return end
+    local settings = GetNotificationSettings()
+    if not settings.showAchievementToast then return end
+
+    local frame = CreateFrame("Frame", nil, UIParent)
+    frame:SetFrameStrata("DIALOG")
+    frame:SetSize(360, 92)
+    frame:SetScale(math.max(0.75, math.min(1.5, settings.toastScale or 1)))
+    local position = settings.toastPosition or "TOP"
+    if position == "CENTER" then
+        frame:SetPoint("CENTER", UIParent, "CENTER", 0, 80)
+    elseif position == "BOTTOM" then
+        frame:SetPoint("BOTTOM", UIParent, "BOTTOM", 0, 170)
+    else
+        frame:SetPoint("TOP", UIParent, "TOP", 0, -150)
+    end
+
+    local bg = frame:CreateTexture(nil, "BACKGROUND")
+    bg:SetTexture("Interface\\Buttons\\WHITE8X8")
+    bg:SetVertexColor(0.025, 0.022, 0.018, 0.96)
+    bg:SetAllPoints(frame)
+
+    local border = frame:CreateTexture(nil, "BORDER")
+    border:SetTexture("Interface\\Buttons\\WHITE8X8")
+    border:SetVertexColor(0.78, 0.58, 0.24, 1)
+    border:SetPoint("TOPLEFT", frame, "TOPLEFT", 0, 0)
+    border:SetPoint("TOPRIGHT", frame, "TOPRIGHT", 0, 0)
+    border:SetHeight(2)
+
+    local icon = frame:CreateTexture(nil, "ARTWORK")
+    icon:SetTexture(achievement.icon)
+    icon:SetSize(58, 58)
+    icon:SetPoint("LEFT", frame, "LEFT", 16, -2)
+    icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
+
+    local heading = frame:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+    heading:SetPoint("TOPLEFT", icon, "TOPRIGHT", 14, -4)
+    heading:SetText("|cffffd34eACHIEVEMENT UNLOCKED!|r")
+
+    local name = frame:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge")
+    name:SetPoint("TOPLEFT", heading, "BOTTOMLEFT", 0, -8)
+    name:SetWidth(255)
+    name:SetJustifyH("LEFT")
+    name:SetText(achievement.name)
+
+    local sub = frame:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+    sub:SetPoint("BOTTOMLEFT", name, "BOTTOMLEFT", 0, -18)
+    sub:SetText("|cffc9b58aForeverPrestige|r")
+
+    local elapsed = 0
+    frame:SetAlpha(0)
+    frame:SetScript("OnUpdate", function(self, delta)
+        elapsed = elapsed + delta
+        local alpha = 1
+        if elapsed < 0.25 then
+            alpha = elapsed / 0.25
+        elseif elapsed > 3.4 then
+            alpha = math.max(0, 1 - (elapsed - 3.4) / 0.7)
+        end
+        self:SetAlpha(alpha)
+        if elapsed >= 4.1 then self:SetScript("OnUpdate", nil); self:Hide() end
+    end)
+end
+
 local function AddXPToProfile(profile, amount, source, skipAchievements)
     amount = tonumber(amount)
 
@@ -289,6 +391,9 @@ local function AddXPToProfile(profile, amount, source, skipAchievements)
     end
 
     Print("+" .. amount .. " Prestige XP (" .. (source or "Unknown") .. ").")
+    if profile == ForeverPrestigeDB then
+        ShowFloatingPrestigeXP(amount)
+    end
 
     if levelsGained > 0 then
         Print("Congratulations! You reached Prestige "
@@ -342,6 +447,9 @@ CheckAchievements = function(profile)
 
                     Print("|cff00ff00Achievement unlocked: "
                         .. achievement.name .. "!|r")
+                    if profile == ForeverPrestigeDB then
+                        ShowAchievementCelebration(achievement)
+                    end
 
                     Print("Reward: " .. achievement.reward
                         .. " Prestige XP.")
