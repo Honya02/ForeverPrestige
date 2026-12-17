@@ -693,18 +693,68 @@ local function SetTabSelected(button, selected)
     if selected then
         button.background:SetVertexColor(0.19, 0.15, 0.09, 1)
         button.accent:Show()
-        SetRegionColor(button.label, UI_COLORS.gold)
+        if button.icon then
+            button.icon:SetVertexColor(1, 0.88, 0.58, 1)
+        elseif button.label then
+            SetRegionColor(button.label, UI_COLORS.gold)
+        end
     else
         button.background:SetVertexColor(UI_COLORS.row[1], UI_COLORS.row[2], UI_COLORS.row[3], 1)
         button.accent:Hide()
-        SetRegionColor(button.label, UI_COLORS.muted)
+        if button.icon then
+            button.icon:SetVertexColor(0.72, 0.70, 0.65, 1)
+        elseif button.label then
+            SetRegionColor(button.label, UI_COLORS.muted)
+        end
     end
+end
+
+local function CreateUISideTab(parent, iconPath, tooltip, y, onClick)
+    local button = CreateFrame("Button", nil, parent)
+    button:SetSize(44, 44)
+    button:SetPoint("TOPLEFT", parent, "TOPLEFT", 12, y)
+
+    button.background = CreateUITexture(button, "BACKGROUND", UI_COLORS.row)
+    button.background:SetAllPoints(button)
+
+    button.accent = CreateUITexture(button, "ARTWORK", UI_COLORS.gold)
+    button.accent:SetPoint("TOPLEFT", button, "TOPLEFT", 0, 0)
+    button.accent:SetPoint("BOTTOMLEFT", button, "BOTTOMLEFT", 0, 0)
+    button.accent:SetWidth(3)
+    button.accent:Hide()
+
+    button.icon = button:CreateTexture(nil, "OVERLAY")
+    button.icon:SetTexture(iconPath)
+    button.icon:SetSize(28, 28)
+    button.icon:SetPoint("CENTER", button, "CENTER", 1, 0)
+    button.icon:SetVertexColor(0.72, 0.70, 0.65, 1)
+
+    button:SetScript("OnEnter", function(self)
+        if not self.selected then
+            self.background:SetVertexColor(0.16, 0.13, 0.09, 1)
+            self.icon:SetVertexColor(1, 0.88, 0.58, 1)
+        end
+        if GameTooltip then
+            GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+            GameTooltip:SetText(tooltip, 1, 0.82, 0.42)
+            GameTooltip:Show()
+        end
+    end)
+    button:SetScript("OnLeave", function(self)
+        if GameTooltip then GameTooltip:Hide() end
+        if not self.selected then
+            self.background:SetVertexColor(UI_COLORS.row[1], UI_COLORS.row[2], UI_COLORS.row[3], 1)
+            self.icon:SetVertexColor(0.72, 0.70, 0.65, 1)
+        end
+    end)
+    button:SetScript("OnClick", onClick)
+    return button
 end
 
 local function CreateUIPage(parent)
     local page = CreateFrame("Frame", nil, parent)
-    page:SetPoint("TOPLEFT", parent, "TOPLEFT", 18, -112)
-    page:SetPoint("BOTTOMRIGHT", parent, "BOTTOMRIGHT", -18, 18)
+    page:SetPoint("TOPLEFT", parent, "TOPLEFT", 70, -112)
+    page:SetPoint("BOTTOMRIGHT", parent, "BOTTOMRIGHT", -16, 18)
     page:Hide()
     return page
 end
@@ -784,20 +834,17 @@ local function OpenPrestigeUI()
         end
 
         local tabNames = {
-            { key = "overview", label = "OVERVIEW" },
-            { key = "achievements", label = "ACHIEVEMENTS" },
-            { key = "history", label = "XP HISTORY" },
-            { key = "statistics", label = "STATISTICS" },
+            { key = "overview", icon = "Interface\\Icons\\INV_Misc_Map_01", tooltip = "Overview", y = -96 },
+            { key = "achievements", icon = "Interface\\Icons\\Achievement_General", tooltip = "Achievements", y = -148 },
+            { key = "history", icon = "Interface\\Icons\\INV_Misc_PocketWatch_01", tooltip = "XP History", y = -200 },
+            { key = "statistics", icon = "Interface\\Icons\\Achievement_Quests_Completed_08", tooltip = "Statistics", y = -252 },
         }
 
-        local tabWidth = 116
-        for index, info in ipairs(tabNames) do
+        for _, info in ipairs(tabNames) do
             local tabKey = info.key
-            local tabLabel = info.label
-            tabs[tabKey] = CreateUIButton(
-                frame, tabLabel, tabWidth, 34,
-                "TOPLEFT", frame, "TOPLEFT", 18 + (index - 1) * (tabWidth + 3), -78,
-                function() ShowTab(tabKey) end, true
+            tabs[tabKey] = CreateUISideTab(
+                frame, info.icon, info.tooltip, info.y,
+                function() ShowTab(tabKey) end
             )
         end
 
@@ -814,7 +861,7 @@ local function OpenPrestigeUI()
 
         local xpBar = CreateFrame("StatusBar", nil, overview)
         xpBar:SetPoint("TOPLEFT", overview, "TOPLEFT", 4, -113)
-        xpBar:SetSize(480, 18)
+        xpBar:SetSize(418, 18)
         xpBar:SetStatusBarTexture("Interface\\TargetingFrame\\UI-StatusBar")
         xpBar:SetStatusBarColor(0.78, 0.54, 0.18, 1)
         xpBar:SetMinMaxValues(0, 1)
@@ -823,9 +870,9 @@ local function OpenPrestigeUI()
         xpBarBG:SetAllPoints(xpBar)
 
         CreateUILabel(overview, "CHARACTER PROGRESS", "GameFontNormal", "TOPLEFT", overview, "TOPLEFT", 4, -151, UI_COLORS.gold)
-        local questCard = CreateStatCard(overview, "QUESTS COMPLETED", "0", 4, -174, 151)
-        local killCard = CreateStatCard(overview, "ENEMIES DEFEATED", "0", 168, -174, 151)
-        local achievementCard = CreateStatCard(overview, "ACHIEVEMENTS", "0 / 0", 332, -174, 151)
+        local questCard = CreateStatCard(overview, "QUESTS COMPLETED", "0", 4, -174, 130)
+        local killCard = CreateStatCard(overview, "ENEMIES DEFEATED", "0", 144, -174, 130)
+        local achievementCard = CreateStatCard(overview, "ACHIEVEMENTS", "0 / 0", 284, -174, 130)
         CreateUILabel(overview, "Keep exploring. Every quest, kill and milestone moves your legacy forward.", "GameFontHighlightSmall", "BOTTOM", overview, "BOTTOM", 0, 5, UI_COLORS.muted)
 
         -- ACHIEVEMENTS PAGE
@@ -853,14 +900,18 @@ local function OpenPrestigeUI()
         filterButtons.Questing = CreateUIButton(achievementPage, "QUESTING", 88, 25, "LEFT", filterButtons.All, "RIGHT", 5, 0, function() SetAchievementFilter("Questing") end, true)
         filterButtons.Prestige = CreateUIButton(achievementPage, "PRESTIGE", 88, 25, "LEFT", filterButtons.Questing, "RIGHT", 5, 0, function() SetAchievementFilter("Prestige") end, true)
 
-        for i = 1, 6 do
+        for i = 1, 5 do
             local row = CreateFrame("Frame", nil, achievementPage)
-            row:SetSize(480, 34)
-            row:SetPoint("TOPLEFT", achievementPage, "TOPLEFT", 2, -62 - ((i - 1) * 37))
+            row:SetSize(418, 44)
+            row:SetPoint("TOPLEFT", achievementPage, "TOPLEFT", 2, -62 - ((i - 1) * 48))
             row.bg = CreateUITexture(row, "BACKGROUND", i % 2 == 0 and UI_COLORS.rowAlt or UI_COLORS.row)
             row.bg:SetAllPoints(row)
-            row.name = CreateUILabel(row, "", "GameFontHighlight", "LEFT", row, "LEFT", 10, 0, UI_COLORS.text)
-            row.description = CreateUILabel(row, "", "GameFontHighlightSmall", "BOTTOMLEFT", row, "BOTTOMLEFT", 10, 5, UI_COLORS.muted)
+            row.name = CreateUILabel(row, "", "GameFontHighlight", "TOPLEFT", row, "TOPLEFT", 10, -7, UI_COLORS.text)
+            row.name:SetWidth(285)
+            row.name:SetJustifyH("LEFT")
+            row.description = CreateUILabel(row, "", "GameFontHighlightSmall", "BOTTOMLEFT", row, "BOTTOMLEFT", 10, 7, UI_COLORS.muted)
+            row.description:SetWidth(285)
+            row.description:SetJustifyH("LEFT")
             row.progress = CreateUILabel(row, "", "GameFontHighlightSmall", "RIGHT", row, "RIGHT", -10, 0, UI_COLORS.gold)
             achievementRows[i] = row
         end
@@ -881,7 +932,7 @@ local function OpenPrestigeUI()
         local historyRows = {}
         for i = 1, 8 do
             local row = CreateFrame("Frame", nil, historyPage)
-            row:SetSize(480, 29)
+            row:SetSize(418, 29)
             row:SetPoint("TOPLEFT", historyPage, "TOPLEFT", 2, -30 - ((i - 1) * 32))
             row.bg = CreateUITexture(row, "BACKGROUND", i % 2 == 0 and UI_COLORS.rowAlt or UI_COLORS.row)
             row.bg:SetAllPoints(row)
@@ -894,13 +945,13 @@ local function OpenPrestigeUI()
         -- STATISTICS PAGE
         local statistics = pages.statistics
         CreateUILabel(statistics, "YOUR ADVENTURING RECORD", "GameFontNormal", "TOPLEFT", statistics, "TOPLEFT", 2, -2, UI_COLORS.gold)
-        local statQuests = CreateStatCard(statistics, "UNIQUE QUESTS", "0", 2, -34, 232)
-        local statKills = CreateStatCard(statistics, "TOTAL KILLS", "0", 246, -34, 232)
-        local statNormal = CreateStatCard(statistics, "NORMAL KILLS", "0", 2, -114, 232)
-        local statElite = CreateStatCard(statistics, "ELITE KILLS", "0", 246, -114, 232)
-        local statRare = CreateStatCard(statistics, "RARE KILLS", "0", 2, -194, 232)
-        local statRareElite = CreateStatCard(statistics, "RARE ELITE KILLS", "0", 246, -194, 232)
-        local statBoss = CreateStatCard(statistics, "WORLD BOSS KILLS", "0", 2, -274, 476)
+        local statQuests = CreateStatCard(statistics, "UNIQUE QUESTS", "0", 2, -34, 202)
+        local statKills = CreateStatCard(statistics, "TOTAL KILLS", "0", 214, -34, 202)
+        local statNormal = CreateStatCard(statistics, "NORMAL KILLS", "0", 2, -114, 202)
+        local statElite = CreateStatCard(statistics, "ELITE KILLS", "0", 214, -114, 202)
+        local statRare = CreateStatCard(statistics, "RARE KILLS", "0", 2, -194, 202)
+        local statRareElite = CreateStatCard(statistics, "RARE ELITE KILLS", "0", 214, -194, 202)
+        local statBoss = CreateStatCard(statistics, "WORLD BOSS KILLS", "0", 2, -274, 414)
 
         prestigeUI = {
             frame = frame,
