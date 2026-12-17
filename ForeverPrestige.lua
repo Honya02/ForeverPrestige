@@ -686,6 +686,7 @@ local NAMEPLATE_DIAGNOSTICS = {
     deadPlatesFound = 0,
     classifiedKills = 0,
     scanMisses = 0,
+    bossFlagsDetected = 0,
     byClass = { normal = 0, elite = 0, rare = 0, rareelite = 0, worldboss = 0, minus = 0 },
 }
 
@@ -697,10 +698,33 @@ end
 
 -- During a restricted UNIT_DIED event, the event GUID can be secret while
 -- the corresponding dead nameplate still exposes its classification.
+
+local function GetNameplateKillClassification(unit)
+    -- Forever exposes UnitIsBossMob in API 1.60.1. This is separate
+    -- from UnitClassification: classic dungeon bosses can still be "elite".
+    if type(UnitIsBossMob) == "function" then
+        local bossOK, isBoss = pcall(UnitIsBossMob, unit)
+        if bossOK and not IsSecretValue(isBoss) and isBoss == true then
+            NAMEPLATE_DIAGNOSTICS.bossFlagsDetected =
+                NAMEPLATE_DIAGNOSTICS.bossFlagsDetected + 1
+            return "worldboss"
+        end
+    end
+
+    if type(UnitClassification) == "function" then
+        local classOK, classification = pcall(UnitClassification, unit)
+        if classOK and not IsSecretValue(classification)
+            and type(classification) == "string"
+            and KILL_REWARDS[classification] then
+            return classification
+        end
+    end
+    return nil
+end
+
 local function FindDeadNameplateClassification()
     if type(UnitExists) ~= "function"
-        or type(UnitIsDeadOrGhost) ~= "function"
-        or type(UnitClassification) ~= "function" then
+        or type(UnitIsDeadOrGhost) ~= "function" then
         return nil
     end
 
@@ -720,19 +744,15 @@ local function FindDeadNameplateClassification()
                         -- Do not infer an NPC kill from a friendly/dead player plate.
                         ANONYMOUS_NAMEPLATE_CREDITED[unit] = true
                     else
-                        local classOK, classification = pcall(UnitClassification, unit)
-                        if classOK and not IsSecretValue(classification)
-                            and type(classification) == "string"
-                            and KILL_REWARDS[classification] then
+                        local classification = GetNameplateKillClassification(unit)
+                        if classification then
                             ANONYMOUS_NAMEPLATE_CREDITED[unit] = true
                             return classification, unit
                         end
                     end
                 else
-                    local classOK, classification = pcall(UnitClassification, unit)
-                    if classOK and not IsSecretValue(classification)
-                        and type(classification) == "string"
-                        and KILL_REWARDS[classification] then
+                    local classification = GetNameplateKillClassification(unit)
+                    if classification then
                         ANONYMOUS_NAMEPLATE_CREDITED[unit] = true
                         return classification, unit
                     end
@@ -1753,6 +1773,7 @@ SlashCmdList["FOREVERPRESTIGE"] = function(message)
             Print("Dead nameplates found: " .. NAMEPLATE_DIAGNOSTICS.deadPlatesFound)
             Print("Kills classified by nameplate: " .. NAMEPLATE_DIAGNOSTICS.classifiedKills)
             Print("Nameplate scan misses: " .. NAMEPLATE_DIAGNOSTICS.scanMisses)
+            Print("Boss flags detected: " .. NAMEPLATE_DIAGNOSTICS.bossFlagsDetected)
             local c = NAMEPLATE_DIAGNOSTICS.byClass
             Print("Nameplate classes N/E/R/RE/B: " .. c.normal .. "/" .. c.elite .. "/" .. c.rare .. "/" .. c.rareelite .. "/" .. c.worldboss)
         else
