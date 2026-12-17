@@ -907,6 +907,26 @@ end
 local NAMEPLATE_NAME_CACHE = {}
 local NAMEPLATE_GUID_NAME_CACHE = {}
 
+-- Encounter events provide a client-authoritative boss signal even when
+-- UnitIsBossMob/UnitClassification only report "elite".
+local ACTIVE_ENCOUNTER = nil
+local ENCOUNTER_KILL_SERIAL = 0
+
+local function NormalizeCreatureName(name)
+    if type(name) ~= "string" then return nil end
+    return string.lower((name:gsub("^%s+", ""):gsub("%s+$", "")))
+end
+
+local function IsActiveEncounterBoss(name)
+    if not ACTIVE_ENCOUNTER or not name then return false end
+    local normalized = NormalizeCreatureName(name)
+    if normalized and ACTIVE_ENCOUNTER.normalizedName
+        and normalized == ACTIVE_ENCOUNTER.normalizedName then
+        return true
+    end
+    return false
+end
+
 local function CacheNameplateName(unit)
     if type(unit) ~= "string" then return nil end
     local name = GetReadableUnitName(unit)
@@ -1037,6 +1057,10 @@ local KNOWN_BOSS_NAMES = {
 }
 
 local function GetNameplateKillClassification(unit)
+    local encounterName = GetReadableUnitName(unit)
+    if IsActiveEncounterBoss(encounterName) then
+        return "worldboss"
+    end
     local creatureName = GetReadableUnitName(unit)
     if creatureName and KNOWN_BOSS_NAMES[string.lower(creatureName)] then
         NAMEPLATE_DIAGNOSTICS.bossNameMatches =
@@ -1117,6 +1141,9 @@ local function RegisterAnonymousKill(classification, nameplateUnit)
     ForeverPrestigeDB.stats[reward.stat] =
         ForeverPrestigeDB.stats[reward.stat] + 1
     AddXPToProfile(ForeverPrestigeDB, reward.xp, "Kill: " .. reward.label, true, creatureName)
+    if classification == "worldboss" and IsActiveEncounterBoss(creatureName) then
+        ACTIVE_ENCOUNTER.bossKillCredited = true
+    end
     CheckAchievements(ForeverPrestigeDB)
 
     KILL_EVENT_DIAGNOSTICS.creditedKills =
@@ -1212,6 +1239,9 @@ local function HandleObservedKill(targetGUID, source)
 
     local classification, unitToken = GetKillClassification(targetGUID)
     local creatureName = GetReadableUnitName(unitToken) or GetNameplateNameForGUID(targetGUID)
+    if IsActiveEncounterBoss(creatureName) then
+        classification = "worldboss"
+    end
     if classification == "trivial" then
         KILL_EVENT_DIAGNOSTICS.ignoredTrivial =
             KILL_EVENT_DIAGNOSTICS.ignoredTrivial + 1
@@ -1221,6 +1251,9 @@ local function HandleObservedKill(targetGUID, source)
     -- UNIT_DIED and PARTY_KILL may report the same victim. RegisterKill
     -- de-duplicates by GUID, so whichever event arrives first wins.
     if RegisterKill(ForeverPrestigeDB, targetGUID, classification, creatureName or "Unknown creature") then
+        if classification == "worldboss" and IsActiveEncounterBoss(creatureName) then
+            ACTIVE_ENCOUNTER.bossKillCredited = true
+        end
         KILL_EVENT_DIAGNOSTICS.creditedKills =
             KILL_EVENT_DIAGNOSTICS.creditedKills + 1
     else
@@ -2474,8 +2507,40 @@ eventFrame:RegisterEvent("QUEST_TURNED_IN")
 eventFrame:RegisterEvent("PARTY_KILL")
 eventFrame:RegisterEvent("UNIT_DIED")
 eventFrame:RegisterEvent("NAME_PLATE_UNIT_ADDED")
+eventFrame:RegisterEvent("ENCOUNTER_START")
+eventFrame:RegisterEvent("ENCOUNTER_END")
 
 eventFrame:SetScript("OnEvent", function(self, event, ...)
+    if event == "ENCOUNTER_START" then
+        local encounterID, encounterName = ...
+        ACTIVE_ENCOUNTER = {
+            id = encounterID,
+            name = encounterName,
+            normalizedName = NormalizeCreatureName(encounterName),
+            bossKillCredited = false,
+        }
+        return
+
+    elseif event == "ENCOUNTER_END" then
+        local encounterID, encounterName, difficultyID, groupSize, success, unitStatus = ...
+        local active = ACTIVE_ENCOUNTER
+        if active and active.id == encounterID then
+            -- If the ordinary death path did not identify the boss, the
+            -- successful encounter completion is the authoritative fallback.
+            if success == 1 and not active.bossKillCredited
+                and UnitLevel("player") >= 60 then
+                ENCOUNTER_KILL_SERIAL = ENCOUNTER_KILL_SERIAL + 1
+                local bossName = encounterName or active.name or "Dungeon boss"
+                local syntheticGUID = "ENCOUNTER-" .. tostring(encounterID)
+                    .. "-" .. tostring(ENCOUNTER_KILL_SERIAL)
+                RegisterKill(ForeverPrestigeDB, syntheticGUID, "worldboss", bossName)
+                KILL_EVENT_DIAGNOSTICS.creditedKills =
+                    KILL_EVENT_DIAGNOSTICS.creditedKills + 1
+            end
+            ACTIVE_ENCOUNTER = nil
+        end
+        return
+    end
     if event == "NAME_PLATE_UNIT_ADDED" then
         local unit = ...
         ResetNameplateCredit(unit)
