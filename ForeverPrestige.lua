@@ -584,43 +584,115 @@ end
 local function ShowPrestigeLevelUp(level)
     if not UIParent or not CreateFrame then return end
 
+    -- A compact, animated celebration toast: gold crest, sweeping highlight,
+    -- soft pulse, and a spring-like entrance/exit.
     local frame = CreateFrame("Frame", nil, UIParent)
     frame:SetFrameStrata("DIALOG")
-    frame:SetSize(390, 112)
-    frame:SetPoint("CENTER", UIParent, "CENTER", 0, 115)
+    frame:SetFrameLevel(80)
+    frame:SetSize(460, 142)
+    frame:SetPoint("CENTER", UIParent, "CENTER", 0, 125)
+    frame:SetScale(0.72)
     frame:SetAlpha(0)
 
-    local bg = frame:CreateTexture(nil, "BACKGROUND")
+    local shadow = frame:CreateTexture(nil, "BACKGROUND")
+    shadow:SetTexture("Interface\\Buttons\\WHITE8X8")
+    shadow:SetVertexColor(0, 0, 0, 0.72)
+    shadow:SetPoint("TOPLEFT", frame, "TOPLEFT", -5, 5)
+    shadow:SetPoint("BOTTOMRIGHT", frame, "BOTTOMRIGHT", 5, -5)
+
+    local bg = frame:CreateTexture(nil, "BORDER")
     bg:SetTexture("Interface\\Buttons\\WHITE8X8")
-    bg:SetVertexColor(0.035, 0.027, 0.012, 0.96)
+    bg:SetVertexColor(0.025, 0.021, 0.012, 0.97)
     bg:SetAllPoints(frame)
 
-    local top = frame:CreateTexture(nil, "BORDER")
-    top:SetTexture("Interface\\Buttons\\WHITE8X8")
-    top:SetVertexColor(1, 0.72, 0.22, 1)
-    top:SetPoint("TOPLEFT", frame, "TOPLEFT", 0, 0)
-    top:SetPoint("TOPRIGHT", frame, "TOPRIGHT", 0, 0)
-    top:SetHeight(3)
+    local inner = frame:CreateTexture(nil, "ARTWORK")
+    inner:SetTexture("Interface\\Buttons\\WHITE8X8")
+    inner:SetVertexColor(0.12, 0.085, 0.025, 0.22)
+    inner:SetPoint("TOPLEFT", frame, "TOPLEFT", 2, -2)
+    inner:SetPoint("BOTTOMRIGHT", frame, "BOTTOMRIGHT", -2, 2)
 
-    local title = frame:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge")
-    title:SetPoint("TOP", frame, "TOP", 0, -22)
-    title:SetText("|cffffd34ePRESTIGE LEVEL UP!|r")
+    local borderTop = frame:CreateTexture(nil, "OVERLAY")
+    borderTop:SetTexture("Interface\\Buttons\\WHITE8X8")
+    borderTop:SetVertexColor(1, 0.72, 0.22, 1)
+    borderTop:SetPoint("TOPLEFT", frame, "TOPLEFT", 0, 0)
+    borderTop:SetPoint("TOPRIGHT", frame, "TOPRIGHT", 0, 0)
+    borderTop:SetHeight(3)
+
+    local borderBottom = frame:CreateTexture(nil, "OVERLAY")
+    borderBottom:SetTexture("Interface\\Buttons\\WHITE8X8")
+    borderBottom:SetVertexColor(0.72, 0.43, 0.10, 0.9)
+    borderBottom:SetPoint("BOTTOMLEFT", frame, "BOTTOMLEFT", 0, 0)
+    borderBottom:SetPoint("BOTTOMRIGHT", frame, "BOTTOMRIGHT", 0, 0)
+    borderBottom:SetHeight(2)
+
+    local crestGlow = frame:CreateTexture(nil, "ARTWORK")
+    crestGlow:SetTexture("Interface\\Buttons\\UI-ActionButton-Border")
+    crestGlow:SetBlendMode("ADD")
+    crestGlow:SetVertexColor(1, 0.68, 0.16, 0.75)
+    crestGlow:SetSize(104, 104)
+    crestGlow:SetPoint("LEFT", frame, "LEFT", 8, 0)
+
+    local crest = frame:CreateTexture(nil, "OVERLAY")
+    crest:SetTexture("Interface\\Icons\\Achievement_Level_80")
+    crest:SetSize(62, 62)
+    crest:SetPoint("LEFT", frame, "LEFT", 29, 0)
+    crest:SetTexCoord(0.08, 0.92, 0.08, 0.92)
+
+    local heading = frame:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+    heading:SetPoint("TOPLEFT", frame, "TOPLEFT", 116, -25)
+    heading:SetText("|cffffd34ePRESTIGE LEVEL UP!|r")
 
     local value = frame:CreateFontString(nil, "OVERLAY", "GameFontNormalHuge")
-    value:SetPoint("BOTTOM", frame, "BOTTOM", 0, 20)
-    value:SetText("|cffffffffPrestige " .. tostring(level) .. "|r")
+    value:SetPoint("TOPLEFT", heading, "BOTTOMLEFT", 0, -7)
+    value:SetText("|cffffffffPRESTIGE " .. tostring(level) .. "|r")
+
+    local subtitle = frame:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+    subtitle:SetPoint("TOPLEFT", value, "BOTTOMLEFT", 1, -5)
+    subtitle:SetText("|cffc9a96eYOUR LEGEND GROWS STRONGER|r")
+
+    local shine = frame:CreateTexture(nil, "OVERLAY")
+    shine:SetTexture("Interface\\Buttons\\WHITE8X8")
+    shine:SetBlendMode("ADD")
+    shine:SetVertexColor(1, 0.88, 0.55, 0.18)
+    shine:SetWidth(58)
+    shine:SetPoint("TOP", frame, "TOP", -250, -3)
+    shine:SetPoint("BOTTOM", frame, "BOTTOM", -250, 3)
 
     local elapsed = 0
     frame:SetScript("OnUpdate", function(self, delta)
         elapsed = elapsed + delta
+
         local alpha = 1
-        if elapsed < 0.2 then
-            alpha = elapsed / 0.2
-        elseif elapsed > 2.8 then
-            alpha = math.max(0, 1 - (elapsed - 2.8) / 0.65)
+        local scale = 1
+        if elapsed < 0.38 then
+            local t = elapsed / 0.38
+            local eased = 1 - (1 - t) * (1 - t) * (1 - t)
+            alpha = t
+            scale = 0.72 + 0.36 * eased
+        elseif elapsed < 0.62 then
+            local t = (elapsed - 0.38) / 0.24
+            scale = 1.08 - 0.08 * t
+        elseif elapsed < 4.25 then
+            local pulse = (math.sin((elapsed - 0.62) * 3.2) + 1) * 0.5
+            crestGlow:SetAlpha(0.48 + pulse * 0.38)
+            borderTop:SetAlpha(0.78 + pulse * 0.22)
+            local sweep = (elapsed - 0.62) / 0.85
+            if sweep <= 1 then
+                shine:ClearAllPoints()
+                shine:SetPoint("TOP", frame, "TOP", -250 + 500 * sweep, -3)
+                shine:SetPoint("BOTTOM", frame, "BOTTOM", -250 + 500 * sweep, 3)
+            else
+                shine:SetAlpha(0)
+            end
+        else
+            local t = math.min(1, (elapsed - 4.25) / 0.48)
+            alpha = 1 - t
+            scale = 1 - 0.08 * t
         end
+
         self:SetAlpha(alpha)
-        if elapsed >= 3.45 then
+        self:SetScale(scale)
+        if elapsed >= 4.73 then
             self:SetScript("OnUpdate", nil)
             self:Hide()
         end
