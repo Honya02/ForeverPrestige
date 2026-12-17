@@ -595,13 +595,20 @@ local KILL_EVENT_DIAGNOSTICS = {
     ignoredTrivial = 0,
 }
 
+local function IsSecretValue(value)
+    -- Secret values must be checked before type tests or comparisons.
+    if type(issecretvalue) ~= "function" then
+        return false
+    end
+
+    local ok, secret = pcall(issecretvalue, value)
+    return not ok or secret == true
+end
+
 local function IsReadableGUID(value)
     -- Forever can mark unit identity payloads as secret in restricted contexts.
-    if type(issecretvalue) == "function" then
-        local ok, secret = pcall(issecretvalue, value)
-        if not ok or secret then
-            return false
-        end
+    if IsSecretValue(value) then
+        return false
     end
 
     return type(value) == "string" and value ~= ""
@@ -621,7 +628,8 @@ local function GetKillClassification(targetGUID)
             return UnitClassification(unitToken)
         end)
 
-        if ok and type(classification) == "string" then
+        if ok and not IsSecretValue(classification)
+            and type(classification) == "string" then
             return classification
         end
     end
