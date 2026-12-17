@@ -28,7 +28,7 @@ local ACHIEVEMENTS = {
     },
     {
         id = "QUEST_100",
-        icon = "Interface/Icons/Achievement_Quests_Completed_10",
+        icon = "Interface\\Icons\\INV_Misc_Note_01",
         category = "Questing",
         name = "Quest Novice",
         description = "Complete 100 unique quests.",
@@ -305,12 +305,41 @@ local function GetNotificationSettings()
 end
 
 local XP_FLOATING_FRAMES = {}
-local XP_FONTS = {
-    { name = "Friz Quadrata", path = "Fonts\\FRIZQT__.TTF" },
-    { name = "Arial Narrow", path = "Fonts\\ARIALN.TTF" },
-    { name = "Morpheus", path = "Fonts\\MORPHEUS.TTF" },
-    { name = "Skurri", path = "Fonts\\SKURRI.TTF" },
-}
+local function DiscoverXPFonts()
+    local found, seen = {}, {}
+    if GetFonts and GetFontInfo then
+        local ok, names = pcall(GetFonts)
+        if ok and type(names) == "table" then
+            for _, fontName in ipairs(names) do
+                local infoOK, path = pcall(GetFontInfo, fontName)
+                if infoOK and type(path) == "string" and path ~= "" then
+                    local key = string.lower(path)
+                    if not seen[key] then
+                        seen[key] = true
+                        table.insert(found, { name = tostring(fontName), path = path })
+                    end
+                end
+            end
+        end
+    end
+    local fallback = {
+        { name = "Friz Quadrata", path = "Fonts\\FRIZQT__.TTF" },
+        { name = "Arial Narrow", path = "Fonts\\ARIALN.TTF" },
+        { name = "Morpheus", path = "Fonts\\MORPHEUS.TTF" },
+        { name = "Skurri", path = "Fonts\\SKURRI.TTF" },
+    }
+    for _, font in ipairs(fallback) do
+        local key = string.lower(font.path)
+        if not seen[key] then
+            seen[key] = true
+            table.insert(found, font)
+        end
+    end
+    table.sort(found, function(a, b) return string.lower(a.name) < string.lower(b.name) end)
+    return found
+end
+
+local XP_FONTS = DiscoverXPFonts()
 local XP_COLORS = {
     { name = "Epic Purple", hex = "ffa335ee", r = 0.639, g = 0.208, b = 0.933 },
     { name = "Gold", hex = "ffffd34e", r = 1, g = 0.827, b = 0.306 },
@@ -318,6 +347,22 @@ local XP_COLORS = {
     { name = "White", hex = "ffffffff", r = 1, g = 1, b = 1 },
     { name = "Green", hex = "ff1eff00", r = 0.118, g = 1, b = 0 },
 }
+
+local function GetXPColor(settings)
+    local r = tonumber(settings.xpColorR)
+    local g = tonumber(settings.xpColorG)
+    local b = tonumber(settings.xpColorB)
+    if r == nil or g == nil or b == nil then
+        local preset = XP_COLORS[tonumber(settings.xpColor) or 1] or XP_COLORS[1]
+        r, g, b = preset.r, preset.g, preset.b
+    end
+    local function byte(value) return math.max(0, math.min(255, math.floor(value * 255 + 0.5))) end
+    return {
+        r = r, g = g, b = b,
+        hex = string.format("ff%02x%02x%02x", byte(r), byte(g), byte(b)),
+        name = "Custom",
+    }
+end
 
 local function GetXPAnchor(settings)
     local x = settings.xpX
@@ -342,7 +387,7 @@ local function ShowFloatingPrestigeXP(amount, creatureName)
     local direction = settings.xpDirection or "UP"
     local sign = direction == "DOWN" and -1 or 1
     local duration = math.max(1, math.min(10, settings.xpDuration or 3))
-    local color = XP_COLORS[settings.xpColor] or XP_COLORS[1]
+    local color = GetXPColor(settings)
     local font = XP_FONTS[settings.xpFont] or XP_FONTS[1]
     local x, y = GetXPAnchor(settings)
 
@@ -419,7 +464,7 @@ local function ShowAchievementCelebration(achievement)
     border:SetHeight(2)
 
     local icon = frame:CreateTexture(nil, "ARTWORK")
-    icon:SetTexture(achievement.icon)
+    icon:SetTexture(achievement.icon or "Interface\\Icons\\INV_Misc_Note_01")
     icon:SetSize(58, 58)
     icon:SetPoint("LEFT", frame, "LEFT", 16, -2)
     icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
@@ -1417,20 +1462,22 @@ local function OpenPrestigeUI()
             pages[info.key] = CreateUIPage(frame)
         end
 
-        -- SETTINGS PAGE: notification toggles, placement and scale.
+        -- SETTINGS PAGE: grouped controls with a live XP preview.
         local settingsPage = pages.settings
-        CreateUILabel(settingsPage, "NOTIFICATIONS", "GameFontNormal", "TOPLEFT", settingsPage, "TOPLEFT", 4, -8, UI_COLORS.gold)
-        CreateUILabel(settingsPage, "Choose how ForeverPrestige rewards appear on your screen.", "GameFontHighlightSmall", "TOPLEFT", settingsPage, "TOPLEFT", 4, -30, UI_COLORS.muted)
-
         local settings = GetNotificationSettings()
-        local achievementToggle = CreateUIButton(settingsPage, "", 300, 34, "TOPLEFT", settingsPage, "TOPLEFT", 4, -62, function()
+        CreateUILabel(settingsPage, "NOTIFICATIONS", "GameFontNormal", "TOPLEFT", settingsPage, "TOPLEFT", 4, -8, UI_COLORS.gold)
+        CreateUILabel(settingsPage, "Control which reward notifications appear on screen.", "GameFontHighlightSmall", "TOPLEFT", settingsPage, "TOPLEFT", 4, -28, UI_COLORS.muted)
+
+        local achievementToggle = CreateUIButton(settingsPage, "", 250, 32, "TOPLEFT", settingsPage, "TOPLEFT", 4, -48, function()
             settings.showAchievementToast = not settings.showAchievementToast
         end)
-        local xpToggle = CreateUIButton(settingsPage, "", 300, 34, "TOPLEFT", settingsPage, "TOPLEFT", 4, -104, function()
+        local xpToggle = CreateUIButton(settingsPage, "", 250, 32, "TOPLEFT", settingsPage, "TOPLEFT", 264, -48, function()
             settings.showFloatingXP = not settings.showFloatingXP
         end)
-        local positionLabel = CreateUILabel(settingsPage, "Celebration position: default", "GameFontHighlight", "TOPLEFT", settingsPage, "TOPLEFT", 4, -164, UI_COLORS.text)
-        local positionButton = CreateUIButton(settingsPage, "Set position", 150, 32, "TOPLEFT", settingsPage, "TOPLEFT", 4, -190, function()
+
+        CreateUILabel(settingsPage, "ACHIEVEMENT CELEBRATION", "GameFontNormal", "TOPLEFT", settingsPage, "TOPLEFT", 4, -94, UI_COLORS.gold)
+        local positionLabel = CreateUILabel(settingsPage, "Position: default", "GameFontHighlightSmall", "TOPLEFT", settingsPage, "TOPLEFT", 4, -116, UI_COLORS.text)
+        local positionButton = CreateUIButton(settingsPage, "Move celebration", 150, 28, "TOPLEFT", settingsPage, "TOPLEFT", 4, -136, function()
             if _G.ForeverPrestigePositionPreview then
                 _G.ForeverPrestigePositionPreview:Show()
                 _G.ForeverPrestigePositionPreview:ClearAllPoints()
@@ -1441,7 +1488,6 @@ local function OpenPrestigeUI()
                 end
                 return
             end
-
             local preview = CreateFrame("Frame", nil, UIParent)
             _G.ForeverPrestigePositionPreview = preview
             preview:SetFrameStrata("DIALOG")
@@ -1451,24 +1497,19 @@ local function OpenPrestigeUI()
             preview:SetMovable(true)
             preview:EnableMouse(true)
             preview:RegisterForDrag("LeftButton")
-            if settings.toastX ~= nil and settings.toastY ~= nil then
-                preview:SetPoint("CENTER", UIParent, "CENTER", settings.toastX, settings.toastY)
-            else
-                preview:SetPoint("CENTER", UIParent, "CENTER", 0, 80)
-            end
-
+            preview:SetPoint("CENTER", UIParent, "CENTER", settings.toastX or 0, settings.toastY or 80)
             local bg = preview:CreateTexture(nil, "BACKGROUND")
-            bg:SetTexture("Interface/Buttons/WHITE8X8")
+            bg:SetTexture("Interface\\Buttons\\WHITE8X8")
             bg:SetVertexColor(0.025, 0.022, 0.018, 0.96)
             bg:SetAllPoints(preview)
             local accent = preview:CreateTexture(nil, "BORDER")
-            accent:SetTexture("Interface/Buttons/WHITE8X8")
+            accent:SetTexture("Interface\\Buttons\\WHITE8X8")
             accent:SetVertexColor(0.78, 0.58, 0.24, 1)
             accent:SetPoint("TOPLEFT", preview, "TOPLEFT", 0, 0)
             accent:SetPoint("TOPRIGHT", preview, "TOPRIGHT", 0, 0)
             accent:SetHeight(2)
             local icon = preview:CreateTexture(nil, "ARTWORK")
-            icon:SetTexture("Interface/Icons/Achievement_Quests_Completed_08")
+            icon:SetTexture("Interface\\Icons\\Achievement_Quests_Completed_08")
             icon:SetSize(58, 58)
             icon:SetPoint("LEFT", preview, "LEFT", 16, -2)
             icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
@@ -1489,91 +1530,90 @@ local function OpenPrestigeUI()
                 end
                 preview:StopMovingOrSizing()
                 preview:Hide()
-                positionLabel:SetText("Celebration position: saved")
+                positionLabel:SetText("Position: saved")
             end)
             preview:SetScript("OnDragStart", function(self) self:StartMoving() end)
             preview:SetScript("OnDragStop", function(self) self:StopMovingOrSizing() end)
             preview:Show()
-            positionLabel:SetText("Drag the preview, then click Lock Position")
+            positionLabel:SetText("Drag preview, then lock it")
         end)
-        local scaleLabel = CreateUILabel(settingsPage, "", "GameFontHighlight", "TOPLEFT", settingsPage, "TOPLEFT", 4, -244, UI_COLORS.text)
-        local smallerButton = CreateUIButton(settingsPage, "−", 48, 32, "TOPLEFT", settingsPage, "TOPLEFT", 4, -270, function()
-            settings.toastScale = math.max(0.75, math.floor((settings.toastScale - 0.05) * 100 + 0.5) / 100)
-            scaleLabel:SetText("Celebration size: " .. math.floor(settings.toastScale * 100) .. "%")
+
+        local scaleLabel = CreateUILabel(settingsPage, "", "GameFontHighlightSmall", "TOPLEFT", settingsPage, "TOPLEFT", 264, -116, UI_COLORS.text)
+        local smallerButton = CreateUIButton(settingsPage, "−", 42, 28, "TOPLEFT", settingsPage, "TOPLEFT", 264, -136, function()
+            settings.toastScale = math.max(0.75, math.floor(((settings.toastScale or 1) - 0.05) * 100 + 0.5) / 100)
+            scaleLabel:SetText("Size: " .. math.floor(settings.toastScale * 100) .. "%")
             if _G.ForeverPrestigePositionPreview then _G.ForeverPrestigePositionPreview:SetScale(settings.toastScale) end
         end)
-        local largerButton = CreateUIButton(settingsPage, "+", 48, 32, "LEFT", smallerButton, "RIGHT", 8, 0, function()
-            settings.toastScale = math.min(1.5, math.floor((settings.toastScale + 0.05) * 100 + 0.5) / 100)
-            scaleLabel:SetText("Celebration size: " .. math.floor(settings.toastScale * 100) .. "%")
+        local largerButton = CreateUIButton(settingsPage, "+", 42, 28, "LEFT", smallerButton, "RIGHT", 6, 0, function()
+            settings.toastScale = math.min(1.5, math.floor(((settings.toastScale or 1) + 0.05) * 100 + 0.5) / 100)
+            scaleLabel:SetText("Size: " .. math.floor(settings.toastScale * 100) .. "%")
             if _G.ForeverPrestigePositionPreview then _G.ForeverPrestigePositionPreview:SetScale(settings.toastScale) end
         end)
-        local previewButton = CreateUIButton(settingsPage, "Preview celebration", 180, 32, "TOPLEFT", settingsPage, "TOPLEFT", 4, -322, function()
-            local settingsNow = GetNotificationSettings()
-            local wasEnabled = settingsNow.showAchievementToast
-            settingsNow.showAchievementToast = true
+        local celebrationPreview = CreateUIButton(settingsPage, "Preview celebration", 150, 28, "TOPLEFT", settingsPage, "TOPLEFT", 4, -170, function()
+            local wasEnabled = settings.showAchievementToast
+            settings.showAchievementToast = true
             ShowAchievementCelebration(ACHIEVEMENTS[1])
-            settingsNow.showAchievementToast = wasEnabled
+            settings.showAchievementToast = wasEnabled
         end)
 
-        CreateUILabel(settingsPage, "FLOATING XP DISPLAY", "GameFontNormal", "TOPLEFT", settingsPage, "TOPLEFT", 310, -8, UI_COLORS.gold)
-        local xpPositionLabel = CreateUILabel(settingsPage, "XP position: default", "GameFontHighlight", "TOPLEFT", settingsPage, "TOPLEFT", 310, -34, UI_COLORS.text)
-        local xpPositionButton = CreateUIButton(settingsPage, "Set XP position", 150, 30, "TOPLEFT", settingsPage, "TOPLEFT", 310, -58, function()
-            if _G.ForeverPrestigeXPPositionPreview then
-                _G.ForeverPrestigeXPPositionPreview:Show()
-                return
-            end
-            local preview = CreateFrame("Frame", nil, UIParent)
-            _G.ForeverPrestigeXPPositionPreview = preview
-            preview:SetFrameStrata("DIALOG")
-            preview:SetSize(340, 52)
-            preview:SetClampedToScreen(true)
-            preview:SetMovable(true)
-            preview:EnableMouse(true)
-            preview:RegisterForDrag("LeftButton")
-            local px, py = GetXPAnchor(settings)
-            preview:SetPoint("CENTER", UIParent, "CENTER", px, py)
-            local sample = preview:CreateFontString(nil, "OVERLAY")
-            sample:SetPoint("CENTER", preview, "CENTER", 0, 7)
-            sample:SetFont((XP_FONTS[settings.xpFont] or XP_FONTS[1]).path, 25, "OUTLINE")
-            sample:SetText("|cffa335ee+100 XP|r")
-            local mob = preview:CreateFontString(nil, "OVERLAY")
-            mob:SetPoint("TOP", sample, "BOTTOM", 0, -1)
-            mob:SetFont((XP_FONTS[settings.xpFont] or XP_FONTS[1]).path, 12, "OUTLINE")
-            mob:SetText("|cffd8c5edDefias Pillager|r")
-            preview:SetScript("OnDragStart", function(self) self:StartMoving() end)
-            preview:SetScript("OnDragStop", function(self) self:StopMovingOrSizing() end)
-            local lock = CreateUIButton(preview, "Lock Position", 112, 24, "BOTTOMRIGHT", preview, "BOTTOMRIGHT", -8, 4, function()
-                local cx, cy = preview:GetCenter()
-                local ux, uy = UIParent:GetCenter()
-                if cx and cy and ux and uy then
-                    settings.xpX = cx - ux
-                    settings.xpY = cy - uy
-                end
-                preview:StopMovingOrSizing()
-                preview:Hide()
-                xpPositionLabel:SetText("XP position: saved")
-            end)
-            preview:Show()
-            xpPositionLabel:SetText("Move the sample, then lock it")
-        end)
-
-        local xpFontLabel = CreateUILabel(settingsPage, "", "GameFontHighlight", "TOPLEFT", settingsPage, "TOPLEFT", 310, -100, UI_COLORS.text)
-        local xpFontButton = CreateUIButton(settingsPage, "Change font", 120, 28, "TOPLEFT", settingsPage, "TOPLEFT", 310, -124, function()
-            settings.xpFont = (settings.xpFont % #XP_FONTS) + 1
+        CreateUILabel(settingsPage, "FLOATING XP TEXT", "GameFontNormal", "TOPLEFT", settingsPage, "TOPLEFT", 4, -214, UI_COLORS.gold)
+        local xpFontLabel = CreateUILabel(settingsPage, "", "GameFontHighlightSmall", "TOPLEFT", settingsPage, "TOPLEFT", 4, -238, UI_COLORS.text)
+        local xpFontButton = CreateUIButton(settingsPage, "Next font", 150, 28, "TOPLEFT", settingsPage, "TOPLEFT", 4, -258, function()
+            settings.xpFont = (tonumber(settings.xpFont) or 1) % #XP_FONTS + 1
+            if xpLiveText then xpLiveText:SetFont(XP_FONTS[settings.xpFont].path, 24, "OUTLINE") end
             xpFontLabel:SetText("Font: " .. XP_FONTS[settings.xpFont].name)
         end)
-        local xpColorLabel = CreateUILabel(settingsPage, "", "GameFontHighlight", "TOPLEFT", settingsPage, "TOPLEFT", 310, -160, UI_COLORS.text)
-        local xpColorButton = CreateUIButton(settingsPage, "Change color", 120, 28, "TOPLEFT", settingsPage, "TOPLEFT", 310, -184, function()
-            settings.xpColor = (settings.xpColor % #XP_COLORS) + 1
-            xpColorLabel:SetText("Color: " .. XP_COLORS[settings.xpColor].name)
+        local xpColorLabel = CreateUILabel(settingsPage, "Text color", "GameFontHighlightSmall", "TOPLEFT", settingsPage, "TOPLEFT", 264, -238, UI_COLORS.text)
+        local xpColorButton = CreateUIButton(settingsPage, "Choose color", 150, 28, "TOPLEFT", settingsPage, "TOPLEFT", 264, -258, function()
+            local current = GetXPColor(settings)
+            local function ApplyColor(r, g, b)
+                settings.xpColorR, settings.xpColorG, settings.xpColorB = r, g, b
+                if xpLiveText then xpLiveText:SetTextColor(r, g, b) end
+                if xpColorSwatch then xpColorSwatch:SetVertexColor(r, g, b, 1) end
+            end
+            if ColorPickerFrame then
+                if ColorPickerFrame.SetupColorPickerAndShow then
+                    ColorPickerFrame:SetupColorPickerAndShow({
+                        r = current.r, g = current.g, b = current.b,
+                        hasOpacity = false,
+                        swatchFunc = function()
+                            local r, g, b = ColorPickerFrame:GetColorRGB()
+                            ApplyColor(r, g, b)
+                        end,
+                        cancelFunc = function()
+                            local previous = ColorPickerFrame.previousValues
+                            if previous then ApplyColor(previous.r or current.r, previous.g or current.g, previous.b or current.b) end
+                        end,
+                    })
+                else
+                    ColorPickerFrame.hasOpacity = false
+                    ColorPickerFrame.previousValues = { current.r, current.g, current.b }
+                    ColorPickerFrame.func = function()
+                        local r, g, b = ColorPickerFrame:GetColorRGB()
+                        ApplyColor(r, g, b)
+                    end
+                    ColorPickerFrame.cancelFunc = function(previous)
+                        if previous then
+                            local r, g, b = previous.r or previous[1], previous.g or previous[2], previous.b or previous[3]
+                            if r and g and b then ApplyColor(r, g, b) end
+                        end
+                    end
+                    if ColorPickerFrame.SetColorRGB then ColorPickerFrame:SetColorRGB(current.r, current.g, current.b) end
+                    ColorPickerFrame:Show()
+                end
+            end
         end)
-        local xpDirectionLabel = CreateUILabel(settingsPage, "", "GameFontHighlight", "TOPLEFT", settingsPage, "TOPLEFT", 310, -220, UI_COLORS.text)
-        local xpDirectionButton = CreateUIButton(settingsPage, "Switch scroll direction", 170, 28, "TOPLEFT", settingsPage, "TOPLEFT", 310, -244, function()
+        local xpColorSwatch = CreateUITexture(xpColorButton, "ARTWORK", { 0.639, 0.208, 0.933, 1 })
+        xpColorSwatch:SetSize(18, 18)
+        xpColorSwatch:SetPoint("RIGHT", xpColorButton, "RIGHT", -8, 0)
+
+        local xpDirectionLabel = CreateUILabel(settingsPage, "", "GameFontHighlightSmall", "TOPLEFT", settingsPage, "TOPLEFT", 4, -296, UI_COLORS.text)
+        local xpDirectionButton = CreateUIButton(settingsPage, "Switch direction", 150, 28, "TOPLEFT", settingsPage, "TOPLEFT", 4, -316, function()
             settings.xpDirection = settings.xpDirection == "UP" and "DOWN" or "UP"
             xpDirectionLabel:SetText("Scroll: " .. (settings.xpDirection == "UP" and "Up" or "Down"))
         end)
-        local xpDurationLabel = CreateUILabel(settingsPage, "", "GameFontHighlight", "TOPLEFT", settingsPage, "TOPLEFT", 310, -280, UI_COLORS.text)
-        local xpDurationMinus = CreateUIButton(settingsPage, "−", 42, 28, "TOPLEFT", settingsPage, "TOPLEFT", 310, -304, function()
+        local xpDurationLabel = CreateUILabel(settingsPage, "", "GameFontHighlightSmall", "TOPLEFT", settingsPage, "TOPLEFT", 264, -296, UI_COLORS.text)
+        local xpDurationMinus = CreateUIButton(settingsPage, "−", 42, 28, "TOPLEFT", settingsPage, "TOPLEFT", 264, -316, function()
             settings.xpDuration = math.max(1, (settings.xpDuration or 3) - 1)
             xpDurationLabel:SetText("Visible: " .. settings.xpDuration .. " sec")
         end)
@@ -1581,22 +1621,33 @@ local function OpenPrestigeUI()
             settings.xpDuration = math.min(10, (settings.xpDuration or 3) + 1)
             xpDurationLabel:SetText("Visible: " .. settings.xpDuration .. " sec")
         end)
-        local xpPreviewButton = CreateUIButton(settingsPage, "Preview floating XP", 180, 30, "TOPLEFT", settingsPage, "TOPLEFT", 310, -344, function()
+
+        local xpLiveText = settingsPage:CreateFontString(nil, "OVERLAY", "GameFontNormalHuge")
+        xpLiveText:SetPoint("BOTTOM", settingsPage, "BOTTOM", 0, 10)
+        xpLiveText:SetText("+100 XP")
+        xpLiveText:SetFont((XP_FONTS[settings.xpFont] or XP_FONTS[1]).path, 24, "OUTLINE")
+        local xpLiveSubtext = settingsPage:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+        xpLiveSubtext:SetPoint("TOP", xpLiveText, "BOTTOM", 0, -1)
+        xpLiveSubtext:SetText("Defias Pillager · live preview")
+        local initialColor = GetXPColor(settings)
+        xpLiveText:SetTextColor(initialColor.r, initialColor.g, initialColor.b)
+        xpColorSwatch:SetVertexColor(initialColor.r, initialColor.g, initialColor.b, 1)
+
+        local xpPreviewButton = CreateUIButton(settingsPage, "Show XP notification", 150, 28, "TOPLEFT", settingsPage, "TOPLEFT", 264, -350, function()
             ShowFloatingPrestigeXP(100, "Defias Pillager")
         end)
 
         local function RefreshSettingsLabels()
-            achievementToggle.label:SetText("Achievement celebration: " .. (settings.showAchievementToast and "ON" or "OFF"))
-            xpToggle.label:SetText("Floating Prestige XP: " .. (settings.showFloatingXP and "ON" or "OFF"))
-            positionLabel:SetText((settings.toastX ~= nil and settings.toastY ~= nil)
-                and "Celebration position: saved" or "Celebration position: default")
-            scaleLabel:SetText("Celebration size: " .. math.floor(settings.toastScale * 100) .. "%")
-            xpPositionLabel:SetText((settings.xpX ~= nil and settings.xpY ~= nil)
-                and "XP position: saved" or "XP position: default")
-            xpFontLabel:SetText("Font: " .. (XP_FONTS[settings.xpFont] or XP_FONTS[1]).name)
-            xpColorLabel:SetText("Color: " .. (XP_COLORS[settings.xpColor] or XP_COLORS[1]).name)
+            achievementToggle.label:SetText("Achievement toast: " .. (settings.showAchievementToast and "ON" or "OFF"))
+            xpToggle.label:SetText("Floating XP: " .. (settings.showFloatingXP and "ON" or "OFF"))
+            positionLabel:SetText((settings.toastX ~= nil and settings.toastY ~= nil) and "Position: saved" or "Position: default")
+            scaleLabel:SetText("Size: " .. math.floor((settings.toastScale or 1) * 100) .. "%")
+            xpFontLabel:SetText("Font: " .. (XP_FONTS[settings.xpFont] or XP_FONTS[1]).name .. " (" .. #XP_FONTS .. " found)")
             xpDirectionLabel:SetText("Scroll: " .. (settings.xpDirection == "UP" and "Up" or "Down"))
             xpDurationLabel:SetText("Visible: " .. settings.xpDuration .. " sec")
+            local color = GetXPColor(settings)
+            xpColorSwatch:SetVertexColor(color.r, color.g, color.b, 1)
+            xpLiveText:SetTextColor(color.r, color.g, color.b)
         end
         achievementToggle:SetScript("OnClick", function()
             settings.showAchievementToast = not settings.showAchievementToast
@@ -1656,7 +1707,7 @@ local function OpenPrestigeUI()
         filterButtons.Questing = CreateUIButton(achievementPage, "QUESTING", 88, 25, "LEFT", filterButtons.All, "RIGHT", 5, 0, function() SetAchievementFilter("Questing") end, true)
         filterButtons.Prestige = CreateUIButton(achievementPage, "PRESTIGE", 88, 25, "LEFT", filterButtons.Questing, "RIGHT", 5, 0, function() SetAchievementFilter("Prestige") end, true)
 
-        for i = 1, 4 do
+        for i = 1, 16 do
             local row = CreateFrame("Frame", nil, achievementPage)
             row:SetSize(418, 44)
             row:SetPoint("TOPLEFT", achievementPage, "TOPLEFT", 2, -62 - ((i - 1) * 48))
@@ -1757,9 +1808,10 @@ local function OpenPrestigeUI()
                 end
             end
 
-            local totalPages = math.max(1, math.ceil(#filtered / #achievementRows))
+            local visibleRows = math.max(1, math.min(#achievementRows, math.floor((achievementPage:GetHeight() - 100) / 48)))
+            local totalPages = math.max(1, math.ceil(#filtered / visibleRows))
             achievementPageNumber = math.min(achievementPageNumber, totalPages)
-            local first = (achievementPageNumber - 1) * #achievementRows + 1
+            local first = (achievementPageNumber - 1) * visibleRows + 1
 
             local unlocked = 0
             for _, achievement in ipairs(filtered) do
@@ -1768,11 +1820,11 @@ local function OpenPrestigeUI()
             achievementCount:SetText(unlocked .. " / " .. #filtered .. " completed")
 
             for i, row in ipairs(achievementRows) do
-                local achievement = filtered[first + i - 1]
+                local achievement = i <= visibleRows and filtered[first + i - 1] or nil
                 if achievement then
                     local progress = GetAchievementProgress(profile, achievement)
                     local done = profile.achievements[achievement.id]
-                    row.icon:SetTexture(achievement.icon)
+                    row.icon:SetTexture(achievement.icon or "Interface\\Icons\\INV_Misc_Note_01")
                     row.name:SetText((done and "|cff70d080✓|r " or "") .. achievement.name)
                     row.description:SetText(achievement.description)
                     if done then
@@ -1829,10 +1881,14 @@ local function OpenPrestigeUI()
             statBoss.ownerFrame:SetPoint("TOPLEFT", statistics, "TOPLEFT", 2, -274)
 
             local achievementWidth = math.max(418, achievementPage:GetWidth() - 4)
-            for _, row in ipairs(achievementRows) do
+            local visibleRows = math.max(1, math.min(#achievementRows, math.floor((achievementPage:GetHeight() - 100) / 48)))
+            for index, row in ipairs(achievementRows) do
+                row:ClearAllPoints()
+                row:SetPoint("TOPLEFT", achievementPage, "TOPLEFT", 2, -62 - ((index - 1) * 48))
                 row:SetWidth(achievementWidth)
                 row.name:SetWidth(achievementWidth - 185)
                 row.description:SetWidth(achievementWidth - 185)
+                if index > visibleRows then row:Hide() end
             end
 
             local historyWidth = math.max(418, historyPage:GetWidth() - 4)
