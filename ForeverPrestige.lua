@@ -1577,7 +1577,7 @@ local function OpenPrestigeUI()
         local achievementToggle = MakeSettingsButton(notificationCard, "", 218, 14, -58, function()
             settings.showAchievementToast = not settings.showAchievementToast
         end)
-        local xpToggle = MakeSettingsButton(notificationCard, "", 242, 244, -58, function()
+        local xpToggle = MakeSettingsButton(notificationCard, "", 220, 238, -58, function()
             settings.showFloatingXP = not settings.showFloatingXP
         end)
 
@@ -1689,14 +1689,22 @@ local function OpenPrestigeUI()
 
         local soundVolumeLabel = CreateUILabel(soundCard, "", "GameFontHighlightSmall",
             "TOPLEFT", soundCard, "TOPLEFT", 14, -98, UI_COLORS.text)
-        local soundVolumeSlider = CreateFrame("Slider", nil, soundCard, "OptionsSliderTemplate")
-        soundVolumeSlider:SetPoint("TOPLEFT", soundCard, "TOPLEFT", 16, -116)
-        soundVolumeSlider:SetWidth(420)
+        local soundVolumeSlider = CreateFrame("Slider", nil, soundCard)
+        soundVolumeSlider:SetPoint("TOPLEFT", soundCard, "TOPLEFT", 16, -119)
+        soundVolumeSlider:SetSize(420, 14)
+        soundVolumeSlider:SetOrientation("HORIZONTAL")
         soundVolumeSlider:SetMinMaxValues(0, 100)
         soundVolumeSlider:SetValueStep(5)
         soundVolumeSlider:SetObeyStepOnDrag(true)
         soundVolumeSlider:SetValue((settings.achievementSoundVolume or 0.8) * 100)
-        if soundVolumeSlider.SetHitRectInsets then soundVolumeSlider:SetHitRectInsets(0, 0, -8, -8) end
+        local soundTrack = CreateUITexture(soundVolumeSlider, "BACKGROUND", { 0.22, 0.20, 0.17, 1 })
+        soundTrack:SetPoint("LEFT", soundVolumeSlider, "LEFT", 0, 0)
+        soundTrack:SetPoint("RIGHT", soundVolumeSlider, "RIGHT", 0, 0)
+        soundTrack:SetHeight(4)
+        local soundThumb = soundVolumeSlider:CreateTexture(nil, "OVERLAY")
+        soundThumb:SetTexture("Interface\\Buttons\\UI-SliderBar-Button-Horizontal")
+        soundThumb:SetSize(18, 24)
+        soundVolumeSlider:SetThumbTexture(soundThumb)
         soundVolumeSlider:SetScript("OnValueChanged", function(self, value)
             settings.achievementSoundVolume = math.max(0, math.min(1, value / 100))
             soundVolumeLabel:SetText("Volume: " .. math.floor(settings.achievementSoundVolume * 100 + 0.5) .. "%")
@@ -1750,6 +1758,7 @@ local function OpenPrestigeUI()
             xpFontLabel:SetText("Font: " .. XP_FONTS[settings.xpFont].name)
         end)
 
+        local xpColorSwatch
         local xpColorLabel = CreateUILabel(xpCard, "Text color", "GameFontHighlightSmall",
             "TOPLEFT", xpCard, "TOPLEFT", 236, -62, UI_COLORS.text)
         local xpColorButton = MakeSettingsButton(xpCard, "Choose color", 184, 236, -82, function()
@@ -1791,7 +1800,7 @@ local function OpenPrestigeUI()
                 end
             end
         end)
-        local xpColorSwatch = CreateUITexture(xpColorButton, "ARTWORK", { 0.639, 0.208, 0.933, 1 })
+        xpColorSwatch = CreateUITexture(xpColorButton, "ARTWORK", { 0.639, 0.208, 0.933, 1 })
         xpColorSwatch:SetSize(18, 18)
         xpColorSwatch:SetPoint("RIGHT", xpColorButton, "RIGHT", -8, 0)
         xpColorSwatch:SetVertexColor(initialColor.r, initialColor.g, initialColor.b, 1)
