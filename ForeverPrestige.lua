@@ -980,6 +980,7 @@ local function OpenPrestigeUI()
             { key = "achievements", icon = "Interface\\Icons\\Achievement_General", tooltip = "Achievements", y = -148 },
             { key = "history", icon = "Interface\\Icons\\INV_Misc_PocketWatch_01", tooltip = "XP History", y = -200 },
             { key = "statistics", icon = "Interface\\Icons\\Achievement_Quests_Completed_08", tooltip = "Statistics", y = -252 },
+            { key = "settings", icon = "Interface\\Icons\\Trade_Engineering", tooltip = "Settings", y = -304 },
         }
 
         for _, info in ipairs(tabNames) do
@@ -993,6 +994,57 @@ local function OpenPrestigeUI()
         for _, info in ipairs(tabNames) do
             pages[info.key] = CreateUIPage(frame)
         end
+
+        -- SETTINGS PAGE: notification toggles, placement and scale.
+        local settingsPage = pages.settings
+        CreateUILabel(settingsPage, "NOTIFICATIONS", "GameFontNormal", "TOPLEFT", settingsPage, "TOPLEFT", 4, -8, UI_COLORS.gold)
+        CreateUILabel(settingsPage, "Choose how ForeverPrestige rewards appear on your screen.", "GameFontHighlightSmall", "TOPLEFT", settingsPage, "TOPLEFT", 4, -30, UI_COLORS.muted)
+
+        local settings = GetNotificationSettings()
+        local achievementToggle = CreateUIButton(settingsPage, "", 300, 34, "TOPLEFT", settingsPage, "TOPLEFT", 4, -62, function()
+            settings.showAchievementToast = not settings.showAchievementToast
+        end)
+        local xpToggle = CreateUIButton(settingsPage, "", 300, 34, "TOPLEFT", settingsPage, "TOPLEFT", 4, -104, function()
+            settings.showFloatingXP = not settings.showFloatingXP
+        end)
+        local positionLabel = CreateUILabel(settingsPage, "", "GameFontHighlight", "TOPLEFT", settingsPage, "TOPLEFT", 4, -164, UI_COLORS.text)
+        local positionButton = CreateUIButton(settingsPage, "Change position", 150, 32, "TOPLEFT", settingsPage, "TOPLEFT", 4, -190, function()
+            if settings.toastPosition == "TOP" then
+                settings.toastPosition = "CENTER"
+            elseif settings.toastPosition == "CENTER" then
+                settings.toastPosition = "BOTTOM"
+            else
+                settings.toastPosition = "TOP"
+            end
+            positionLabel:SetText("Celebration position: " .. settings.toastPosition)
+        end)
+        local scaleLabel = CreateUILabel(settingsPage, "", "GameFontHighlight", "TOPLEFT", settingsPage, "TOPLEFT", 4, -244, UI_COLORS.text)
+        local smallerButton = CreateUIButton(settingsPage, "−", 48, 32, "TOPLEFT", settingsPage, "TOPLEFT", 4, -270, function()
+            settings.toastScale = math.max(0.75, math.floor((settings.toastScale - 0.05) * 100 + 0.5) / 100)
+            scaleLabel:SetText("Celebration size: " .. math.floor(settings.toastScale * 100) .. "%")
+        end)
+        local largerButton = CreateUIButton(settingsPage, "+", 48, 32, "LEFT", smallerButton, "RIGHT", 8, 0, function()
+            settings.toastScale = math.min(1.5, math.floor((settings.toastScale + 0.05) * 100 + 0.5) / 100)
+            scaleLabel:SetText("Celebration size: " .. math.floor(settings.toastScale * 100) .. "%")
+        end)
+        local previewButton = CreateUIButton(settingsPage, "Preview celebration", 180, 32, "TOPLEFT", settingsPage, "TOPLEFT", 4, -322, function()
+            ShowAchievementCelebration(ACHIEVEMENTS[1])
+        end)
+        local function RefreshSettingsLabels()
+            achievementToggle.label:SetText("Achievement celebration: " .. (settings.showAchievementToast and "ON" or "OFF"))
+            xpToggle.label:SetText("Floating Prestige XP: " .. (settings.showFloatingXP and "ON" or "OFF"))
+            positionLabel:SetText("Celebration position: " .. settings.toastPosition)
+            scaleLabel:SetText("Celebration size: " .. math.floor(settings.toastScale * 100) .. "%")
+        end
+        achievementToggle:SetScript("OnClick", function()
+            settings.showAchievementToast = not settings.showAchievementToast
+            RefreshSettingsLabels()
+        end)
+        xpToggle:SetScript("OnClick", function()
+            settings.showFloatingXP = not settings.showFloatingXP
+            RefreshSettingsLabels()
+        end)
+        RefreshSettingsLabels()
 
         -- OVERVIEW PAGE
         local overview = pages.overview
