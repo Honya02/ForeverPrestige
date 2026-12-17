@@ -1072,8 +1072,6 @@ local function OpenPrestigeUI()
                     settings.toastY = y - parentY
                 end
                 preview:StopMovingOrSizing()
-                preview:SetScript("OnDragStart", nil)
-                preview:SetScript("OnDragStop", nil)
                 preview:Hide()
                 positionLabel:SetText("Celebration position: saved")
             end)
