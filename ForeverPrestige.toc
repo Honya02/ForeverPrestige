@@ -2,7 +2,7 @@
 ## Title: ForeverPrestige
 ## Notes: Prestige progression beyond level 60
 ## Author: ForeverPrestige
-## Version: 0.8.0.32
+## Version: 0.8.0.33
 ## SavedVariablesPerCharacter: ForeverPrestigeDB
 
 ForeverPrestige.lua
