@@ -583,51 +583,46 @@ local function RegisterKill(profile, targetGUID, classification)
 end
 
 local function HandlePartyKill(attackerGUID, targetGUID)
-    -- Prestige progression is only available after character level 60.
+    -- PARTY_KILL is sent for kills made by the player or a party member.
+    -- The event itself is our group-credit signal: the player does not need
+    -- to damage, target, or otherwise interact with the mob.
     if UnitLevel("player") < 60 then
         return
     end
 
-    if type(UnitTokenFromGUID) ~= "function"
-        or type(UnitIsTrivial) ~= "function"
-        or type(UnitClassification) ~= "function"
-        or type(UnitGUID) ~= "function" then
+    if type(targetGUID) ~= "string" or targetGUID == ""
+        or type(attackerGUID) ~= "string" or attackerGUID == "" then
         return
     end
 
-    if not targetGUID or not attackerGUID then
+    -- Never award Prestige XP for player kills.
+    local guidType = targetGUID:match("^([^-]+)%-")
+    if guidType == "Player" then
         return
     end
 
-    -- Resolve the killed unit immediately while the event data is current.
-    local unitToken = UnitTokenFromGUID(targetGUID)
+    -- A dead mob often no longer has a resolvable unit token. In that case
+    -- we still count the PARTY_KILL and use the normal-mob reward. If the
+    -- token is available, use it only to refine the classification.
+    local classification = "normal"
+    if type(UnitTokenFromGUID) == "function" then
+        local unitToken = UnitTokenFromGUID(targetGUID)
+        if unitToken and type(UnitGUID) == "function"
+            and UnitGUID(unitToken) == targetGUID then
+            if UnitIsPlayer and UnitIsPlayer(unitToken) then
+                return
+            end
 
-    if not unitToken then
-        return
-    end
-
-    -- Unit tokens can change; confirm that the token still points to this GUID.
-    if UnitGUID(unitToken) ~= targetGUID then
-        return
-    end
-
-    -- Do not award XP for player kills.
-    if UnitIsPlayer and UnitIsPlayer(unitToken) then
-        return
-    end
-
-    -- Fail closed: only award when the API explicitly confirms
-    -- that the mob is not trivial (grey / no normal XP).
-    local isTrivial = UnitIsTrivial(unitToken)
-
-    if isTrivial ~= false then
-        return
-    end
-
-    local classification = UnitClassification(unitToken)
-
-    if not classification or classification == "trivial" then
-        return
+            if type(UnitClassification) == "function" then
+                local detected = UnitClassification(unitToken)
+                if detected == "trivial" then
+                    return
+                end
+                if detected and KILL_REWARDS[detected] then
+                    classification = detected
+                end
+            end
+        end
     end
 
     RegisterKill(ForeverPrestigeDB, targetGUID, classification)
