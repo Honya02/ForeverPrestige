@@ -1741,8 +1741,9 @@ local function OpenPrestigeUI()
         end)
 
         for index, option in ipairs(ACHIEVEMENT_SOUND_OPTIONS) do
-            local itemButton = MakeSettingsButton(soundMenuContent, option.label, 224, 0, -((index - 1) * 30), function()
-                settings.achievementSound = option.key
+            local soundOption = option
+            local itemButton = MakeSettingsButton(soundMenuContent, soundOption.label, 224, 0, -((index - 1) * 30), function()
+                settings.achievementSound = soundOption.key
                 RefreshSoundMenuSelection()
                 CloseSoundMenu()
                 PlayAchievementSound(true)
