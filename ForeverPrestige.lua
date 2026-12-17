@@ -358,10 +358,12 @@ local function ShowFloatingPrestigeXP(amount, creatureName)
     xpText:SetText("|c" .. color.hex .. "+" .. tostring(amount) .. " XP|r")
     if xpText.SetShadowOffset then xpText:SetShadowOffset(1, -1) end
 
-    local mobText = frame:CreateFontString(nil, "OVERLAY")
-    mobText:SetPoint("TOP", xpText, "BOTTOM", 0, -1)
-    mobText:SetFont(font.path, 12, "OUTLINE")
-    mobText:SetText("|cffd8c5ed" .. tostring(creatureName or "Unknown creature") .. "|r")
+    if creatureName and creatureName ~= "" then
+        local mobText = frame:CreateFontString(nil, "OVERLAY")
+        mobText:SetPoint("TOP", xpText, "BOTTOM", 0, -1)
+        mobText:SetFont(font.path, 12, "OUTLINE")
+        mobText:SetText("|cffd8c5ed" .. tostring(creatureName) .. "|r")
+    end
 
     local elapsed = 0
     table.insert(XP_FLOATING_FRAMES, frame)
@@ -1513,9 +1515,9 @@ local function OpenPrestigeUI()
             settingsNow.showAchievementToast = wasEnabled
         end)
 
-        CreateUILabel(settingsPage, "FLOATING XP DISPLAY", "GameFontNormal", "TOPLEFT", settingsPage, "TOPLEFT", 4, -372, UI_COLORS.gold)
-        local xpPositionLabel = CreateUILabel(settingsPage, "XP position: default", "GameFontHighlight", "TOPLEFT", settingsPage, "TOPLEFT", 4, -398, UI_COLORS.text)
-        local xpPositionButton = CreateUIButton(settingsPage, "Set XP position", 150, 30, "TOPLEFT", settingsPage, "TOPLEFT", 4, -422, function()
+        CreateUILabel(settingsPage, "FLOATING XP DISPLAY", "GameFontNormal", "TOPLEFT", settingsPage, "TOPLEFT", 310, -8, UI_COLORS.gold)
+        local xpPositionLabel = CreateUILabel(settingsPage, "XP position: default", "GameFontHighlight", "TOPLEFT", settingsPage, "TOPLEFT", 310, -34, UI_COLORS.text)
+        local xpPositionButton = CreateUIButton(settingsPage, "Set XP position", 150, 30, "TOPLEFT", settingsPage, "TOPLEFT", 310, -58, function()
             if _G.ForeverPrestigeXPPositionPreview then
                 _G.ForeverPrestigeXPPositionPreview:Show()
                 return
@@ -1555,23 +1557,23 @@ local function OpenPrestigeUI()
             xpPositionLabel:SetText("Move the sample, then lock it")
         end)
 
-        local xpFontLabel = CreateUILabel(settingsPage, "", "GameFontHighlight", "TOPLEFT", settingsPage, "TOPLEFT", 4, -462, UI_COLORS.text)
-        local xpFontButton = CreateUIButton(settingsPage, "Change font", 120, 28, "TOPLEFT", settingsPage, "TOPLEFT", 4, -486, function()
+        local xpFontLabel = CreateUILabel(settingsPage, "", "GameFontHighlight", "TOPLEFT", settingsPage, "TOPLEFT", 310, -100, UI_COLORS.text)
+        local xpFontButton = CreateUIButton(settingsPage, "Change font", 120, 28, "TOPLEFT", settingsPage, "TOPLEFT", 310, -124, function()
             settings.xpFont = (settings.xpFont % #XP_FONTS) + 1
             xpFontLabel:SetText("Font: " .. XP_FONTS[settings.xpFont].name)
         end)
-        local xpColorLabel = CreateUILabel(settingsPage, "", "GameFontHighlight", "TOPLEFT", settingsPage, "TOPLEFT", 150, -462, UI_COLORS.text)
-        local xpColorButton = CreateUIButton(settingsPage, "Change color", 120, 28, "TOPLEFT", settingsPage, "TOPLEFT", 150, -486, function()
+        local xpColorLabel = CreateUILabel(settingsPage, "", "GameFontHighlight", "TOPLEFT", settingsPage, "TOPLEFT", 310, -160, UI_COLORS.text)
+        local xpColorButton = CreateUIButton(settingsPage, "Change color", 120, 28, "TOPLEFT", settingsPage, "TOPLEFT", 310, -184, function()
             settings.xpColor = (settings.xpColor % #XP_COLORS) + 1
             xpColorLabel:SetText("Color: " .. XP_COLORS[settings.xpColor].name)
         end)
-        local xpDirectionLabel = CreateUILabel(settingsPage, "", "GameFontHighlight", "TOPLEFT", settingsPage, "TOPLEFT", 4, -522, UI_COLORS.text)
-        local xpDirectionButton = CreateUIButton(settingsPage, "Switch scroll direction", 170, 28, "TOPLEFT", settingsPage, "TOPLEFT", 4, -546, function()
+        local xpDirectionLabel = CreateUILabel(settingsPage, "", "GameFontHighlight", "TOPLEFT", settingsPage, "TOPLEFT", 310, -220, UI_COLORS.text)
+        local xpDirectionButton = CreateUIButton(settingsPage, "Switch scroll direction", 170, 28, "TOPLEFT", settingsPage, "TOPLEFT", 310, -244, function()
             settings.xpDirection = settings.xpDirection == "UP" and "DOWN" or "UP"
             xpDirectionLabel:SetText("Scroll: " .. (settings.xpDirection == "UP" and "Up" or "Down"))
         end)
-        local xpDurationLabel = CreateUILabel(settingsPage, "", "GameFontHighlight", "TOPLEFT", settingsPage, "TOPLEFT", 190, -522, UI_COLORS.text)
-        local xpDurationMinus = CreateUIButton(settingsPage, "−", 42, 28, "TOPLEFT", settingsPage, "TOPLEFT", 190, -546, function()
+        local xpDurationLabel = CreateUILabel(settingsPage, "", "GameFontHighlight", "TOPLEFT", settingsPage, "TOPLEFT", 310, -280, UI_COLORS.text)
+        local xpDurationMinus = CreateUIButton(settingsPage, "−", 42, 28, "TOPLEFT", settingsPage, "TOPLEFT", 310, -304, function()
             settings.xpDuration = math.max(1, (settings.xpDuration or 3) - 1)
             xpDurationLabel:SetText("Visible: " .. settings.xpDuration .. " sec")
         end)
@@ -1579,7 +1581,7 @@ local function OpenPrestigeUI()
             settings.xpDuration = math.min(10, (settings.xpDuration or 3) + 1)
             xpDurationLabel:SetText("Visible: " .. settings.xpDuration .. " sec")
         end)
-        local xpPreviewButton = CreateUIButton(settingsPage, "Preview floating XP", 180, 30, "TOPLEFT", settingsPage, "TOPLEFT", 4, -584, function()
+        local xpPreviewButton = CreateUIButton(settingsPage, "Preview floating XP", 180, 30, "TOPLEFT", settingsPage, "TOPLEFT", 310, -344, function()
             ShowFloatingPrestigeXP(100, "Defias Pillager")
         end)
 
