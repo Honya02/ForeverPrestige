@@ -714,14 +714,10 @@ local function HandleObservedKill(targetGUID, source)
             KILL_EVENT_DIAGNOSTICS.unitDiedEvents + 1
     end
 
-    if not IsReadableGUID(targetGUID) then
-        if type(targetGUID) == "string" then
-            KILL_EVENT_DIAGNOSTICS.hiddenGUIDs =
-                KILL_EVENT_DIAGNOSTICS.hiddenGUIDs + 1
-        else
-            KILL_EVENT_DIAGNOSTICS.invalidGUIDs =
-                KILL_EVENT_DIAGNOSTICS.invalidGUIDs + 1
-        end
+    local targetGUIDIsSecret = IsSecretValue(targetGUID)
+    if targetGUIDIsSecret then
+        KILL_EVENT_DIAGNOSTICS.hiddenGUIDs =
+            KILL_EVENT_DIAGNOSTICS.hiddenGUIDs + 1
 
         -- In restricted instances the victim GUID can be secret. Use only
         -- UNIT_DIED (never both event types) and award a normal-mob point
@@ -750,6 +746,12 @@ local function HandleObservedKill(targetGUID, source)
         end
 
         RegisterAnonymousNormalKill()
+        return
+    end
+
+    if type(targetGUID) ~= "string" or targetGUID == "" then
+        KILL_EVENT_DIAGNOSTICS.invalidGUIDs =
+            KILL_EVENT_DIAGNOSTICS.invalidGUIDs + 1
         return
     end
 
