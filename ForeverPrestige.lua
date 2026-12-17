@@ -94,7 +94,7 @@ local ACHIEVEMENTS = {
     },
     {
         id = "QUEST_5000",
-        icon = "Interface/Icons/Achievement_Quests_Completed_10",
+        icon = "Interface\\Icons\\INV_Misc_Book_11",
         category = "Questing",
         name = "Quest Legend",
         description = "Complete 5,000 unique quests.",
@@ -105,7 +105,7 @@ local ACHIEVEMENTS = {
     },
     {
         id = "QUEST_6000",
-        icon = "Interface/Icons/Achievement_Quests_Completed_12",
+        icon = "Interface\\Icons\\INV_Misc_Note_01",
         category = "Questing",
         name = "Loremaster of Forever",
         description = "Complete 6,000 unique quests.",
@@ -308,37 +308,46 @@ local function GetNotificationSettings()
 end
 
 local ACHIEVEMENT_SOUND_OPTIONS = {
-    { key = "ACHIEVEMENT", label = "Achievement", soundKitKey = "ACHIEVEMENT" },
-    { key = "LEVELUP", label = "Level Up", soundKitKey = "LEVELUP" },
-    { key = "QUEST_COMPLETE", label = "Quest Complete", soundKitKey = "QUEST_COMPLETE" },
+    -- soundName keeps the preview compatible with the legacy WoW client API.
+    { key = "ACHIEVEMENT", label = "Achievement", soundKitKey = "ACHIEVEMENT", soundName = "igMainMenuOpen" },
+    { key = "LEVELUP", label = "Level Up", soundKitKey = "LEVELUP", soundName = "LEVELUP" },
+    { key = "QUEST_COMPLETE", label = "Quest Complete", soundKitKey = "QUEST_COMPLETE", soundName = "QUESTCOMPLETE" },
 }
 
-local function GetAchievementSoundKit(settings)
+local function GetAchievementSoundOption(settings)
     settings = settings or GetNotificationSettings()
     local selected = settings.achievementSound or "ACHIEVEMENT"
     for _, option in ipairs(ACHIEVEMENT_SOUND_OPTIONS) do
-        if option.key == selected and SOUNDKIT and SOUNDKIT[option.soundKitKey] then
-            return SOUNDKIT[option.soundKitKey]
-        end
+        if option.key == selected then return option end
     end
-    if SOUNDKIT and SOUNDKIT.ACHIEVEMENT then return SOUNDKIT.ACHIEVEMENT end
-    if SOUNDKIT and SOUNDKIT.LEVELUP then return SOUNDKIT.LEVELUP end
+    return ACHIEVEMENT_SOUND_OPTIONS[1]
+end
+
+local function GetAchievementSoundKit(settings)
+    local option = GetAchievementSoundOption(settings)
+    if option and SOUNDKIT and option.soundKitKey and SOUNDKIT[option.soundKitKey] then
+        return SOUNDKIT[option.soundKitKey]
+    end
     return nil
 end
 
 local function PlayAchievementSound(preview)
     local settings = GetNotificationSettings()
     if not preview and not settings.playAchievementSound then return end
-    local soundKit = GetAchievementSoundKit(settings)
-    if not soundKit then return end
 
+    local option = GetAchievementSoundOption(settings)
+    local soundKit = GetAchievementSoundKit(settings)
     local volume = math.max(0, math.min(1, tonumber(settings.achievementSoundVolume) or 0.8))
-    if C_Sound and C_Sound.PlaySound then
-        local ok = pcall(C_Sound.PlaySound, soundKit, "SFX", true, false, nil, volume)
-        if ok then return end
+
+    -- Modern clients expose C_Sound and numeric SoundKit IDs.
+    if soundKit and C_Sound and C_Sound.PlaySound then
+        local ok, played = pcall(C_Sound.PlaySound, soundKit, "SFX", true, false, nil, volume)
+        if ok and played ~= false then return end
     end
-    if PlaySound then
-        PlaySound(soundKit, "SFX")
+
+    -- WoW Forever's legacy UI sound API accepts named sounds.
+    if PlaySound and option and option.soundName then
+        pcall(PlaySound, option.soundName)
     end
 end
 
@@ -1672,11 +1681,47 @@ local function OpenPrestigeUI()
             "Pick a sound, preview it, and set its playback volume.",
             -306, 166
         )
-        local soundDropdown = CreateFrame("Frame", "ForeverPrestigeSoundDropdown", soundCard, "UIDropDownMenuTemplate")
-        soundDropdown:SetPoint("TOPLEFT", soundCard, "TOPLEFT", 4, -52)
-        if UIDropDownMenu_SetWidth then UIDropDownMenu_SetWidth(soundDropdown, 176) end
+        -- A small custom popup is used instead of UIDropDownMenuTemplate.
+        -- The stock template can be clipped/covered when parented inside our scroll page.
+        local soundDropdownButton
+        local soundMenu = CreateFrame("Frame", nil, UIParent)
+        soundMenu:SetFrameStrata("DIALOG")
+        soundMenu:SetFrameLevel(100)
+        soundMenu:SetSize(190, 116)
+        local soundMenuBG = CreateUITexture(soundMenu, "BACKGROUND", { 0.055, 0.05, 0.045, 0.99 })
+        soundMenuBG:SetAllPoints(soundMenu)
+        soundMenu:Hide()
 
-        local soundPreviewButton = MakeSettingsButton(soundCard, "", 34, 218, -58, function()
+        local selectedSoundLabel = "Achievement"
+        for _, option in ipairs(ACHIEVEMENT_SOUND_OPTIONS) do
+            if option.key == settings.achievementSound then selectedSoundLabel = option.label end
+        end
+
+        local function CloseSoundMenu()
+            soundMenu:Hide()
+        end
+
+        soundDropdownButton = MakeSettingsButton(soundCard, selectedSoundLabel .. "  v", 176, 14, -58, function()
+            if soundMenu:IsShown() then
+                CloseSoundMenu()
+            else
+                soundMenu:ClearAllPoints()
+                soundMenu:SetPoint("TOPLEFT", soundDropdownButton, "BOTTOMLEFT", 0, -3)
+                soundMenu:Show()
+            end
+        end)
+
+        for index, option in ipairs(ACHIEVEMENT_SOUND_OPTIONS) do
+            local itemButton = MakeSettingsButton(soundMenu, option.label, 166, 10, -8 - ((index - 1) * 34), function()
+                settings.achievementSound = option.key
+                soundDropdownButton.label:SetText(option.label .. "  v")
+                CloseSoundMenu()
+                PlayAchievementSound(true)
+            end)
+            itemButton:SetFrameLevel(soundMenu:GetFrameLevel() + 1)
+        end
+
+        local soundPreviewButton = MakeSettingsButton(soundCard, "", 34, 198, -58, function()
             PlayAchievementSound(true)
         end)
         local speakerIcon = soundPreviewButton:CreateTexture(nil, "ARTWORK")
@@ -1711,31 +1756,8 @@ local function OpenPrestigeUI()
         end)
         if not (C_Sound and C_Sound.PlaySound) then soundVolumeSlider:Disable() end
 
-        local soundDropdownReady = false
-        if UIDropDownMenu_Initialize and UIDropDownMenu_CreateInfo and UIDropDownMenu_AddButton then
-            UIDropDownMenu_Initialize(soundDropdown, function(self, level)
-                for _, option in ipairs(ACHIEVEMENT_SOUND_OPTIONS) do
-                    if SOUNDKIT and SOUNDKIT[option.soundKitKey] then
-                        local info = UIDropDownMenu_CreateInfo()
-                        info.text = option.label
-                        info.checked = settings.achievementSound == option.key
-                        info.func = function()
-                            settings.achievementSound = option.key
-                            if UIDropDownMenu_SetText then UIDropDownMenu_SetText(soundDropdown, option.label) end
-                        end
-                        UIDropDownMenu_AddButton(info, level)
-                    end
-                end
-            end)
-            soundDropdownReady = true
-        end
-        if soundDropdownReady and UIDropDownMenu_SetText then
-            local selectedLabel = "Achievement"
-            for _, option in ipairs(ACHIEVEMENT_SOUND_OPTIONS) do
-                if option.key == settings.achievementSound then selectedLabel = option.label end
-            end
-            UIDropDownMenu_SetText(soundDropdown, selectedLabel)
-        end
+        -- Close the popup when the settings panel is hidden.
+        soundCard:SetScript("OnHide", CloseSoundMenu)
 
         -- 4. Floating XP
         local xpCard = CreateSettingsCard(
