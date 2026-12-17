@@ -2194,9 +2194,13 @@ local function OpenPrestigeUI()
             hudLevelToggle.label:SetText("LEVEL: " .. (settings.showPrestigeLevelHUD and "ON" or "OFF"))
             UpdatePrestigeHUD()
         end)
+        local hudAttachToggle
         local hudLevelMove = HUDButton(hudCard, "Move level", 238, -102, function()
             CreatePrestigeHUD()
             SetPrestigeHUDMoveMode(PRESTIGE_HUD.level, true)
+            if hudAttachToggle then
+                hudAttachToggle.label:SetText("Attach level to PlayerFrame: " .. (settings.prestigeLevelAttachToPlayerFrame and "ON" or "OFF"))
+            end
             PRESTIGE_HUD.level:Show()
         end)
         local hudLevelLock = HUDButton(hudCard, "Lock level", 238, -138, function()
@@ -2222,7 +2226,7 @@ local function OpenPrestigeUI()
             settings.prestigeLevelScale = math.min(1.8, (settings.prestigeLevelScale or 1) + 0.05)
             UpdatePrestigeHUD()
         end)
-        local hudAttachToggle = MakeSettingsButton(hudCard,
+        hudAttachToggle = MakeSettingsButton(hudCard,
             "Attach level to PlayerFrame: " .. (settings.prestigeLevelAttachToPlayerFrame and "ON" or "OFF"),
             426, 14, -282, function()
                 settings.prestigeLevelAttachToPlayerFrame = not settings.prestigeLevelAttachToPlayerFrame
