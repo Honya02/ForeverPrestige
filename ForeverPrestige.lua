@@ -774,7 +774,8 @@ local function CreatePrestigeHUD()
         bar:SetMinMaxValues(0, 1)
         bar:SetValue(0)
         bar:SetMovable(true)
-        bar:EnableMouse(true)
+        -- A locked HUD widget must never intercept clicks intended for the UI.
+        bar:EnableMouse(false)
         bar:RegisterForDrag("LeftButton")
         bar:SetClampedToScreen(true)
 
@@ -799,7 +800,8 @@ local function CreatePrestigeHUD()
         level:SetSize(260, 38)
         level:SetFrameStrata("HIGH")
         level:SetMovable(true)
-        level:EnableMouse(true)
+        -- Mouse input is enabled only while the user is moving this widget.
+        level:EnableMouse(false)
         level:RegisterForDrag("LeftButton")
         level:SetClampedToScreen(true)
         level.text = level:CreateFontString(nil, "OVERLAY", "GameFontNormalHuge")
@@ -814,10 +816,20 @@ local function CreatePrestigeHUD()
         PRESTIGE_HUD.level = level
     end
 
+    -- Keep the default widgets below the main Prestige window. Also migrate
+    -- the old factory positions, which were directly over the center of the UI.
+    if settings.prestigeBarX == nil or settings.prestigeBarY == nil
+        or (settings.prestigeBarX == 0 and (settings.prestigeBarY == 0 or settings.prestigeBarY == -180)) then
+        settings.prestigeBarX, settings.prestigeBarY = 0, -350
+    end
+    if settings.prestigeLevelX == nil or settings.prestigeLevelY == nil
+        or (settings.prestigeLevelX == 0 and (settings.prestigeLevelY == 0 or settings.prestigeLevelY == -140)) then
+        settings.prestigeLevelX, settings.prestigeLevelY = 0, -305
+    end
     PRESTIGE_HUD.bar:ClearAllPoints()
-    PRESTIGE_HUD.bar:SetPoint("CENTER", UIParent, "CENTER", settings.prestigeBarX or 0, settings.prestigeBarY or -180)
+    PRESTIGE_HUD.bar:SetPoint("CENTER", UIParent, "CENTER", settings.prestigeBarX, settings.prestigeBarY)
     PRESTIGE_HUD.level:ClearAllPoints()
-    PRESTIGE_HUD.level:SetPoint("CENTER", UIParent, "CENTER", settings.prestigeLevelX or 0, settings.prestigeLevelY or -140)
+    PRESTIGE_HUD.level:SetPoint("CENTER", UIParent, "CENTER", settings.prestigeLevelX, settings.prestigeLevelY)
     UpdatePrestigeHUD()
 end
 
@@ -1676,6 +1688,8 @@ local function CreateUIButton(parent, text, width, height, point, relativeTo, re
     local button = CreateFrame("Button", nil, parent)
     button:SetSize(width, height)
     button:SetPoint(point, relativeTo or parent, relativePoint or point, x or 0, y or 0)
+    button:EnableMouse(true)
+    button:RegisterForClicks("LeftButtonUp")
 
     local bg = CreateUITexture(button, "BACKGROUND", UI_COLORS.row)
     bg:SetAllPoints(button)
@@ -1729,6 +1743,8 @@ local function CreateUISideTab(parent, iconPath, tooltip, y, onClick)
     local button = CreateFrame("Button", nil, parent)
     button:SetSize(44, 44)
     button:SetPoint("TOPLEFT", parent, "TOPLEFT", 12, y)
+    button:EnableMouse(true)
+    button:RegisterForClicks("LeftButtonUp")
 
     button.background = CreateUITexture(button, "BACKGROUND", UI_COLORS.row)
     button.background:SetAllPoints(button)
@@ -1771,6 +1787,7 @@ local function CreateUIPage(parent)
     local page = CreateFrame("Frame", nil, parent)
     page:SetPoint("TOPLEFT", parent, "TOPLEFT", 70, -112)
     page:SetPoint("BOTTOMRIGHT", parent, "BOTTOMRIGHT", -16, 18)
+    page:SetFrameLevel(parent:GetFrameLevel() + 1)
     page:Hide()
     return page
 end
@@ -1857,9 +1874,16 @@ local function OpenPrestigeUI()
         local activeTab = "overview"
 
         local function ShowTab(name)
+            if not pages[name] then return end
             activeTab = name
             for key, page in pairs(pages) do
-                if key == name then page:Show() else page:Hide() end
+                if key == name then
+                    page:SetFrameLevel(frame:GetFrameLevel() + 1)
+                    page:Show()
+                    if page.Raise then page:Raise() end
+                else
+                    page:Hide()
+                end
             end
             for key, button in pairs(tabs) do
                 SetTabSelected(button, key == name)
@@ -1935,7 +1959,8 @@ local function OpenPrestigeUI()
         -- One reusable, searchable-by-scroll font picker with a live sample preview.
         local activeFontMenu
         local function CreateFontDropdown(parent, x, y, width, selectedIndex, onSelect)
-            local button = MakeSettingsButton(parent, "", width, x, y, function()
+            local button
+            button = MakeSettingsButton(parent, "", width, x, y, function()
                 if activeFontMenu and activeFontMenu ~= button.fontMenu then
                     activeFontMenu:Hide()
                 end
@@ -2047,7 +2072,8 @@ local function OpenPrestigeUI()
         local function HUDButton(parent, text, x, y, callback)
             return MakeSettingsButton(parent, text, 202, x, y, callback)
         end
-        local hudBarToggle = HUDButton(hudCard, "", 14, -66, function()
+        local hudBarToggle
+        hudBarToggle = HUDButton(hudCard, "", 14, -66, function()
             settings.showPrestigeXPBar = not settings.showPrestigeXPBar
             hudBarToggle.label:SetText("XP BAR: " .. (settings.showPrestigeXPBar and "ON" or "OFF"))
             UpdatePrestigeHUD()
@@ -2066,7 +2092,8 @@ local function OpenPrestigeUI()
                 settings.prestigeBarFont = index
                 UpdatePrestigeHUD()
             end)
-        local hudBarColor = HUDButton(hudCard, "Bar color: next", 14, -210, function()
+        local hudBarColor
+        hudBarColor = HUDButton(hudCard, "Bar color: next", 14, -210, function()
             settings.prestigeBarColor = (settings.prestigeBarColor or 2) % #XP_COLORS + 1
             hudBarColor.label:SetText("Bar: " .. XP_COLORS[settings.prestigeBarColor].name)
             UpdatePrestigeHUD()
@@ -2080,7 +2107,8 @@ local function OpenPrestigeUI()
             UpdatePrestigeHUD()
         end)
 
-        local hudLevelToggle = HUDButton(hudCard, "", 238, -66, function()
+        local hudLevelToggle
+        hudLevelToggle = HUDButton(hudCard, "", 238, -66, function()
             settings.showPrestigeLevelHUD = not settings.showPrestigeLevelHUD
             hudLevelToggle.label:SetText("LEVEL: " .. (settings.showPrestigeLevelHUD and "ON" or "OFF"))
             UpdatePrestigeHUD()
@@ -2099,7 +2127,8 @@ local function OpenPrestigeUI()
                 settings.prestigeLevelFont = index
                 UpdatePrestigeHUD()
             end)
-        local hudLevelColor = HUDButton(hudCard, "Text color: next", 238, -210, function()
+        local hudLevelColor
+        hudLevelColor = HUDButton(hudCard, "Text color: next", 238, -210, function()
             settings.prestigeTextColor = (settings.prestigeTextColor or 2) % #XP_COLORS + 1
             hudLevelColor.label:SetText("Text: " .. XP_COLORS[settings.prestigeTextColor].name)
             UpdatePrestigeHUD()
