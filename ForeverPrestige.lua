@@ -196,6 +196,380 @@ local ACHIEVEMENTS = {
         target = 5000,
         reward = 5000000,
     },
+    {
+        id = "KILLS_100",
+        icon = "Interface/Icons/Achievement_General",
+        category = "Combat",
+        name = "Slayer 100",
+        description = "Defeat 100 creatures.",
+        type = "stat",
+        stat = "kills",
+        target = 100,
+        reward = 10000,
+    },
+    {
+        id = "KILLS_500",
+        icon = "Interface/Icons/Achievement_General",
+        category = "Combat",
+        name = "Slayer 500",
+        description = "Defeat 500 creatures.",
+        type = "stat",
+        stat = "kills",
+        target = 500,
+        reward = 25000,
+    },
+    {
+        id = "KILLS_1000",
+        icon = "Interface/Icons/Achievement_General",
+        category = "Combat",
+        name = "Slayer 1000",
+        description = "Defeat 1000 creatures.",
+        type = "stat",
+        stat = "kills",
+        target = 1000,
+        reward = 50000,
+    },
+    {
+        id = "KILLS_2500",
+        icon = "Interface/Icons/Achievement_General",
+        category = "Combat",
+        name = "Slayer 2500",
+        description = "Defeat 2500 creatures.",
+        type = "stat",
+        stat = "kills",
+        target = 2500,
+        reward = 100000,
+    },
+    {
+        id = "KILLS_5000",
+        icon = "Interface/Icons/Achievement_General",
+        category = "Combat",
+        name = "Slayer 5000",
+        description = "Defeat 5000 creatures.",
+        type = "stat",
+        stat = "kills",
+        target = 5000,
+        reward = 200000,
+    },
+    {
+        id = "NORMALKILLS_100",
+        icon = "Interface/Icons/Achievement_Boss_Illidan",
+        category = "Combat",
+        name = "Ordinary Foe 100",
+        description = "Defeat 100 ordinary foe targets.",
+        type = "stat",
+        stat = "normalKills",
+        target = 100,
+        reward = 10000,
+    },
+    {
+        id = "NORMALKILLS_500",
+        icon = "Interface/Icons/Achievement_Boss_Illidan",
+        category = "Combat",
+        name = "Ordinary Foe 500",
+        description = "Defeat 500 ordinary foe targets.",
+        type = "stat",
+        stat = "normalKills",
+        target = 500,
+        reward = 25000,
+    },
+    {
+        id = "NORMALKILLS_1000",
+        icon = "Interface/Icons/Achievement_Boss_Illidan",
+        category = "Combat",
+        name = "Ordinary Foe 1000",
+        description = "Defeat 1000 ordinary foe targets.",
+        type = "stat",
+        stat = "normalKills",
+        target = 1000,
+        reward = 50000,
+    },
+    {
+        id = "ELITEKILLS_25",
+        icon = "Interface/Icons/Achievement_Boss_Illidan",
+        category = "Combat",
+        name = "Elite Hunter 25",
+        description = "Defeat 25 elite hunter targets.",
+        type = "stat",
+        stat = "eliteKills",
+        target = 25,
+        reward = 15000,
+    },
+    {
+        id = "ELITEKILLS_100",
+        icon = "Interface/Icons/Achievement_Boss_Illidan",
+        category = "Combat",
+        name = "Elite Hunter 100",
+        description = "Defeat 100 elite hunter targets.",
+        type = "stat",
+        stat = "eliteKills",
+        target = 100,
+        reward = 40000,
+    },
+    {
+        id = "ELITEKILLS_250",
+        icon = "Interface/Icons/Achievement_Boss_Illidan",
+        category = "Combat",
+        name = "Elite Hunter 250",
+        description = "Defeat 250 elite hunter targets.",
+        type = "stat",
+        stat = "eliteKills",
+        target = 250,
+        reward = 90000,
+    },
+    {
+        id = "RAREKILLS_10",
+        icon = "Interface/Icons/Achievement_Boss_Illidan",
+        category = "Combat",
+        name = "Rare Hunter 10",
+        description = "Defeat 10 rare hunter targets.",
+        type = "stat",
+        stat = "rareKills",
+        target = 10,
+        reward = 20000,
+    },
+    {
+        id = "RAREKILLS_50",
+        icon = "Interface/Icons/Achievement_Boss_Illidan",
+        category = "Combat",
+        name = "Rare Hunter 50",
+        description = "Defeat 50 rare hunter targets.",
+        type = "stat",
+        stat = "rareKills",
+        target = 50,
+        reward = 60000,
+    },
+    {
+        id = "RAREKILLS_100",
+        icon = "Interface/Icons/Achievement_Boss_Illidan",
+        category = "Combat",
+        name = "Rare Hunter 100",
+        description = "Defeat 100 rare hunter targets.",
+        type = "stat",
+        stat = "rareKills",
+        target = 100,
+        reward = 125000,
+    },
+    {
+        id = "RAREELITEKILLS_5",
+        icon = "Interface/Icons/Achievement_Boss_Illidan",
+        category = "Combat",
+        name = "Rare Elite Hunter 5",
+        description = "Defeat 5 rare elite hunter targets.",
+        type = "stat",
+        stat = "rareEliteKills",
+        target = 5,
+        reward = 25000,
+    },
+    {
+        id = "RAREELITEKILLS_25",
+        icon = "Interface/Icons/Achievement_Boss_Illidan",
+        category = "Combat",
+        name = "Rare Elite Hunter 25",
+        description = "Defeat 25 rare elite hunter targets.",
+        type = "stat",
+        stat = "rareEliteKills",
+        target = 25,
+        reward = 75000,
+    },
+    {
+        id = "RAREELITEKILLS_50",
+        icon = "Interface/Icons/Achievement_Boss_Illidan",
+        category = "Combat",
+        name = "Rare Elite Hunter 50",
+        description = "Defeat 50 rare elite hunter targets.",
+        type = "stat",
+        stat = "rareEliteKills",
+        target = 50,
+        reward = 150000,
+    },
+    {
+        id = "WORLDBOSSKILLS_1",
+        icon = "Interface/Icons/Achievement_Boss_Illidan",
+        category = "Combat",
+        name = "Boss Slayer 1",
+        description = "Defeat 1 boss slayer targets.",
+        type = "stat",
+        stat = "worldBossKills",
+        target = 1,
+        reward = 15000,
+    },
+    {
+        id = "WORLDBOSSKILLS_10",
+        icon = "Interface/Icons/Achievement_Boss_Illidan",
+        category = "Combat",
+        name = "Boss Slayer 10",
+        description = "Defeat 10 boss slayer targets.",
+        type = "stat",
+        stat = "worldBossKills",
+        target = 10,
+        reward = 50000,
+    },
+    {
+        id = "WORLDBOSSKILLS_25",
+        icon = "Interface/Icons/Achievement_Boss_Illidan",
+        category = "Combat",
+        name = "Boss Slayer 25",
+        description = "Defeat 25 boss slayer targets.",
+        type = "stat",
+        stat = "worldBossKills",
+        target = 25,
+        reward = 125000,
+    },
+    {
+        id = "WORLDBOSSKILLS_50",
+        icon = "Interface/Icons/Achievement_Boss_Illidan",
+        category = "Combat",
+        name = "Boss Slayer 50",
+        description = "Defeat 50 boss slayer targets.",
+        type = "stat",
+        stat = "worldBossKills",
+        target = 50,
+        reward = 250000,
+    },
+    {
+        id = "ZONES_5",
+        icon = "Interface/Icons/Achievement_ExploreEasternKingdoms",
+        category = "Exploration",
+        name = "Wanderer 5",
+        description = "Visit 5 different zones.",
+        type = "stat",
+        stat = "visitedZones",
+        target = 5,
+        reward = 10000,
+    },
+    {
+        id = "ZONES_10",
+        icon = "Interface/Icons/Achievement_ExploreEasternKingdoms",
+        category = "Exploration",
+        name = "Wanderer 10",
+        description = "Visit 10 different zones.",
+        type = "stat",
+        stat = "visitedZones",
+        target = 10,
+        reward = 20000,
+    },
+    {
+        id = "ZONES_25",
+        icon = "Interface/Icons/Achievement_ExploreEasternKingdoms",
+        category = "Exploration",
+        name = "Wanderer 25",
+        description = "Visit 25 different zones.",
+        type = "stat",
+        stat = "visitedZones",
+        target = 25,
+        reward = 50000,
+    },
+    {
+        id = "ZONES_50",
+        icon = "Interface/Icons/Achievement_ExploreEasternKingdoms",
+        category = "Exploration",
+        name = "Wanderer 50",
+        description = "Visit 50 different zones.",
+        type = "stat",
+        stat = "visitedZones",
+        target = 50,
+        reward = 100000,
+    },
+    {
+        id = "ZONES_100",
+        icon = "Interface/Icons/Achievement_ExploreEasternKingdoms",
+        category = "Exploration",
+        name = "Wanderer 100",
+        description = "Visit 100 different zones.",
+        type = "stat",
+        stat = "visitedZones",
+        target = 100,
+        reward = 200000,
+    },
+    {
+        id = "LEGACY_1",
+        icon = "Interface/Icons/Achievement_General",
+        category = "Legacy",
+        name = "Legacy 1",
+        description = "Have 1 native WoW Forever achievements completed.",
+        type = "accountStat",
+        stat = "legacyAchievements",
+        target = 1,
+        reward = 10000,
+    },
+    {
+        id = "LEGACY_10",
+        icon = "Interface/Icons/Achievement_General",
+        category = "Legacy",
+        name = "Legacy 10",
+        description = "Have 10 native WoW Forever achievements completed.",
+        type = "accountStat",
+        stat = "legacyAchievements",
+        target = 10,
+        reward = 25000,
+    },
+    {
+        id = "LEGACY_25",
+        icon = "Interface/Icons/Achievement_General",
+        category = "Legacy",
+        name = "Legacy 25",
+        description = "Have 25 native WoW Forever achievements completed.",
+        type = "accountStat",
+        stat = "legacyAchievements",
+        target = 25,
+        reward = 50000,
+    },
+    {
+        id = "LEGACY_50",
+        icon = "Interface/Icons/Achievement_General",
+        category = "Legacy",
+        name = "Legacy 50",
+        description = "Have 50 native WoW Forever achievements completed.",
+        type = "accountStat",
+        stat = "legacyAchievements",
+        target = 50,
+        reward = 100000,
+    },
+    {
+        id = "LEGACY_100",
+        icon = "Interface/Icons/Achievement_General",
+        category = "Legacy",
+        name = "Legacy 100",
+        description = "Have 100 native WoW Forever achievements completed.",
+        type = "accountStat",
+        stat = "legacyAchievements",
+        target = 100,
+        reward = 200000,
+    },
+    {
+        id = "LEGACY_250",
+        icon = "Interface/Icons/Achievement_General",
+        category = "Legacy",
+        name = "Legacy 250",
+        description = "Have 250 native WoW Forever achievements completed.",
+        type = "accountStat",
+        stat = "legacyAchievements",
+        target = 250,
+        reward = 400000,
+    },
+    {
+        id = "LEGACY_500",
+        icon = "Interface/Icons/Achievement_General",
+        category = "Legacy",
+        name = "Legacy 500",
+        description = "Have 500 native WoW Forever achievements completed.",
+        type = "accountStat",
+        stat = "legacyAchievements",
+        target = 500,
+        reward = 750000,
+    },
+    {
+        id = "LEGACY_1000",
+        icon = "Interface/Icons/Achievement_General",
+        category = "Legacy",
+        name = "Legacy 1000",
+        description = "Have 1000 native WoW Forever achievements completed.",
+        type = "accountStat",
+        stat = "legacyAchievements",
+        target = 1000,
+        reward = 1250000,
+    },
 }
 
 -- =========================================================
@@ -234,6 +608,8 @@ local function InitializeProfile(profile)
     profile.stats.rareKills = profile.stats.rareKills or 0
     profile.stats.rareEliteKills = profile.stats.rareEliteKills or 0
     profile.stats.worldBossKills = profile.stats.worldBossKills or 0
+    profile.stats.visitedZones = profile.stats.visitedZones or 0
+    profile.visitedZoneIDs = profile.visitedZoneIDs or {}
 
     -- Recent GUIDs prevent duplicate kill events.
     profile.recentKillGUIDs = profile.recentKillGUIDs or {}
@@ -282,6 +658,11 @@ end
 local function InitializeDatabase()
     InitializeProfile(ForeverPrestigeDB)
 
+    ForeverPrestigeAccountDB = ForeverPrestigeAccountDB or {}
+    ForeverPrestigeAccountDB.legacyAchievementIDs = ForeverPrestigeAccountDB.legacyAchievementIDs or {}
+    ForeverPrestigeAccountDB.achievementClaims = ForeverPrestigeAccountDB.achievementClaims or {}
+    ForeverPrestigeAccountDB.legacyAchievements = tonumber(ForeverPrestigeAccountDB.legacyAchievements) or 0
+
     ForeverPrestigeDB.test = ForeverPrestigeDB.test or {}
     InitializeProfile(ForeverPrestigeDB.test)
 end
@@ -300,7 +681,7 @@ local function GetRequiredXP(level)
     local baseXP = 100000 * (1.20 ^ baseLevel)
     local scaling = 1.08 ^ extraLevels
 
-    return math.floor(baseXP * scaling)
+    return math.floor(baseXP * scaling * 0.5)
 end
 
 local function AddHistory(profile, amount, source, targetName)
@@ -951,6 +1332,29 @@ local function SavePrestigeHUDPosition(widget, keyX, keyY)
     UpdatePrestigeHUD()
 end
 
+local function ReconcilePrestigeProgress(profile)
+    local levelsGained = 0
+    profile.currentXP = math.max(0, tonumber(profile.currentXP) or 0)
+    profile.prestigeLevel = math.max(0, tonumber(profile.prestigeLevel) or 0)
+
+    while profile.currentXP >= GetRequiredXP(profile.prestigeLevel + 1) do
+        profile.currentXP = profile.currentXP - GetRequiredXP(profile.prestigeLevel + 1)
+        profile.prestigeLevel = profile.prestigeLevel + 1
+        levelsGained = levelsGained + 1
+    end
+
+    if levelsGained > 0 then
+        Print("Prestige XP rebalance applied: +" .. levelsGained
+            .. " level(s). Your saved XP was preserved.")
+        if profile == ForeverPrestigeDB then
+            ShowPrestigeLevelUp(profile.prestigeLevel)
+        end
+    end
+    if profile == ForeverPrestigeDB and RefreshPrestigeUI then
+        RefreshPrestigeUI()
+    end
+end
+
 local function AddXPToProfile(profile, amount, source, skipAchievements, targetName)
     amount = tonumber(amount)
 
@@ -1009,6 +1413,10 @@ local function GetAchievementProgress(profile, achievement)
         return profile.prestigeLevel or 0
     end
 
+    if achievement.type == "accountStat" then
+        return tonumber(ForeverPrestigeAccountDB and ForeverPrestigeAccountDB[achievement.stat]) or 0
+    end
+
     return 0
 end
 
@@ -1019,13 +1427,24 @@ CheckAchievements = function(profile)
         unlockedSomething = false
 
         for _, achievement in ipairs(ACHIEVEMENTS) do
+            local accountWide = achievement.type == "accountStat"
+            local accountClaimed = accountWide and ForeverPrestigeAccountDB
+                and ForeverPrestigeAccountDB.achievementClaims[achievement.id]
             local alreadyUnlocked = profile.achievements[achievement.id]
+
+            if accountClaimed and not alreadyUnlocked then
+                profile.achievements[achievement.id] = true
+                alreadyUnlocked = true
+            end
 
             if not alreadyUnlocked then
                 local progress = GetAchievementProgress(profile, achievement)
 
                 if progress >= achievement.target then
                     profile.achievements[achievement.id] = true
+                    if accountWide then
+                        ForeverPrestigeAccountDB.achievementClaims[achievement.id] = true
+                    end
                     unlockedSomething = true
 
                     Print("|cff00ff00Achievement unlocked: "
@@ -1070,6 +1489,60 @@ local function GetQuestPrestigeXP(questID, eventXP)
         end
     end
     return 0
+end
+
+local function ImportNativeLegacyAchievements()
+    if not ForeverPrestigeAccountDB then return end
+    if type(GetCategoryList) ~= "function" or type(GetCategoryNumAchievements) ~= "function"
+        or type(GetAchievementInfo) ~= "function" then
+        Print("Legacy import unavailable: native achievement API not exposed by this client.")
+        return
+    end
+
+    local ok, categories = pcall(GetCategoryList)
+    if not ok or type(categories) ~= "table" then
+        Print("Legacy import waiting for the native achievement list.")
+        return
+    end
+
+    local imported = 0
+    local seen = {}
+    for _, categoryID in ipairs(categories) do
+        local countOK, count = pcall(GetCategoryNumAchievements, categoryID, true)
+        if countOK and type(count) == "number" then
+            for index = 1, count do
+                local infoOK, achievementID, _, _, completed = pcall(GetAchievementInfo, categoryID, index)
+                if infoOK and type(achievementID) == "number" and completed and not seen[achievementID] then
+                    seen[achievementID] = true
+                    local key = tostring(achievementID)
+                    if not ForeverPrestigeAccountDB.legacyAchievementIDs[key] then
+                        ForeverPrestigeAccountDB.legacyAchievementIDs[key] = true
+                        imported = imported + 1
+                    end
+                end
+            end
+        end
+    end
+
+    local total = 0
+    for _ in pairs(ForeverPrestigeAccountDB.legacyAchievementIDs) do total = total + 1 end
+    ForeverPrestigeAccountDB.legacyAchievements = total
+
+    if imported > 0 then
+        Print("Imported " .. imported .. " previously completed native achievements.")
+        CheckAchievements(ForeverPrestigeDB)
+    end
+end
+
+local function RegisterVisitedZone()
+    if type(GetRealZoneText) ~= "function" then return end
+    local zoneName = GetRealZoneText()
+    if type(zoneName) ~= "string" or zoneName == "" then return end
+    local key = string.lower(zoneName)
+    if ForeverPrestigeDB.visitedZoneIDs[key] then return end
+    ForeverPrestigeDB.visitedZoneIDs[key] = true
+    ForeverPrestigeDB.stats.visitedZones = (ForeverPrestigeDB.stats.visitedZones or 0) + 1
+    CheckAchievements(ForeverPrestigeDB)
 end
 
 local function RegisterQuest(profile, questID, questXP)
@@ -3252,6 +3725,10 @@ eventFrame:RegisterEvent("UPDATE_MOUSEOVER_UNIT")
 eventFrame:RegisterEvent("ENCOUNTER_START")
 eventFrame:RegisterEvent("ENCOUNTER_END")
 eventFrame:RegisterEvent("CHAT_MSG_ADDON")
+eventFrame:RegisterEvent("ACHIEVEMENT_EARNED")
+eventFrame:RegisterEvent("RECEIVED_ACHIEVEMENT_LIST")
+eventFrame:RegisterEvent("ZONE_CHANGED_NEW_AREA")
+eventFrame:RegisterEvent("ZONE_CHANGED")
 
 local addonInitialized = false
 
@@ -3260,6 +3737,8 @@ eventFrame:SetScript("OnEvent", function(self, event, ...)
         if not addonInitialized then
             addonInitialized = true
             InitializeDatabase()
+            ReconcilePrestigeProgress(ForeverPrestigeDB)
+            RegisterVisitedZone()
             CreatePrestigeHUD()
             InstallPrestigeTooltipSharing()
             Print("Loaded successfully. Use /prestige for commands.")
@@ -3268,6 +3747,14 @@ eventFrame:SetScript("OnEvent", function(self, event, ...)
     end
 
     if not addonInitialized then return end
+
+    if event == "RECEIVED_ACHIEVEMENT_LIST" or event == "ACHIEVEMENT_EARNED" then
+        ImportNativeLegacyAchievements()
+        return
+    elseif event == "ZONE_CHANGED_NEW_AREA" or event == "ZONE_CHANGED" then
+        RegisterVisitedZone()
+        return
+    end
 
     if event == "CHAT_MSG_ADDON" then
         local prefix, message, channel, sender = ...
