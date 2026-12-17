@@ -17,6 +17,7 @@ local ACHIEVEMENTS = {
     -- QUESTING
     {
         id = "QUEST_FIRST",
+        icon = 1,
         category = "Questing",
         name = "First Steps",
         description = "Complete your first unique quest.",
@@ -27,6 +28,7 @@ local ACHIEVEMENTS = {
     },
     {
         id = "QUEST_100",
+        icon = 2,
         category = "Questing",
         name = "Quest Novice",
         description = "Complete 100 unique quests.",
@@ -37,6 +39,7 @@ local ACHIEVEMENTS = {
     },
     {
         id = "QUEST_250",
+        icon = 3,
         category = "Questing",
         name = "Quest Adventurer",
         description = "Complete 250 unique quests.",
@@ -47,6 +50,7 @@ local ACHIEVEMENTS = {
     },
     {
         id = "QUEST_500",
+        icon = 4,
         category = "Questing",
         name = "Quest Veteran",
         description = "Complete 500 unique quests.",
@@ -57,6 +61,7 @@ local ACHIEVEMENTS = {
     },
     {
         id = "QUEST_1000",
+        icon = 5,
         category = "Questing",
         name = "Quest Expert",
         description = "Complete 1,000 unique quests.",
@@ -67,6 +72,7 @@ local ACHIEVEMENTS = {
     },
     {
         id = "QUEST_2000",
+        icon = 6,
         category = "Questing",
         name = "Quest Master",
         description = "Complete 2,000 unique quests.",
@@ -77,6 +83,7 @@ local ACHIEVEMENTS = {
     },
     {
         id = "QUEST_3500",
+        icon = 7,
         category = "Questing",
         name = "Quest Champion",
         description = "Complete 3,500 unique quests.",
@@ -87,6 +94,7 @@ local ACHIEVEMENTS = {
     },
     {
         id = "QUEST_5000",
+        icon = 8,
         category = "Questing",
         name = "Quest Legend",
         description = "Complete 5,000 unique quests.",
@@ -97,6 +105,7 @@ local ACHIEVEMENTS = {
     },
     {
         id = "QUEST_6000",
+        icon = 9,
         category = "Questing",
         name = "Loremaster of Forever",
         description = "Complete 6,000 unique quests.",
@@ -109,6 +118,7 @@ local ACHIEVEMENTS = {
     -- PRESTIGE
     {
         id = "PRESTIGE_1",
+        icon = 10,
         category = "Prestige",
         name = "The Beginning",
         description = "Reach Prestige 1.",
@@ -118,6 +128,7 @@ local ACHIEVEMENTS = {
     },
     {
         id = "PRESTIGE_10",
+        icon = 11,
         category = "Prestige",
         name = "Rising Star",
         description = "Reach Prestige 10.",
@@ -127,6 +138,7 @@ local ACHIEVEMENTS = {
     },
     {
         id = "PRESTIGE_50",
+        icon = 12,
         category = "Prestige",
         name = "Prestige Veteran",
         description = "Reach Prestige 50.",
@@ -136,6 +148,7 @@ local ACHIEVEMENTS = {
     },
     {
         id = "PRESTIGE_100",
+        icon = 13,
         category = "Prestige",
         name = "Prestige Champion",
         description = "Reach Prestige 100.",
@@ -145,6 +158,7 @@ local ACHIEVEMENTS = {
     },
     {
         id = "PRESTIGE_500",
+        icon = 14,
         category = "Prestige",
         name = "Prestige Master",
         description = "Reach Prestige 500.",
@@ -154,6 +168,7 @@ local ACHIEVEMENTS = {
     },
     {
         id = "PRESTIGE_1000",
+        icon = 15,
         category = "Prestige",
         name = "Prestige Legend",
         description = "Reach Prestige 1,000.",
@@ -163,6 +178,7 @@ local ACHIEVEMENTS = {
     },
     {
         id = "PRESTIGE_2500",
+        icon = 16,
         category = "Prestige",
         name = "Eternal",
         description = "Reach Prestige 2,500.",
@@ -172,6 +188,7 @@ local ACHIEVEMENTS = {
     },
     {
         id = "PRESTIGE_5000",
+        icon = 17,
         category = "Prestige",
         name = "Beyond Eternity",
         description = "Reach Prestige 5,000.",
@@ -774,21 +791,40 @@ local function CreateStatCard(parent, title, initialValue, x, y, width)
 
     CreateUILabel(card, title, "GameFontHighlightSmall", "TOPLEFT", card, "TOPLEFT", 10, -10, UI_COLORS.muted)
     local value = CreateUILabel(card, initialValue or "0", "GameFontNormalLarge", "BOTTOMLEFT", card, "BOTTOMLEFT", 10, 10, UI_COLORS.gold)
+    value.ownerFrame = card
     return value
 end
 
 local function OpenPrestigeUI()
     if not prestigeUI then
         local frame = CreateFrame("Frame", "ForeverPrestigeMainWindow", UIParent)
-        frame:SetSize(520, 440)
+        frame:SetSize(620, 560)
         frame:SetPoint("CENTER", UIParent, "CENTER", 0, 0)
         frame:SetFrameStrata("DIALOG")
         frame:SetClampedToScreen(true)
+        frame:SetResizable(true)
+        frame:SetMinResize(520, 520)
+        frame:SetMaxResize(1100, 900)
         frame:EnableMouse(true)
         frame:SetMovable(true)
         frame:RegisterForDrag("LeftButton")
         frame:SetScript("OnDragStart", function(self) self:StartMoving() end)
         frame:SetScript("OnDragStop", function(self) self:StopMovingOrSizing() end)
+
+        -- Resizing grip in the lower-right corner.
+        local resizeGrip = CreateFrame("Button", nil, frame)
+        resizeGrip:SetSize(18, 18)
+        resizeGrip:SetPoint("BOTTOMRIGHT", frame, "BOTTOMRIGHT", -4, 4)
+        resizeGrip:SetNormalTexture("Interface\\ChatFrame\\UI-ChatIM-SizeGrabber-Up")
+        resizeGrip:SetHighlightTexture("Interface\\ChatFrame\\UI-ChatIM-SizeGrabber-Highlight")
+        resizeGrip:SetPushedTexture("Interface\\ChatFrame\\UI-ChatIM-SizeGrabber-Down")
+        resizeGrip:SetFrameLevel(frame:GetFrameLevel() + 10)
+        resizeGrip:SetScript("OnMouseDown", function()
+            frame:StartSizing("BOTTOMRIGHT")
+        end)
+        resizeGrip:SetScript("OnMouseUp", function()
+            frame:StopMovingOrSizing()
+        end)
 
         local background = CreateUITexture(frame, "BACKGROUND", { 0.025, 0.023, 0.020, 0.985 })
         background:SetAllPoints(frame)
@@ -900,7 +936,7 @@ local function OpenPrestigeUI()
         filterButtons.Questing = CreateUIButton(achievementPage, "QUESTING", 88, 25, "LEFT", filterButtons.All, "RIGHT", 5, 0, function() SetAchievementFilter("Questing") end, true)
         filterButtons.Prestige = CreateUIButton(achievementPage, "PRESTIGE", 88, 25, "LEFT", filterButtons.Questing, "RIGHT", 5, 0, function() SetAchievementFilter("Prestige") end, true)
 
-        for i = 1, 5 do
+        for i = 1, 4 do
             local row = CreateFrame("Frame", nil, achievementPage)
             row:SetSize(418, 44)
             row:SetPoint("TOPLEFT", achievementPage, "TOPLEFT", 2, -62 - ((i - 1) * 48))
@@ -916,12 +952,12 @@ local function OpenPrestigeUI()
             achievementRows[i] = row
         end
 
-        local achievementPageLabel = CreateUILabel(achievementPage, "Page 1", "GameFontHighlightSmall", "BOTTOM", achievementPage, "BOTTOM", 0, 2, UI_COLORS.muted)
-        local achievementPrev = CreateUIButton(achievementPage, "‹", 32, 25, "BOTTOMLEFT", achievementPage, "BOTTOMLEFT", 2, 0, function()
+        local achievementPageLabel = CreateUILabel(achievementPage, "Page 1", "GameFontHighlightSmall", "BOTTOM", achievementPage, "BOTTOM", 0, 7, UI_COLORS.muted)
+        local achievementPrev = CreateUIButton(achievementPage, "‹", 30, 23, "BOTTOMLEFT", achievementPage, "BOTTOMLEFT", 2, 4, function()
             achievementPageNumber = math.max(1, achievementPageNumber - 1)
             if prestigeUI and prestigeUI.RefreshAchievements then prestigeUI.RefreshAchievements() end
         end)
-        local achievementNext = CreateUIButton(achievementPage, "›", 32, 25, "BOTTOMRIGHT", achievementPage, "BOTTOMRIGHT", -2, 0, function()
+        local achievementNext = CreateUIButton(achievementPage, "›", 30, 23, "BOTTOMRIGHT", achievementPage, "BOTTOMRIGHT", -2, 4, function()
             achievementPageNumber = achievementPageNumber + 1
             if prestigeUI and prestigeUI.RefreshAchievements then prestigeUI.RefreshAchievements() end
         end)
@@ -955,6 +991,12 @@ local function OpenPrestigeUI()
 
         prestigeUI = {
             frame = frame,
+            pages = pages,
+            resizeGrip = resizeGrip,
+            overview = overview,
+            xpBar = xpBar,
+            historyPage = historyPage,
+            statisticsPage = statistics,
             levelText = levelText,
             xpText = xpText,
             progressText = progressText,
@@ -1025,6 +1067,61 @@ local function OpenPrestigeUI()
             if achievementPageNumber <= 1 then achievementPrev:Disable() else achievementPrev:Enable() end
             if achievementPageNumber >= totalPages then achievementNext:Disable() else achievementNext:Enable() end
         end
+
+        -- Responsive layout: pages are anchored to the window and their
+        -- contents are resized/repositioned when the user changes its size.
+        local function UpdateResponsiveLayout()
+            local overviewWidth = overview:GetWidth()
+            local overviewCardWidth = math.max(130, (overviewWidth - 20) / 3)
+            local overviewCards = { questCard, killCard, achievementCard }
+            for i, value in ipairs(overviewCards) do
+                local card = value.ownerFrame
+                card:SetWidth(overviewCardWidth)
+                card:ClearAllPoints()
+                card:SetPoint("TOPLEFT", overview, "TOPLEFT",
+                    4 + (i - 1) * (overviewCardWidth + 6), -174)
+            end
+            xpBar:SetWidth(math.max(418, overviewWidth - 8))
+
+            local statsWidth = statistics:GetWidth()
+            local statsCardWidth = math.max(202, (statsWidth - 14) / 2)
+            local statsCards = {
+                { statQuests, 2, -34 },
+                { statKills, 2 + statsCardWidth + 10, -34 },
+                { statNormal, 2, -114 },
+                { statElite, 2 + statsCardWidth + 10, -114 },
+                { statRare, 2, -194 },
+                { statRareElite, 2 + statsCardWidth + 10, -194 },
+            }
+            for _, item in ipairs(statsCards) do
+                local card = item[1].ownerFrame
+                card:SetWidth(statsCardWidth)
+                card:ClearAllPoints()
+                card:SetPoint("TOPLEFT", statistics, "TOPLEFT", item[2], item[3])
+            end
+            statBoss.ownerFrame:SetWidth(math.max(414, statsWidth - 4))
+            statBoss.ownerFrame:ClearAllPoints()
+            statBoss.ownerFrame:SetPoint("TOPLEFT", statistics, "TOPLEFT", 2, -274)
+
+            local achievementWidth = math.max(418, achievementPage:GetWidth() - 4)
+            for _, row in ipairs(achievementRows) do
+                row:SetWidth(achievementWidth)
+                row.name:SetWidth(achievementWidth - 145)
+                row.description:SetWidth(achievementWidth - 145)
+            end
+
+            local historyWidth = math.max(418, historyPage:GetWidth() - 4)
+            for _, row in ipairs(historyRows) do
+                row:SetWidth(historyWidth)
+            end
+        end
+
+        frame:SetScript("OnSizeChanged", function()
+            if prestigeUI and prestigeUI.frame == frame then
+                UpdateResponsiveLayout()
+            end
+        end)
+        UpdateResponsiveLayout()
 
         ShowTab("overview")
     end
