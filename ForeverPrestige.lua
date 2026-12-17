@@ -792,10 +792,12 @@ local function OpenPrestigeUI()
 
         local tabWidth = 116
         for index, info in ipairs(tabNames) do
-            tabs[info.key] = CreateUIButton(
-                frame, info.label, tabWidth, 34,
+            local tabKey = info.key
+            local tabLabel = info.label
+            tabs[tabKey] = CreateUIButton(
+                frame, tabLabel, tabWidth, 34,
                 "TOPLEFT", frame, "TOPLEFT", 18 + (index - 1) * (tabWidth + 3), -78,
-                function() ShowTab(info.key) end, true
+                function() ShowTab(tabKey) end, true
             )
         end
 
@@ -851,7 +853,7 @@ local function OpenPrestigeUI()
         filterButtons.Questing = CreateUIButton(achievementPage, "QUESTING", 88, 25, "LEFT", filterButtons.All, "RIGHT", 5, 0, function() SetAchievementFilter("Questing") end, true)
         filterButtons.Prestige = CreateUIButton(achievementPage, "PRESTIGE", 88, 25, "LEFT", filterButtons.Questing, "RIGHT", 5, 0, function() SetAchievementFilter("Prestige") end, true)
 
-        for i = 1, 8 do
+        for i = 1, 6 do
             local row = CreateFrame("Frame", nil, achievementPage)
             row:SetSize(480, 34)
             row:SetPoint("TOPLEFT", achievementPage, "TOPLEFT", 2, -62 - ((i - 1) * 37))
@@ -877,7 +879,7 @@ local function OpenPrestigeUI()
         local historyPage = pages.history
         CreateUILabel(historyPage, "RECENT XP ACTIVITY", "GameFontNormal", "TOPLEFT", historyPage, "TOPLEFT", 2, -2, UI_COLORS.gold)
         local historyRows = {}
-        for i = 1, 10 do
+        for i = 1, 8 do
             local row = CreateFrame("Frame", nil, historyPage)
             row:SetSize(480, 29)
             row:SetPoint("TOPLEFT", historyPage, "TOPLEFT", 2, -30 - ((i - 1) * 32))
@@ -1023,7 +1025,11 @@ RefreshPrestigeUI = function()
             row:Hide()
         end
     end
-    prestigeUI.historyEmpty:SetShown(#profile.history == 0)
+    if #profile.history == 0 then
+        prestigeUI.historyEmpty:Show()
+    else
+        prestigeUI.historyEmpty:Hide()
+    end
 
     prestigeUI.RefreshAchievements()
 end
