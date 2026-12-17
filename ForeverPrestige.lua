@@ -24,18 +24,18 @@ local ACHIEVEMENTS = {
         type = "stat",
         stat = "completedQuests",
         target = 1,
-        reward = 100,
+        reward = 10000,
     },
     {
         id = "QUEST_100",
-        icon = "Interface/Icons/INV_Misc_Compass_01",
+        icon = "Interface/Icons/Achievement_Quests_Completed_10",
         category = "Questing",
         name = "Quest Novice",
         description = "Complete 100 unique quests.",
         type = "stat",
         stat = "completedQuests",
         target = 100,
-        reward = 250,
+        reward = 25000,
     },
     {
         id = "QUEST_250",
@@ -46,7 +46,7 @@ local ACHIEVEMENTS = {
         type = "stat",
         stat = "completedQuests",
         target = 250,
-        reward = 500,
+        reward = 50000,
     },
     {
         id = "QUEST_500",
@@ -57,7 +57,7 @@ local ACHIEVEMENTS = {
         type = "stat",
         stat = "completedQuests",
         target = 500,
-        reward = 1000,
+        reward = 100000,
     },
     {
         id = "QUEST_1000",
@@ -68,7 +68,7 @@ local ACHIEVEMENTS = {
         type = "stat",
         stat = "completedQuests",
         target = 1000,
-        reward = 2000,
+        reward = 200000,
     },
     {
         id = "QUEST_2000",
@@ -79,7 +79,7 @@ local ACHIEVEMENTS = {
         type = "stat",
         stat = "completedQuests",
         target = 2000,
-        reward = 3500,
+        reward = 350000,
     },
     {
         id = "QUEST_3500",
@@ -90,7 +90,7 @@ local ACHIEVEMENTS = {
         type = "stat",
         stat = "completedQuests",
         target = 3500,
-        reward = 5000,
+        reward = 500000,
     },
     {
         id = "QUEST_5000",
@@ -101,7 +101,7 @@ local ACHIEVEMENTS = {
         type = "stat",
         stat = "completedQuests",
         target = 5000,
-        reward = 7500,
+        reward = 750000,
     },
     {
         id = "QUEST_6000",
@@ -112,7 +112,7 @@ local ACHIEVEMENTS = {
         type = "stat",
         stat = "completedQuests",
         target = 6000,
-        reward = 10000,
+        reward = 1000000,
     },
 
     -- PRESTIGE
@@ -124,7 +124,7 @@ local ACHIEVEMENTS = {
         description = "Reach Prestige 1.",
         type = "prestige",
         target = 1,
-        reward = 250,
+        reward = 25000,
     },
     {
         id = "PRESTIGE_10",
@@ -134,7 +134,7 @@ local ACHIEVEMENTS = {
         description = "Reach Prestige 10.",
         type = "prestige",
         target = 10,
-        reward = 500,
+        reward = 50000,
     },
     {
         id = "PRESTIGE_50",
@@ -144,7 +144,7 @@ local ACHIEVEMENTS = {
         description = "Reach Prestige 50.",
         type = "prestige",
         target = 50,
-        reward = 1000,
+        reward = 100000,
     },
     {
         id = "PRESTIGE_100",
@@ -154,7 +154,7 @@ local ACHIEVEMENTS = {
         description = "Reach Prestige 100.",
         type = "prestige",
         target = 100,
-        reward = 2000,
+        reward = 200000,
     },
     {
         id = "PRESTIGE_500",
@@ -164,7 +164,7 @@ local ACHIEVEMENTS = {
         description = "Reach Prestige 500.",
         type = "prestige",
         target = 500,
-        reward = 5000,
+        reward = 500000,
     },
     {
         id = "PRESTIGE_1000",
@@ -174,7 +174,7 @@ local ACHIEVEMENTS = {
         description = "Reach Prestige 1,000.",
         type = "prestige",
         target = 1000,
-        reward = 10000,
+        reward = 1000000,
     },
     {
         id = "PRESTIGE_2500",
@@ -184,7 +184,7 @@ local ACHIEVEMENTS = {
         description = "Reach Prestige 2,500.",
         type = "prestige",
         target = 2500,
-        reward = 25000,
+        reward = 2500000,
     },
     {
         id = "PRESTIGE_5000",
@@ -194,7 +194,7 @@ local ACHIEVEMENTS = {
         description = "Reach Prestige 5,000.",
         type = "prestige",
         target = 5000,
-        reward = 50000,
+        reward = 5000000,
     },
 }
 
@@ -209,6 +209,17 @@ local function InitializeProfile(profile)
     profile.completedQuestIDs = profile.completedQuestIDs or {}
     profile.history = profile.history or {}
     profile.achievements = profile.achievements or {}
+
+    -- One-time migration to the x100 XP scale. Keep existing progress intact.
+    if (tonumber(profile.xpScaleVersion) or 0) < 2 then
+        profile.currentXP = (tonumber(profile.currentXP) or 0) * 100
+        for _, entry in ipairs(profile.history) do
+            if type(entry) == "table" and tonumber(entry.amount) then
+                entry.amount = tonumber(entry.amount) * 100
+            end
+        end
+        profile.xpScaleVersion = 2
+    end
 
     profile.stats = profile.stats or {}
     profile.stats.dungeons = profile.stats.dungeons or 0
@@ -252,19 +263,23 @@ end
 -- =========================================================
 
 local function GetRequiredXP(level)
+    level = math.max(1, tonumber(level) or 1)
     local baseLevel = math.min(level, 60)
     local extraLevels = math.max(0, level - 60)
 
-    local baseXP = 1000 * (1.20 ^ baseLevel)
-    local scaling = (1 + extraLevels / 100) ^ 2
+    -- x100 economy: 100x the former curve through Prestige 60.
+    -- Beyond 60, requirements continue growing exponentially by 8% per level.
+    local baseXP = 100000 * (1.20 ^ baseLevel)
+    local scaling = 1.08 ^ extraLevels
 
     return math.floor(baseXP * scaling)
 end
 
-local function AddHistory(profile, amount, source)
+local function AddHistory(profile, amount, source, targetName)
     table.insert(profile.history, 1, {
         amount = amount,
         source = source,
+        targetName = targetName,
         time = date("%Y-%m-%d %H:%M:%S"),
     })
 
@@ -376,7 +391,53 @@ local function ShowAchievementCelebration(achievement)
     end)
 end
 
-local function AddXPToProfile(profile, amount, source, skipAchievements)
+local function ShowPrestigeLevelUp(level)
+    if not UIParent or not CreateFrame then return end
+
+    local frame = CreateFrame("Frame", nil, UIParent)
+    frame:SetFrameStrata("DIALOG")
+    frame:SetSize(390, 112)
+    frame:SetPoint("CENTER", UIParent, "CENTER", 0, 115)
+    frame:SetAlpha(0)
+
+    local bg = frame:CreateTexture(nil, "BACKGROUND")
+    bg:SetTexture("Interface\\Buttons\\WHITE8X8")
+    bg:SetVertexColor(0.035, 0.027, 0.012, 0.96)
+    bg:SetAllPoints(frame)
+
+    local top = frame:CreateTexture(nil, "BORDER")
+    top:SetTexture("Interface\\Buttons\\WHITE8X8")
+    top:SetVertexColor(1, 0.72, 0.22, 1)
+    top:SetPoint("TOPLEFT", frame, "TOPLEFT", 0, 0)
+    top:SetPoint("TOPRIGHT", frame, "TOPRIGHT", 0, 0)
+    top:SetHeight(3)
+
+    local title = frame:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge")
+    title:SetPoint("TOP", frame, "TOP", 0, -22)
+    title:SetText("|cffffd34ePRESTIGE LEVEL UP!|r")
+
+    local value = frame:CreateFontString(nil, "OVERLAY", "GameFontNormalHuge")
+    value:SetPoint("BOTTOM", frame, "BOTTOM", 0, 20)
+    value:SetText("|cffffffffPrestige " .. tostring(level) .. "|r")
+
+    local elapsed = 0
+    frame:SetScript("OnUpdate", function(self, delta)
+        elapsed = elapsed + delta
+        local alpha = 1
+        if elapsed < 0.2 then
+            alpha = elapsed / 0.2
+        elseif elapsed > 2.8 then
+            alpha = math.max(0, 1 - (elapsed - 2.8) / 0.65)
+        end
+        self:SetAlpha(alpha)
+        if elapsed >= 3.45 then
+            self:SetScript("OnUpdate", nil)
+            self:Hide()
+        end
+    end)
+end
+
+local function AddXPToProfile(profile, amount, source, skipAchievements, targetName)
     amount = tonumber(amount)
 
     if not amount or amount <= 0 then
@@ -384,7 +445,7 @@ local function AddXPToProfile(profile, amount, source, skipAchievements)
     end
 
     profile.currentXP = profile.currentXP + amount
-    AddHistory(profile, amount, source or "Unknown")
+    AddHistory(profile, amount, source or "Unknown", targetName)
 
     local levelsGained = 0
 
@@ -404,6 +465,9 @@ local function AddXPToProfile(profile, amount, source, skipAchievements)
     if levelsGained > 0 then
         Print("Congratulations! You reached Prestige "
             .. profile.prestigeLevel .. "!")
+        if profile == ForeverPrestigeDB then
+            ShowPrestigeLevelUp(profile.prestigeLevel)
+        end
     end
 
     if not skipAchievements and CheckAchievements then
@@ -490,7 +554,7 @@ local function RegisterQuest(profile, questID)
     profile.completedQuestIDs[questKey] = true
     profile.completedQuests = profile.completedQuests + 1
 
-    AddXPToProfile(profile, 100, "Quest", true)
+    AddXPToProfile(profile, 10000, "Quest", true)
     CheckAchievements(profile)
 
     return true
@@ -503,32 +567,32 @@ end
 -- Initial values only. These can be rebalanced later.
 local KILL_REWARDS = {
     normal = {
-        xp = 1,
+        xp = 100,
         stat = "normalKills",
         label = "Normal",
     },
     elite = {
-        xp = 3,
+        xp = 300,
         stat = "eliteKills",
         label = "Elite",
     },
     rare = {
-        xp = 10,
+        xp = 1000,
         stat = "rareKills",
         label = "Rare",
     },
     rareelite = {
-        xp = 10,
+        xp = 1000,
         stat = "rareEliteKills",
         label = "Rare Elite",
     },
     worldboss = {
-        xp = 10,
+        xp = 1000,
         stat = "worldBossKills",
         label = "World Boss",
     },
     minus = {
-        xp = 1,
+        xp = 100,
         stat = "normalKills",
         label = "Normal",
     },
@@ -550,7 +614,7 @@ local function RememberKill(profile, targetGUID)
     end
 end
 
-local function RegisterKill(profile, targetGUID, classification)
+local function RegisterKill(profile, targetGUID, classification, creatureName)
     if not targetGUID or targetGUID == "" then
         return false
     end
@@ -574,7 +638,8 @@ local function RegisterKill(profile, targetGUID, classification)
         profile,
         reward.xp,
         "Kill: " .. reward.label,
-        true
+        true,
+        creatureName or "Unknown creature"
     )
 
     CheckAchievements(profile)
@@ -617,27 +682,49 @@ local function IsReadableGUID(value)
     return type(value) == "string" and value ~= ""
 end
 
+local function GetReadableUnitName(unit)
+    if not unit or type(UnitName) ~= "function" then return nil end
+    local ok, name = pcall(UnitName, unit)
+    if ok and not IsSecretValue(name) and type(name) == "string" and name ~= "" then
+        return name
+    end
+    return nil
+end
+
+local function GetNameplateNameForGUID(targetGUID)
+    if type(UnitGUID) ~= "function" then return nil end
+    for i = 1, 40 do
+        local unit = "nameplate" .. i
+        local ok, guid = pcall(UnitGUID, unit)
+        if ok and not IsSecretValue(guid) and guid == targetGUID then
+            local name = GetReadableUnitName(unit)
+            if name then return name end
+        end
+    end
+    return nil
+end
+
 local function GetKillClassification(targetGUID)
     -- A GUID may no longer resolve after death. Default to a normal mob so
     -- the kill is still credited; use a live token only to refine the reward.
     if type(UnitTokenFromGUID) == "function"
         and type(UnitGUID) == "function"
         and type(UnitClassification) == "function" then
-        local ok, classification = pcall(function()
-            local unitToken = UnitTokenFromGUID(targetGUID)
-            if not unitToken or UnitGUID(unitToken) ~= targetGUID then
-                return nil
+        local ok, classification, unitToken = pcall(function()
+            local token = UnitTokenFromGUID(targetGUID)
+            if not token or UnitGUID(token) ~= targetGUID then
+                return nil, nil
             end
-            return UnitClassification(unitToken)
+            return UnitClassification(token), token
         end)
 
         if ok and not IsSecretValue(classification)
             and type(classification) == "string" then
-            return classification
+            return classification, unitToken
         end
     end
 
-    return "normal"
+    return "normal", nil
 end
 
 -- Returns true/false only when every current group member can be checked.
@@ -765,14 +852,15 @@ local function FindDeadNameplateClassification()
     return nil
 end
 
-local function RegisterAnonymousKill(classification, usedNameplate)
+local function RegisterAnonymousKill(classification, nameplateUnit)
     local reward = KILL_REWARDS[classification] or KILL_REWARDS.normal
+    local creatureName = GetReadableUnitName(nameplateUnit) or "Unknown creature"
     if not reward then return false end
 
     ForeverPrestigeDB.stats.kills = ForeverPrestigeDB.stats.kills + 1
     ForeverPrestigeDB.stats[reward.stat] =
         ForeverPrestigeDB.stats[reward.stat] + 1
-    AddXPToProfile(ForeverPrestigeDB, reward.xp, "Kill: " .. reward.label, true)
+    AddXPToProfile(ForeverPrestigeDB, reward.xp, "Kill: " .. reward.label, true, creatureName)
     CheckAchievements(ForeverPrestigeDB)
 
     KILL_EVENT_DIAGNOSTICS.creditedKills =
@@ -780,7 +868,7 @@ local function RegisterAnonymousKill(classification, usedNameplate)
     KILL_EVENT_DIAGNOSTICS.anonymousCreditedKills =
         KILL_EVENT_DIAGNOSTICS.anonymousCreditedKills + 1
 
-    if usedNameplate then
+    if nameplateUnit then
         NAMEPLATE_DIAGNOSTICS.classifiedKills =
             NAMEPLATE_DIAGNOSTICS.classifiedKills + 1
         NAMEPLATE_DIAGNOSTICS.byClass[classification] =
@@ -829,9 +917,9 @@ local function HandleObservedKill(targetGUID, source)
             return
         end
 
-        local classification = FindDeadNameplateClassification()
+        local classification, nameplateUnit = FindDeadNameplateClassification()
         if classification then
-            RegisterAnonymousKill(classification, true)
+            RegisterAnonymousKill(classification, nameplateUnit)
         else
             -- Preserve the existing fallback if the death is not represented
             -- by a readable dead nameplate. Its classification is unknowable.
@@ -866,7 +954,8 @@ local function HandleObservedKill(targetGUID, source)
         end
     end
 
-    local classification = GetKillClassification(targetGUID)
+    local classification, unitToken = GetKillClassification(targetGUID)
+    local creatureName = GetReadableUnitName(unitToken) or GetNameplateNameForGUID(targetGUID)
     if classification == "trivial" then
         KILL_EVENT_DIAGNOSTICS.ignoredTrivial =
             KILL_EVENT_DIAGNOSTICS.ignoredTrivial + 1
@@ -875,7 +964,7 @@ local function HandleObservedKill(targetGUID, source)
 
     -- UNIT_DIED and PARTY_KILL may report the same victim. RegisterKill
     -- de-duplicates by GUID, so whichever event arrives first wins.
-    if RegisterKill(ForeverPrestigeDB, targetGUID, classification) then
+    if RegisterKill(ForeverPrestigeDB, targetGUID, classification, creatureName or "Unknown creature") then
         KILL_EVENT_DIAGNOSTICS.creditedKills =
             KILL_EVENT_DIAGNOSTICS.creditedKills + 1
     else
@@ -1673,7 +1762,11 @@ RefreshPrestigeUI = function()
     for i, row in ipairs(prestigeUI.historyRows) do
         local entry = profile.history[i]
         if entry then
-            row.source:SetText(entry.source .. "  |cff777777· " .. (entry.time or "") .. "|r")
+            local sourceText = entry.source or "Unknown"
+            if entry.targetName and entry.targetName ~= "" then
+                sourceText = sourceText .. " |cffd4a84b— " .. entry.targetName .. "|r"
+            end
+            row.source:SetText(sourceText .. "  |cff777777· " .. (entry.time or "") .. "|r")
             row.amount:SetText("+" .. FormatNumber(entry.amount) .. " XP")
             row:Show()
         else
