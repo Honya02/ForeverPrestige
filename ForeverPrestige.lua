@@ -582,52 +582,126 @@ local function RegisterKill(profile, targetGUID, classification)
     return true
 end
 
-local function HandlePartyKill(attackerGUID, targetGUID)
-    -- PARTY_KILL is sent for kills made by the player or a party member.
-    -- The event itself is our group-credit signal: the player does not need
-    -- to damage, target, or otherwise interact with the mob.
-    if UnitLevel("player") < 60 then
-        return
-    end
+-- Runtime diagnostics for the real kill event sources.
+local KILL_EVENT_DIAGNOSTICS = {
+    partyKillEvents = 0,
+    unitDiedEvents = 0,
+    creditedKills = 0,
+    duplicateKills = 0,
+    hiddenGUIDs = 0,
+    invalidGUIDs = 0,
+    ignoredPlayerDeaths = 0,
+    ignoredOutsideGroupInstance = 0,
+    ignoredTrivial = 0,
+}
 
-    if type(targetGUID) ~= "string" or targetGUID == ""
-        or type(attackerGUID) ~= "string" or attackerGUID == "" then
-        return
-    end
-
-    -- Never award Prestige XP for player kills.
-    local guidType = targetGUID:match("^([^-]+)%-")
-    if guidType == "Player" then
-        return
-    end
-
-    -- A dead mob often no longer has a resolvable unit token. In that case
-    -- we still count the PARTY_KILL and use the normal-mob reward. If the
-    -- token is available, use it only to refine the classification.
-    local classification = "normal"
-    if type(UnitTokenFromGUID) == "function" then
-        local unitToken = UnitTokenFromGUID(targetGUID)
-        if unitToken and type(UnitGUID) == "function"
-            and UnitGUID(unitToken) == targetGUID then
-            if UnitIsPlayer and UnitIsPlayer(unitToken) then
-                return
-            end
-
-            if type(UnitClassification) == "function" then
-                local detected = UnitClassification(unitToken)
-                if detected == "trivial" then
-                    return
-                end
-                if detected and KILL_REWARDS[detected] then
-                    classification = detected
-                end
-            end
+local function IsReadableGUID(value)
+    -- Forever can mark unit identity payloads as secret in restricted contexts.
+    if type(issecretvalue) == "function" then
+        local ok, secret = pcall(issecretvalue, value)
+        if not ok or secret then
+            return false
         end
     end
 
-    RegisterKill(ForeverPrestigeDB, targetGUID, classification)
+    return type(value) == "string" and value ~= ""
 end
 
+local function GetKillClassification(targetGUID)
+    -- A GUID may no longer resolve after death. Default to a normal mob so
+    -- the kill is still credited; use a live token only to refine the reward.
+    if type(UnitTokenFromGUID) == "function"
+        and type(UnitGUID) == "function"
+        and type(UnitClassification) == "function" then
+        local ok, classification = pcall(function()
+            local unitToken = UnitTokenFromGUID(targetGUID)
+            if not unitToken or UnitGUID(unitToken) ~= targetGUID then
+                return nil
+            end
+            return UnitClassification(unitToken)
+        end)
+
+        if ok and type(classification) == "string" then
+            return classification
+        end
+    end
+
+    return "normal"
+end
+
+local function HandleObservedKill(targetGUID, source)
+    if source == "PARTY_KILL" then
+        KILL_EVENT_DIAGNOSTICS.partyKillEvents =
+            KILL_EVENT_DIAGNOSTICS.partyKillEvents + 1
+    elseif source == "UNIT_DIED" then
+        KILL_EVENT_DIAGNOSTICS.unitDiedEvents =
+            KILL_EVENT_DIAGNOSTICS.unitDiedEvents + 1
+    end
+
+    if not IsReadableGUID(targetGUID) then
+        if type(targetGUID) == "string" then
+            KILL_EVENT_DIAGNOSTICS.hiddenGUIDs =
+                KILL_EVENT_DIAGNOSTICS.hiddenGUIDs + 1
+        else
+            KILL_EVENT_DIAGNOSTICS.invalidGUIDs =
+                KILL_EVENT_DIAGNOSTICS.invalidGUIDs + 1
+        end
+        return
+    end
+
+    -- Player deaths are not NPC kills and must never award Prestige XP.
+    if targetGUID:match("^Player%-") then
+        KILL_EVENT_DIAGNOSTICS.ignoredPlayerDeaths =
+            KILL_EVENT_DIAGNOSTICS.ignoredPlayerDeaths + 1
+        return
+    end
+
+    -- UNIT_DIED has no killer attribution. In an instance with a party,
+    -- deaths belong to the current group run; outside that context it could
+    -- count unrelated players' kills in the open world.
+    if source == "UNIT_DIED" then
+        local inGroup = IsInGroup and IsInGroup()
+        local inInstance = IsInInstance and select(1, IsInInstance())
+        if not inGroup or not inInstance then
+            KILL_EVENT_DIAGNOSTICS.ignoredOutsideGroupInstance =
+                KILL_EVENT_DIAGNOSTICS.ignoredOutsideGroupInstance + 1
+            return
+        end
+    end
+
+    local classification = GetKillClassification(targetGUID)
+    if classification == "trivial" then
+        KILL_EVENT_DIAGNOSTICS.ignoredTrivial =
+            KILL_EVENT_DIAGNOSTICS.ignoredTrivial + 1
+        return
+    end
+
+    -- UNIT_DIED and PARTY_KILL may report the same victim. RegisterKill
+    -- de-duplicates by GUID, so whichever event arrives first wins.
+    if RegisterKill(ForeverPrestigeDB, targetGUID, classification) then
+        KILL_EVENT_DIAGNOSTICS.creditedKills =
+            KILL_EVENT_DIAGNOSTICS.creditedKills + 1
+    else
+        KILL_EVENT_DIAGNOSTICS.duplicateKills =
+            KILL_EVENT_DIAGNOSTICS.duplicateKills + 1
+    end
+end
+
+local function HandlePartyKill(attackerGUID, targetGUID)
+    -- PARTY_KILL is a killing-blow signal. It is supplemental; healer and
+    -- support credit in grouped instances comes from UNIT_DIED.
+    if UnitLevel("player") < 60 then
+        return
+    end
+    HandleObservedKill(targetGUID, "PARTY_KILL")
+end
+
+local function HandleUnitDied(targetGUID)
+    if UnitLevel("player") < 60 then
+        return
+    end
+    HandleObservedKill(targetGUID, "UNIT_DIED")
+end
 -- Test-only kill simulation. It does not depend on a real unit target.
 local function RegisterTestKill(profile, classification)
     classification = string.lower(classification or "normal")
@@ -1460,6 +1534,7 @@ SlashCmdList["FOREVERPRESTIGE"] = function(message)
         Print("/prestige add 100")
         Print("/prestige test status")
         Print("/prestige test kill normal|elite|rare|rareelite|worldboss")
+        Print("/prestige debug kills")
         return
     end
 
@@ -1478,6 +1553,24 @@ SlashCmdList["FOREVERPRESTIGE"] = function(message)
 
     elseif command == "history" then
         ShowHistory(ForeverPrestigeDB)
+
+    elseif command == "debug" then
+        local debugCommand = string.lower(argument or "")
+        if debugCommand == "kills" then
+            local d = KILL_EVENT_DIAGNOSTICS
+            Print("----- KILL EVENT DIAGNOSTICS -----")
+            Print("PARTY_KILL events: " .. d.partyKillEvents)
+            Print("UNIT_DIED events: " .. d.unitDiedEvents)
+            Print("XP kills credited: " .. d.creditedKills)
+            Print("Duplicate events: " .. d.duplicateKills)
+            Print("Hidden GUID payloads: " .. d.hiddenGUIDs)
+            Print("Invalid GUID payloads: " .. d.invalidGUIDs)
+            Print("Ignored player deaths: " .. d.ignoredPlayerDeaths)
+            Print("Ignored outside grouped instances: " .. d.ignoredOutsideGroupInstance)
+            Print("Ignored trivial mobs: " .. d.ignoredTrivial)
+        else
+            Print("Usage: /prestige debug kills")
+        end
 
     elseif command == "add" then
         if UnitLevel("player") < 60 then
@@ -1557,6 +1650,7 @@ end
 local eventFrame = CreateFrame("Frame")
 eventFrame:RegisterEvent("QUEST_TURNED_IN")
 eventFrame:RegisterEvent("PARTY_KILL")
+eventFrame:RegisterEvent("UNIT_DIED")
 
 eventFrame:SetScript("OnEvent", function(self, event, ...)
     if event == "QUEST_TURNED_IN" then
@@ -1583,6 +1677,10 @@ eventFrame:SetScript("OnEvent", function(self, event, ...)
     elseif event == "PARTY_KILL" then
         local attackerGUID, targetGUID = ...
         HandlePartyKill(attackerGUID, targetGUID)
+
+    elseif event == "UNIT_DIED" then
+        local targetGUID = ...
+        HandleUnitDied(targetGUID)
     end
 end)
 
