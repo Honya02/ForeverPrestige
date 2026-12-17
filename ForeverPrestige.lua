@@ -624,27 +624,364 @@ end
 
 local prestigeUI = nil
 
-local function CreateUIButton(parent, text, width, x, y, onClick)
-    -- Plain button: avoids inherited XML templates on custom client builds.
+local UI_COLORS = {
+    gold = { 0.88, 0.68, 0.28, 1 },
+    goldDim = { 0.48, 0.35, 0.15, 1 },
+    text = { 0.88, 0.86, 0.81, 1 },
+    muted = { 0.58, 0.56, 0.52, 1 },
+    green = { 0.35, 0.78, 0.43, 1 },
+    panel = { 0.055, 0.050, 0.043, 0.96 },
+    row = { 0.10, 0.09, 0.075, 0.95 },
+    rowAlt = { 0.075, 0.068, 0.058, 0.95 },
+}
+
+local function SetRegionColor(region, color)
+    if region and region.SetTextColor then
+        region:SetTextColor(color[1], color[2], color[3], color[4] or 1)
+    end
+end
+
+local function CreateUITexture(parent, layer, color)
+    local texture = parent:CreateTexture(nil, layer or "ARTWORK")
+    texture:SetTexture("Interface\\Buttons\\WHITE8X8")
+    texture:SetVertexColor(color[1], color[2], color[3], color[4] or 1)
+    return texture
+end
+
+local function CreateUILabel(parent, text, font, point, relativeTo, relativePoint, x, y, color)
+    local label = parent:CreateFontString(nil, "OVERLAY", font or "GameFontHighlight")
+    label:SetPoint(point, relativeTo or parent, relativePoint or point, x or 0, y or 0)
+    label:SetText(text or "")
+    SetRegionColor(label, color or UI_COLORS.text)
+    return label
+end
+
+local function CreateUIButton(parent, text, width, height, point, relativeTo, relativePoint, x, y, onClick, isTab)
     local button = CreateFrame("Button", nil, parent)
-    button:SetSize(width, 26)
-    button:SetPoint("TOPLEFT", parent, "TOPLEFT", x, y)
-    button:SetNormalTexture("Interface\\Buttons\\UI-Panel-Button-Up")
-    button:SetPushedTexture("Interface\\Buttons\\UI-Panel-Button-Down")
-    button:SetHighlightTexture("Interface\\Buttons\\UI-Panel-Button-Highlight")
+    button:SetSize(width, height)
+    button:SetPoint(point, relativeTo or parent, relativePoint or point, x or 0, y or 0)
 
-    local label = button:CreateFontString(nil, "OVERLAY", "GameFontNormal")
-    label:SetPoint("CENTER", button, "CENTER", 0, 0)
-    label:SetText(text)
+    local bg = CreateUITexture(button, "BACKGROUND", UI_COLORS.row)
+    bg:SetAllPoints(button)
+    button.background = bg
+
+    local accent = CreateUITexture(button, "ARTWORK", UI_COLORS.goldDim)
+    accent:SetPoint("BOTTOMLEFT", button, "BOTTOMLEFT", 0, 0)
+    accent:SetPoint("BOTTOMRIGHT", button, "BOTTOMRIGHT", 0, 0)
+    accent:SetHeight(2)
+    button.accent = accent
+
+    local label = CreateUILabel(button, text, isTab and "GameFontNormal" or "GameFontHighlight", "CENTER", button, "CENTER", 0, 0, UI_COLORS.text)
+    button.label = label
+
+    button:SetScript("OnEnter", function(self)
+        self.background:SetVertexColor(0.16, 0.13, 0.09, 1)
+        SetRegionColor(self.label, UI_COLORS.gold)
+    end)
+    button:SetScript("OnLeave", function(self)
+        if not self.selected then
+            self.background:SetVertexColor(UI_COLORS.row[1], UI_COLORS.row[2], UI_COLORS.row[3], 1)
+            SetRegionColor(self.label, UI_COLORS.text)
+        end
+    end)
     button:SetScript("OnClick", onClick)
-
     return button
 end
 
-RefreshPrestigeUI = function()
-    if not prestigeUI then
-        return
+local function SetTabSelected(button, selected)
+    button.selected = selected
+    if selected then
+        button.background:SetVertexColor(0.19, 0.15, 0.09, 1)
+        button.accent:Show()
+        SetRegionColor(button.label, UI_COLORS.gold)
+    else
+        button.background:SetVertexColor(UI_COLORS.row[1], UI_COLORS.row[2], UI_COLORS.row[3], 1)
+        button.accent:Hide()
+        SetRegionColor(button.label, UI_COLORS.muted)
     end
+end
+
+local function CreateUIPage(parent)
+    local page = CreateFrame("Frame", nil, parent)
+    page:SetPoint("TOPLEFT", parent, "TOPLEFT", 18, -112)
+    page:SetPoint("BOTTOMRIGHT", parent, "BOTTOMRIGHT", -18, 18)
+    page:Hide()
+    return page
+end
+
+local function CreateStatCard(parent, title, initialValue, x, y, width)
+    local card = CreateFrame("Frame", nil, parent)
+    card:SetSize(width, 68)
+    card:SetPoint("TOPLEFT", parent, "TOPLEFT", x, y)
+
+    local bg = CreateUITexture(card, "BACKGROUND", UI_COLORS.panel)
+    bg:SetAllPoints(card)
+
+    local line = CreateUITexture(card, "BORDER", UI_COLORS.goldDim)
+    line:SetPoint("TOPLEFT", card, "TOPLEFT", 0, 0)
+    line:SetPoint("TOPRIGHT", card, "TOPRIGHT", 0, 0)
+    line:SetHeight(1)
+
+    CreateUILabel(card, title, "GameFontHighlightSmall", "TOPLEFT", card, "TOPLEFT", 10, -10, UI_COLORS.muted)
+    local value = CreateUILabel(card, initialValue or "0", "GameFontNormalLarge", "BOTTOMLEFT", card, "BOTTOMLEFT", 10, 10, UI_COLORS.gold)
+    return value
+end
+
+local function OpenPrestigeUI()
+    if not prestigeUI then
+        local frame = CreateFrame("Frame", "ForeverPrestigeMainWindow", UIParent)
+        frame:SetSize(520, 440)
+        frame:SetPoint("CENTER", UIParent, "CENTER", 0, 0)
+        frame:SetFrameStrata("DIALOG")
+        frame:SetClampedToScreen(true)
+        frame:EnableMouse(true)
+        frame:SetMovable(true)
+        frame:RegisterForDrag("LeftButton")
+        frame:SetScript("OnDragStart", function(self) self:StartMoving() end)
+        frame:SetScript("OnDragStop", function(self) self:StopMovingOrSizing() end)
+
+        local background = CreateUITexture(frame, "BACKGROUND", { 0.025, 0.023, 0.020, 0.985 })
+        background:SetAllPoints(frame)
+
+        local header = CreateUITexture(frame, "BORDER", { 0.075, 0.062, 0.043, 1 })
+        header:SetPoint("TOPLEFT", frame, "TOPLEFT", 2, -2)
+        header:SetPoint("TOPRIGHT", frame, "TOPRIGHT", -2, -2)
+        header:SetHeight(82)
+
+        local topLine = CreateUITexture(frame, "ARTWORK", UI_COLORS.goldDim)
+        topLine:SetPoint("TOPLEFT", frame, "TOPLEFT", 2, -2)
+        topLine:SetPoint("TOPRIGHT", frame, "TOPRIGHT", -2, -2)
+        topLine:SetHeight(2)
+
+        local bottomLine = CreateUITexture(frame, "BORDER", UI_COLORS.goldDim)
+        bottomLine:SetPoint("BOTTOMLEFT", frame, "BOTTOMLEFT", 2, 2)
+        bottomLine:SetPoint("BOTTOMRIGHT", frame, "BOTTOMRIGHT", -2, 2)
+        bottomLine:SetHeight(2)
+
+        CreateUILabel(frame, "FOREVER PRESTIGE", "GameFontNormalLarge", "TOPLEFT", frame, "TOPLEFT", 20, -17, UI_COLORS.gold)
+        CreateUILabel(frame, "THE JOURNEY DOESN'T END AT LEVEL 60", "GameFontHighlightSmall", "TOPLEFT", frame, "TOPLEFT", 21, -42, UI_COLORS.muted)
+
+        local close = CreateFrame("Button", nil, frame)
+        close:SetSize(28, 28)
+        close:SetPoint("TOPRIGHT", frame, "TOPRIGHT", -10, -10)
+        local closeText = CreateUILabel(close, "×", "GameFontNormalLarge", "CENTER", close, "CENTER", 0, 0, UI_COLORS.muted)
+        close:SetScript("OnEnter", function() SetRegionColor(closeText, UI_COLORS.gold) end)
+        close:SetScript("OnLeave", function() SetRegionColor(closeText, UI_COLORS.muted) end)
+        close:SetScript("OnClick", function() frame:Hide() end)
+
+        local tabs = {}
+        local pages = {}
+        local activeTab = "overview"
+
+        local function ShowTab(name)
+            activeTab = name
+            for key, page in pairs(pages) do
+                if key == name then page:Show() else page:Hide() end
+            end
+            for key, button in pairs(tabs) do
+                SetTabSelected(button, key == name)
+            end
+        end
+
+        local tabNames = {
+            { key = "overview", label = "OVERVIEW" },
+            { key = "achievements", label = "ACHIEVEMENTS" },
+            { key = "history", label = "XP HISTORY" },
+            { key = "statistics", label = "STATISTICS" },
+        }
+
+        local tabWidth = 116
+        for index, info in ipairs(tabNames) do
+            tabs[info.key] = CreateUIButton(
+                frame, info.label, tabWidth, 34,
+                "TOPLEFT", frame, "TOPLEFT", 18 + (index - 1) * (tabWidth + 3), -78,
+                function() ShowTab(info.key) end, true
+            )
+        end
+
+        for _, info in ipairs(tabNames) do
+            pages[info.key] = CreateUIPage(frame)
+        end
+
+        -- OVERVIEW PAGE
+        local overview = pages.overview
+        CreateUILabel(overview, "YOUR PRESTIGE", "GameFontHighlightSmall", "TOP", overview, "TOP", 0, -5, UI_COLORS.muted)
+        local levelText = CreateUILabel(overview, "0", "GameFontNormalHuge", "TOP", overview, "TOP", 0, -28, UI_COLORS.gold)
+        local xpText = CreateUILabel(overview, "0 / 0 XP", "GameFontHighlight", "TOPLEFT", overview, "TOPLEFT", 4, -91, UI_COLORS.text)
+        local progressText = CreateUILabel(overview, "0%", "GameFontHighlight", "TOPRIGHT", overview, "TOPRIGHT", -4, -91, UI_COLORS.gold)
+
+        local xpBar = CreateFrame("StatusBar", nil, overview)
+        xpBar:SetPoint("TOPLEFT", overview, "TOPLEFT", 4, -113)
+        xpBar:SetSize(480, 18)
+        xpBar:SetStatusBarTexture("Interface\\TargetingFrame\\UI-StatusBar")
+        xpBar:SetStatusBarColor(0.78, 0.54, 0.18, 1)
+        xpBar:SetMinMaxValues(0, 1)
+        xpBar:SetValue(0)
+        local xpBarBG = CreateUITexture(xpBar, "BACKGROUND", { 0.13, 0.12, 0.10, 1 })
+        xpBarBG:SetAllPoints(xpBar)
+
+        CreateUILabel(overview, "CHARACTER PROGRESS", "GameFontNormal", "TOPLEFT", overview, "TOPLEFT", 4, -151, UI_COLORS.gold)
+        local questCard = CreateStatCard(overview, "QUESTS COMPLETED", "0", 4, -174, 151)
+        local killCard = CreateStatCard(overview, "ENEMIES DEFEATED", "0", 168, -174, 151)
+        local achievementCard = CreateStatCard(overview, "ACHIEVEMENTS", "0 / 0", 332, -174, 151)
+        CreateUILabel(overview, "Keep exploring. Every quest, kill and milestone moves your legacy forward.", "GameFontHighlightSmall", "BOTTOM", overview, "BOTTOM", 0, 5, UI_COLORS.muted)
+
+        -- ACHIEVEMENTS PAGE
+        local achievementPage = pages.achievements
+        local achievementFilter = "All"
+        local achievementPageNumber = 1
+        local achievementRows = {}
+
+        CreateUILabel(achievementPage, "MILESTONES & FEATS", "GameFontNormal", "TOPLEFT", achievementPage, "TOPLEFT", 2, -2, UI_COLORS.gold)
+        local achievementCount = CreateUILabel(achievementPage, "", "GameFontHighlightSmall", "TOPRIGHT", achievementPage, "TOPRIGHT", -2, -3, UI_COLORS.muted)
+
+        local filterButtons = {}
+        local function SetAchievementFilter(filter)
+            achievementFilter = filter
+            achievementPageNumber = 1
+            for key, button in pairs(filterButtons) do
+                SetTabSelected(button, key == filter)
+            end
+            if prestigeUI and prestigeUI.RefreshAchievements then
+                prestigeUI.RefreshAchievements()
+            end
+        end
+
+        filterButtons.All = CreateUIButton(achievementPage, "ALL", 68, 25, "TOPLEFT", achievementPage, "TOPLEFT", 2, -27, function() SetAchievementFilter("All") end, true)
+        filterButtons.Questing = CreateUIButton(achievementPage, "QUESTING", 88, 25, "LEFT", filterButtons.All, "RIGHT", 5, 0, function() SetAchievementFilter("Questing") end, true)
+        filterButtons.Prestige = CreateUIButton(achievementPage, "PRESTIGE", 88, 25, "LEFT", filterButtons.Questing, "RIGHT", 5, 0, function() SetAchievementFilter("Prestige") end, true)
+
+        for i = 1, 8 do
+            local row = CreateFrame("Frame", nil, achievementPage)
+            row:SetSize(480, 34)
+            row:SetPoint("TOPLEFT", achievementPage, "TOPLEFT", 2, -62 - ((i - 1) * 37))
+            row.bg = CreateUITexture(row, "BACKGROUND", i % 2 == 0 and UI_COLORS.rowAlt or UI_COLORS.row)
+            row.bg:SetAllPoints(row)
+            row.name = CreateUILabel(row, "", "GameFontHighlight", "LEFT", row, "LEFT", 10, 0, UI_COLORS.text)
+            row.description = CreateUILabel(row, "", "GameFontHighlightSmall", "BOTTOMLEFT", row, "BOTTOMLEFT", 10, 5, UI_COLORS.muted)
+            row.progress = CreateUILabel(row, "", "GameFontHighlightSmall", "RIGHT", row, "RIGHT", -10, 0, UI_COLORS.gold)
+            achievementRows[i] = row
+        end
+
+        local achievementPageLabel = CreateUILabel(achievementPage, "Page 1", "GameFontHighlightSmall", "BOTTOM", achievementPage, "BOTTOM", 0, 2, UI_COLORS.muted)
+        local achievementPrev = CreateUIButton(achievementPage, "‹", 32, 25, "BOTTOMLEFT", achievementPage, "BOTTOMLEFT", 2, 0, function()
+            achievementPageNumber = math.max(1, achievementPageNumber - 1)
+            if prestigeUI and prestigeUI.RefreshAchievements then prestigeUI.RefreshAchievements() end
+        end)
+        local achievementNext = CreateUIButton(achievementPage, "›", 32, 25, "BOTTOMRIGHT", achievementPage, "BOTTOMRIGHT", -2, 0, function()
+            achievementPageNumber = achievementPageNumber + 1
+            if prestigeUI and prestigeUI.RefreshAchievements then prestigeUI.RefreshAchievements() end
+        end)
+
+        -- XP HISTORY PAGE
+        local historyPage = pages.history
+        CreateUILabel(historyPage, "RECENT XP ACTIVITY", "GameFontNormal", "TOPLEFT", historyPage, "TOPLEFT", 2, -2, UI_COLORS.gold)
+        local historyRows = {}
+        for i = 1, 10 do
+            local row = CreateFrame("Frame", nil, historyPage)
+            row:SetSize(480, 29)
+            row:SetPoint("TOPLEFT", historyPage, "TOPLEFT", 2, -30 - ((i - 1) * 32))
+            row.bg = CreateUITexture(row, "BACKGROUND", i % 2 == 0 and UI_COLORS.rowAlt or UI_COLORS.row)
+            row.bg:SetAllPoints(row)
+            row.source = CreateUILabel(row, "", "GameFontHighlight", "LEFT", row, "LEFT", 9, 0, UI_COLORS.text)
+            row.amount = CreateUILabel(row, "", "GameFontHighlight", "RIGHT", row, "RIGHT", -9, 0, UI_COLORS.green)
+            historyRows[i] = row
+        end
+        local historyEmpty = CreateUILabel(historyPage, "No Prestige XP earned yet.", "GameFontHighlight", "CENTER", historyPage, "CENTER", 0, 0, UI_COLORS.muted)
+
+        -- STATISTICS PAGE
+        local statistics = pages.statistics
+        CreateUILabel(statistics, "YOUR ADVENTURING RECORD", "GameFontNormal", "TOPLEFT", statistics, "TOPLEFT", 2, -2, UI_COLORS.gold)
+        local statQuests = CreateStatCard(statistics, "UNIQUE QUESTS", "0", 2, -34, 232)
+        local statKills = CreateStatCard(statistics, "TOTAL KILLS", "0", 246, -34, 232)
+        local statNormal = CreateStatCard(statistics, "NORMAL KILLS", "0", 2, -114, 232)
+        local statElite = CreateStatCard(statistics, "ELITE KILLS", "0", 246, -114, 232)
+        local statRare = CreateStatCard(statistics, "RARE KILLS", "0", 2, -194, 232)
+        local statRareElite = CreateStatCard(statistics, "RARE ELITE KILLS", "0", 246, -194, 232)
+        local statBoss = CreateStatCard(statistics, "WORLD BOSS KILLS", "0", 2, -274, 476)
+
+        prestigeUI = {
+            frame = frame,
+            levelText = levelText,
+            xpText = xpText,
+            progressText = progressText,
+            xpBar = xpBar,
+            questCard = questCard,
+            killCard = killCard,
+            achievementCard = achievementCard,
+            achievementCount = achievementCount,
+            achievementRows = achievementRows,
+            achievementPageLabel = achievementPageLabel,
+            achievementPrev = achievementPrev,
+            achievementNext = achievementNext,
+            achievementFilter = function() return achievementFilter end,
+            achievementPageNumber = function() return achievementPageNumber end,
+            historyRows = historyRows,
+            historyEmpty = historyEmpty,
+            statQuests = statQuests,
+            statKills = statKills,
+            statNormal = statNormal,
+            statElite = statElite,
+            statRare = statRare,
+            statRareElite = statRareElite,
+            statBoss = statBoss,
+            ShowTab = ShowTab,
+        }
+
+        prestigeUI.RefreshAchievements = function()
+            local profile = ForeverPrestigeDB
+            local filtered = {}
+            local filter = achievementFilter
+            for _, achievement in ipairs(ACHIEVEMENTS) do
+                if filter == "All" or achievement.category == filter then
+                    table.insert(filtered, achievement)
+                end
+            end
+
+            local totalPages = math.max(1, math.ceil(#filtered / #achievementRows))
+            achievementPageNumber = math.min(achievementPageNumber, totalPages)
+            local first = (achievementPageNumber - 1) * #achievementRows + 1
+
+            local unlocked = 0
+            for _, achievement in ipairs(filtered) do
+                if profile.achievements[achievement.id] then unlocked = unlocked + 1 end
+            end
+            achievementCount:SetText(unlocked .. " / " .. #filtered .. " completed")
+
+            for i, row in ipairs(achievementRows) do
+                local achievement = filtered[first + i - 1]
+                if achievement then
+                    local progress = GetAchievementProgress(profile, achievement)
+                    local done = profile.achievements[achievement.id]
+                    row.name:SetText((done and "|cff70d080✓|r " or "") .. achievement.name)
+                    row.description:SetText(achievement.description)
+                    if done then
+                        row.progress:SetText("COMPLETE")
+                        SetRegionColor(row.progress, UI_COLORS.green)
+                    else
+                        row.progress:SetText(FormatNumber(math.min(progress, achievement.target)) .. " / " .. FormatNumber(achievement.target))
+                        SetRegionColor(row.progress, UI_COLORS.gold)
+                    end
+                    row:Show()
+                else
+                    row:Hide()
+                end
+            end
+
+            achievementPageLabel:SetText("Page " .. achievementPageNumber .. " / " .. totalPages)
+            if achievementPageNumber <= 1 then achievementPrev:Disable() else achievementPrev:Enable() end
+            if achievementPageNumber >= totalPages then achievementNext:Disable() else achievementNext:Enable() end
+        end
+
+        ShowTab("overview")
+    end
+
+    RefreshPrestigeUI()
+    prestigeUI.frame:Show()
+end
+
+RefreshPrestigeUI = function()
+    if not prestigeUI then return end
 
     local profile = ForeverPrestigeDB
     InitializeProfile(profile)
@@ -655,164 +992,40 @@ RefreshPrestigeUI = function()
     local unlocked = 0
 
     for _, achievement in ipairs(ACHIEVEMENTS) do
-        if profile.achievements[achievement.id] then
-            unlocked = unlocked + 1
-        end
+        if profile.achievements[achievement.id] then unlocked = unlocked + 1 end
     end
 
     prestigeUI.levelText:SetText(FormatNumber(profile.prestigeLevel))
-    prestigeUI.xpText:SetText(
-        FormatNumber(currentXP) .. " / " .. FormatNumber(required) .. " XP"
-    )
+    prestigeUI.xpText:SetText(FormatNumber(currentXP) .. " / " .. FormatNumber(required) .. " XP")
     prestigeUI.progressText:SetText(math.floor(progress * 100) .. "%")
     prestigeUI.xpBar:SetMinMaxValues(0, math.max(required, 1))
     prestigeUI.xpBar:SetValue(math.min(currentXP, required))
 
-    prestigeUI.questText:SetText(
-        "Quests completed: " .. FormatNumber(profile.completedQuests)
-    )
-    prestigeUI.killText:SetText(
-        "Enemies defeated: " .. FormatNumber(profile.stats.kills or 0)
-    )
-    prestigeUI.achievementText:SetText(
-        "Achievements: " .. unlocked .. " / " .. #ACHIEVEMENTS
-    )
-end
+    prestigeUI.questCard:SetText(FormatNumber(profile.completedQuests))
+    prestigeUI.killCard:SetText(FormatNumber(profile.stats.kills or 0))
+    prestigeUI.achievementCard:SetText(unlocked .. " / " .. #ACHIEVEMENTS)
 
-local function OpenPrestigeUI()
-    if not prestigeUI then
-        local frame = CreateFrame("Frame", "ForeverPrestigeMainWindow", UIParent)
-        frame:SetSize(430, 310)
-        frame:SetPoint("CENTER", UIParent, "CENTER", 0, 0)
-        frame:SetFrameStrata("DIALOG")
-        frame:SetClampedToScreen(true)
-        frame:EnableMouse(true)
-        frame:SetMovable(true)
-        frame:RegisterForDrag("LeftButton")
-        frame:SetScript("OnDragStart", function(self) self:StartMoving() end)
-        frame:SetScript("OnDragStop", function(self) self:StopMovingOrSizing() end)
+    prestigeUI.statQuests:SetText(FormatNumber(profile.completedQuests))
+    prestigeUI.statKills:SetText(FormatNumber(profile.stats.kills or 0))
+    prestigeUI.statNormal:SetText(FormatNumber(profile.stats.normalKills or 0))
+    prestigeUI.statElite:SetText(FormatNumber(profile.stats.eliteKills or 0))
+    prestigeUI.statRare:SetText(FormatNumber(profile.stats.rareKills or 0))
+    prestigeUI.statRareElite:SetText(FormatNumber(profile.stats.rareEliteKills or 0))
+    prestigeUI.statBoss:SetText(FormatNumber(profile.stats.worldBossKills or 0))
 
-        local background = frame:CreateTexture(nil, "BACKGROUND")
-        background:SetTexture("Interface\\Buttons\\WHITE8X8")
-        background:SetVertexColor(0.035, 0.030, 0.025, 0.97)
-        background:SetAllPoints(frame)
-
-        local borderColor = { 0.62, 0.45, 0.16, 0.95 }
-
-        local borderTop = frame:CreateTexture(nil, "BORDER")
-        borderTop:SetTexture("Interface\\Buttons\\WHITE8X8")
-        borderTop:SetVertexColor(unpack(borderColor))
-        borderTop:SetPoint("TOPLEFT", frame, "TOPLEFT", 1, -1)
-        borderTop:SetPoint("TOPRIGHT", frame, "TOPRIGHT", -1, -1)
-        borderTop:SetHeight(2)
-
-        local borderBottom = frame:CreateTexture(nil, "BORDER")
-        borderBottom:SetTexture("Interface\\Buttons\\WHITE8X8")
-        borderBottom:SetVertexColor(unpack(borderColor))
-        borderBottom:SetPoint("BOTTOMLEFT", frame, "BOTTOMLEFT", 1, 1)
-        borderBottom:SetPoint("BOTTOMRIGHT", frame, "BOTTOMRIGHT", -1, 1)
-        borderBottom:SetHeight(2)
-
-        local borderLeft = frame:CreateTexture(nil, "BORDER")
-        borderLeft:SetTexture("Interface\\Buttons\\WHITE8X8")
-        borderLeft:SetVertexColor(unpack(borderColor))
-        borderLeft:SetPoint("TOPLEFT", frame, "TOPLEFT", 1, -1)
-        borderLeft:SetPoint("BOTTOMLEFT", frame, "BOTTOMLEFT", 1, 1)
-        borderLeft:SetWidth(2)
-
-        local borderRight = frame:CreateTexture(nil, "BORDER")
-        borderRight:SetTexture("Interface\\Buttons\\WHITE8X8")
-        borderRight:SetVertexColor(unpack(borderColor))
-        borderRight:SetPoint("TOPRIGHT", frame, "TOPRIGHT", -1, -1)
-        borderRight:SetPoint("BOTTOMRIGHT", frame, "BOTTOMRIGHT", -1, 1)
-        borderRight:SetWidth(2)
-
-        local title = frame:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge")
-        title:SetPoint("TOP", frame, "TOP", 0, -18)
-        title:SetText("FOREVER PRESTIGE")
-
-        local subtitle = frame:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-        subtitle:SetPoint("TOP", title, "BOTTOM", 0, -5)
-        subtitle:SetText("Your journey beyond level 60")
-
-        local close = CreateFrame("Button", nil, frame)
-        close:SetSize(22, 22)
-        close:SetPoint("TOPRIGHT", frame, "TOPRIGHT", -7, -7)
-        local closeLabel = close:CreateFontString(nil, "OVERLAY", "GameFontNormal")
-        closeLabel:SetPoint("CENTER", close, "CENTER", 0, 0)
-        closeLabel:SetText("X")
-        close:SetScript("OnClick", function() frame:Hide() end)
-
-        local levelCaption = frame:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-        levelCaption:SetPoint("TOP", frame, "TOP", 0, -66)
-        levelCaption:SetText("CURRENT PRESTIGE")
-
-        local levelText = frame:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge")
-        levelText:SetPoint("TOP", levelCaption, "BOTTOM", 0, -3)
-        levelText:SetText("0")
-
-        local xpText = frame:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
-        xpText:SetPoint("TOPLEFT", frame, "TOPLEFT", 28, -128)
-        xpText:SetText("0 / 0 XP")
-
-        local progressText = frame:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
-        progressText:SetPoint("TOPRIGHT", frame, "TOPRIGHT", -28, -128)
-        progressText:SetText("0%")
-
-        local xpBar = CreateFrame("StatusBar", nil, frame)
-        xpBar:SetPoint("TOPLEFT", frame, "TOPLEFT", 28, -151)
-        xpBar:SetSize(374, 18)
-        xpBar:SetStatusBarTexture("Interface\\TargetingFrame\\UI-StatusBar")
-        xpBar:SetMinMaxValues(0, 1)
-        xpBar:SetValue(0)
-
-        local xpBackground = xpBar:CreateTexture(nil, "BACKGROUND")
-        xpBackground:SetAllPoints(xpBar)
-        if xpBackground.SetColorTexture then
-            xpBackground:SetColorTexture(0.15, 0.15, 0.15, 0.9)
+    for i, row in ipairs(prestigeUI.historyRows) do
+        local entry = profile.history[i]
+        if entry then
+            row.source:SetText(entry.source .. "  |cff777777· " .. (entry.time or "") .. "|r")
+            row.amount:SetText("+" .. FormatNumber(entry.amount) .. " XP")
+            row:Show()
         else
-            xpBackground:SetTexture("Interface\\Buttons\\WHITE8X8")
-            xpBackground:SetVertexColor(0.15, 0.15, 0.15, 0.9)
+            row:Hide()
         end
-
-        local statsTitle = frame:CreateFontString(nil, "OVERLAY", "GameFontNormal")
-        statsTitle:SetPoint("TOPLEFT", frame, "TOPLEFT", 28, -190)
-        statsTitle:SetText("PROGRESSION")
-
-        local questText = frame:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
-        questText:SetPoint("TOPLEFT", frame, "TOPLEFT", 28, -216)
-        questText:SetText("Quests completed: 0")
-
-        local killText = frame:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
-        killText:SetPoint("TOPLEFT", frame, "TOPLEFT", 28, -238)
-        killText:SetText("Enemies defeated: 0")
-
-        local achievementText = frame:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
-        achievementText:SetPoint("TOPLEFT", frame, "TOPLEFT", 28, -260)
-        achievementText:SetText("Achievements: 0 / 0")
-
-        CreateUIButton(frame, "Achievements", 112, 28, -277, function()
-            ShowAchievements(ForeverPrestigeDB)
-        end)
-
-        CreateUIButton(frame, "XP History", 112, 159, -277, function()
-            ShowHistory(ForeverPrestigeDB)
-        end)
-
-        prestigeUI = {
-            frame = frame,
-            levelText = levelText,
-            xpText = xpText,
-            progressText = progressText,
-            xpBar = xpBar,
-            questText = questText,
-            killText = killText,
-            achievementText = achievementText,
-        }
     end
+    prestigeUI.historyEmpty:SetShown(#profile.history == 0)
 
-    RefreshPrestigeUI()
-    prestigeUI.frame:Show()
+    prestigeUI.RefreshAchievements()
 end
 
 -- =========================================================
@@ -828,6 +1041,9 @@ local function IncrementStat(profile, stat, amount)
 
     profile.stats[stat] = profile.stats[stat] + amount
     CheckAchievements(profile)
+    if profile == ForeverPrestigeDB and RefreshPrestigeUI then
+        RefreshPrestigeUI()
+    end
 end
 
 -- =========================================================
