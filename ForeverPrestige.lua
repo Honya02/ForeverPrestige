@@ -753,7 +753,15 @@ local function OpenPrestigeUI()
 
         local xpBackground = xpBar:CreateTexture(nil, "BACKGROUND")
         xpBackground:SetAllPoints(xpBar)
-        xpBackground:SetTexture(0.15, 0.15, 0.15, 0.9)
+
+        -- SetColorTexture is the correct API for a solid-color texture.
+        -- Keep a fallback for older/custom client builds.
+        if xpBackground.SetColorTexture then
+            xpBackground:SetColorTexture(0.15, 0.15, 0.15, 0.9)
+        else
+            xpBackground:SetTexture("Interface\\Buttons\\WHITE8X8")
+            xpBackground:SetVertexColor(0.15, 0.15, 0.15, 0.9)
+        end
 
         local questText = frame:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
         questText:SetPoint("TOPLEFT", frame, "TOPLEFT", 24, -116)
@@ -887,7 +895,11 @@ SlashCmdList["FOREVERPRESTIGE"] = function(message)
     end
 
     if command == "ui" then
-        OpenPrestigeUI()
+        local success, errorMessage = pcall(OpenPrestigeUI)
+
+        if not success then
+            Print("UI error: " .. tostring(errorMessage))
+        end
 
     elseif command == "status" then
         ShowStatus(ForeverPrestigeDB, "REAL CHARACTER")
