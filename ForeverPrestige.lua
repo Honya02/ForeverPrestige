@@ -774,8 +774,10 @@ local function UpdatePrestigeHUD()
     local levelColor = GetPrestigeHUDColor(settings.prestigeTextColor)
     PRESTIGE_HUD.level.number:SetTextColor(levelColor.r, levelColor.g, levelColor.b)
     local ringR, ringG, ringB = GetPrestigeRingColor(level)
-    if PRESTIGE_HUD.level.ring then
-        PRESTIGE_HUD.level.ring:SetVertexColor(ringR, ringG, ringB, 1)
+    if PRESTIGE_HUD.level.ringSegments then
+        for _, segment in ipairs(PRESTIGE_HUD.level.ringSegments) do
+            segment:SetVertexColor(ringR, ringG, ringB, 1)
+        end
     end
     ApplyPrestigeHUDFont(PRESTIGE_HUD.level.number, settings.prestigeLevelFont, 20)
 
@@ -851,22 +853,32 @@ local function CreatePrestigeHUD()
         level:RegisterForDrag("LeftButton")
         level:SetClampedToScreen(true)
 
-        -- Use the established circular minimap tracking frame artwork.
-        -- Crop its transparent outer margins so the visible ornament sits
-        -- close to the dark disc instead of appearing as a detached square.
+        -- Draw the ornament procedurally from tiny overlapping white
+        -- texture dots. Every dot is positioned from the exact frame center,
+        -- so no texture's transparent padding can shift the ring off-center.
         local circleFill = level:CreateTexture(nil, "BACKGROUND")
         circleFill:SetTexture("Interface\\Minimap\\UI-Minimap-Background")
         circleFill:SetVertexColor(0.035, 0.03, 0.022, 0.98)
         circleFill:SetSize(46, 46)
         circleFill:SetPoint("CENTER", level, "CENTER", 0, 0)
 
-        level.ring = level:CreateTexture(nil, "ARTWORK")
-        level.ring:SetTexture("Interface\\Minimap\\MiniMap-TrackingBorder")
-        level.ring:SetTexCoord(0.10, 0.90, 0.10, 0.90)
-        level.ring:SetBlendMode("ADD")
-        level.ring:SetSize(56, 56)
-        level.ring:SetPoint("CENTER", level, "CENTER", 0, 0)
-        level.ring:SetVertexColor(0.78, 0.48, 0.24, 0.95)
+        level.ringSegments = {}
+        local segmentCount = 128
+        local ringRadius = 24
+        local segmentSize = 2.4
+        for index = 1, segmentCount do
+            local angle = (index - 1) * (2 * math.pi / segmentCount)
+            local segment = level:CreateTexture(nil, "ARTWORK")
+            segment:SetTexture("Interface\\Buttons\\WHITE8X8")
+            segment:SetSize(segmentSize, segmentSize)
+            segment:SetPoint(
+                "CENTER", level, "CENTER",
+                math.cos(angle) * ringRadius,
+                math.sin(angle) * ringRadius
+            )
+            segment:SetVertexColor(0.78, 0.48, 0.24, 1)
+            level.ringSegments[index] = segment
+        end
 
         level.number = level:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge")
         level.number:SetPoint("CENTER", level, "CENTER", 0, 1)
