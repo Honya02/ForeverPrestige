@@ -325,21 +325,28 @@ end
 local ACHIEVEMENT_SOUND_OPTIONS = {}
 
 local function BuildAchievementSoundOptions()
+    -- A small, curated list instead of every internal SOUNDKIT constant.
+    local preferred = {
+        { key = "ACHIEVEMENT", label = "Achievement unlocked" },
+        { key = "LEVELUP", label = "Level up" },
+        { key = "QUEST_COMPLETE", label = "Quest complete" },
+        { key = "RAID_WARNING", label = "Raid warning" },
+        { key = "READY_CHECK", label = "Ready check" },
+        { key = "IG_MAINMENU_OPTION", label = "Menu click" },
+    }
     local options = {}
     if type(SOUNDKIT) == "table" then
-        for name, soundKitID in pairs(SOUNDKIT) do
-            if type(name) == "string" and type(soundKitID) == "number" then
+        for _, item in ipairs(preferred) do
+            local soundKitID = SOUNDKIT[item.key]
+            if type(soundKitID) == "number" then
                 options[#options + 1] = {
-                    key = name,
-                    label = name,
+                    key = item.key,
+                    label = item.label,
                     soundKitID = soundKitID,
                 }
             end
         end
     end
-    table.sort(options, function(a, b)
-        return a.label < b.label
-    end)
     ACHIEVEMENT_SOUND_OPTIONS = options
     return options
 end
@@ -368,20 +375,16 @@ local function PlayAchievementSound(preview)
         return
     end
 
-    -- The WoW Forever client exposes the legacy numeric PlaySound(SoundKitID) API.
+    -- Prefer the legacy numeric PlaySound API used by classic clients.
     if type(PlaySound) == "function" then
-        local ok = pcall(PlaySound, soundKitID, "SFX")
+        local ok = pcall(PlaySound, soundKitID)
         if ok then return end
-        pcall(PlaySound, soundKitID)
-        return
     end
-
-    -- Newer clients may expose C_Sound instead.
     if C_Sound and type(C_Sound.PlaySound) == "function" then
-        pcall(C_Sound.PlaySound, soundKitID)
-    else
-        Print("This client does not expose a supported sound playback API.")
+        local ok = pcall(C_Sound.PlaySound, soundKitID)
+        if ok then return end
     end
+    Print("Sound playback failed. Check the WoW sound settings and selected sound.")
 end
 
 local XP_FLOATING_FRAMES = {}
@@ -767,7 +770,7 @@ local function CreatePrestigeHUD()
         local bar = CreateFrame("StatusBar", "ForeverPrestigeXPBar", UIParent)
         bar:SetSize(300, 22)
         bar:SetStatusBarTexture("Interface\\TargetingFrame\\UI-StatusBar")
-        bar:SetFrameStrata("MEDIUM")
+        bar:SetFrameStrata("HIGH")
         bar:SetMinMaxValues(0, 1)
         bar:SetValue(0)
         bar:SetMovable(true)
@@ -794,7 +797,7 @@ local function CreatePrestigeHUD()
     if not PRESTIGE_HUD.level then
         local level = CreateFrame("Frame", "ForeverPrestigeLevelHUD", UIParent)
         level:SetSize(260, 38)
-        level:SetFrameStrata("MEDIUM")
+        level:SetFrameStrata("HIGH")
         level:SetMovable(true)
         level:EnableMouse(true)
         level:RegisterForDrag("LeftButton")
@@ -824,9 +827,13 @@ local function SetPrestigeHUDMoveMode(widget, enabled)
     widget:EnableMouse(widget.moveMode)
     if widget.moveMode then
         widget:SetMovable(true)
-        widget:SetAlpha(0.85)
+        -- Lift the widget above the main Prestige window so it can be dragged.
+        widget:SetFrameStrata("FULLSCREEN_DIALOG")
+        widget:SetFrameLevel(100)
+        widget:SetAlpha(0.9)
     else
         widget:StopMovingOrSizing()
+        widget:SetFrameStrata("HIGH")
         widget:SetAlpha(1)
     end
 end
@@ -2242,32 +2249,9 @@ local function OpenPrestigeUI()
             settings.playAchievementSound = not settings.playAchievementSound
         end)
 
-        local soundVolumeLabel = CreateUILabel(soundCard, "", "GameFontHighlightSmall",
-            "TOPLEFT", soundCard, "TOPLEFT", 14, -98, UI_COLORS.text)
-        local soundVolumeSlider = CreateFrame("Slider", nil, soundCard)
-        soundVolumeSlider:SetPoint("TOPLEFT", soundCard, "TOPLEFT", 16, -119)
-        soundVolumeSlider:SetSize(420, 14)
-        soundVolumeSlider:SetOrientation("HORIZONTAL")
-        soundVolumeSlider:SetMinMaxValues(0, 100)
-        soundVolumeSlider:SetValueStep(5)
-        soundVolumeSlider:SetObeyStepOnDrag(true)
-        soundVolumeSlider:SetValue((settings.achievementSoundVolume or 0.8) * 100)
-        local soundTrack = CreateUITexture(soundVolumeSlider, "BACKGROUND", { 0.22, 0.20, 0.17, 1 })
-        soundTrack:SetPoint("LEFT", soundVolumeSlider, "LEFT", 0, 0)
-        soundTrack:SetPoint("RIGHT", soundVolumeSlider, "RIGHT", 0, 0)
-        soundTrack:SetHeight(4)
-        local soundThumb = soundVolumeSlider:CreateTexture(nil, "OVERLAY")
-        soundThumb:SetTexture("Interface\\Buttons\\UI-SliderBar-Button-Horizontal")
-        soundThumb:SetSize(18, 24)
-        soundVolumeSlider:SetThumbTexture(soundThumb)
-        soundVolumeSlider:SetScript("OnValueChanged", function(self, value)
-            settings.achievementSoundVolume = math.max(0, math.min(1, value / 100))
-            soundVolumeLabel:SetText("Volume: " .. math.floor(settings.achievementSoundVolume * 100 + 0.5) .. "%")
-        end)
-        if not (C_Sound and C_Sound.PlaySound) then
-            soundVolumeSlider:Disable()
-            soundVolumeLabel:SetText("Volume: controlled by game SFX settings")
-        end
+        local soundVolumeLabel = CreateUILabel(soundCard,
+            "Volume is controlled by WoW sound settings.",
+            "GameFontHighlightSmall", "TOPLEFT", soundCard, "TOPLEFT", 14, -102, UI_COLORS.muted)
 
         -- Close the popup when the settings panel is hidden.
         soundCard:SetScript("OnHide", CloseSoundMenu)
@@ -2380,9 +2364,15 @@ local function OpenPrestigeUI()
         local function RefreshSettingsLabels()
             achievementToggle.label:SetText("Achievement toast: " .. (settings.showAchievementToast and "ON" or "OFF"))
             xpToggle.label:SetText("Floating XP: " .. (settings.showFloatingXP and "ON" or "OFF"))
-            soundToggle.label:SetText("Sound: " .. (settings.playAchievementSound and "ON" or "OFF"))
-            soundVolumeLabel:SetText("Volume: " .. math.floor((settings.achievementSoundVolume or 0.8) * 100 + 0.5) .. "%" ..
-                (C_Sound and C_Sound.PlaySound and "" or "  •  volume control unavailable"))
+            hudBarToggle.label:SetText("XP BAR: " .. (settings.showPrestigeXPBar and "ON" or "OFF"))
+            hudLevelToggle.label:SetText("LEVEL: " .. (settings.showPrestigeLevelHUD and "ON" or "OFF"))
+            hudBarColor.label:SetText("Bar: " .. (XP_COLORS[settings.prestigeBarColor] or XP_COLORS[2]).name)
+            hudLevelColor.label:SetText("Text: " .. (XP_COLORS[settings.prestigeTextColor] or XP_COLORS[2]).name)
+            hudBarFont.RefreshFontLabel()
+            hudLevelFont.RefreshFontLabel()
+            xpFontButton.RefreshFontLabel()
+            soundToggle.label:SetText("Achievement sound: " .. (settings.playAchievementSound and "ON" or "OFF"))
+            soundVolumeLabel:SetText("Volume is controlled by WoW sound settings.")
             positionLabel:SetText((settings.toastX ~= nil and settings.toastY ~= nil) and "Position saved" or "Position: default")
             scaleLabel:SetText("Size: " .. math.floor((settings.toastScale or 1) * 100) .. "%")
             xpFontLabel:SetText("Font: " .. (XP_FONTS[settings.xpFont] or XP_FONTS[1]).name)
