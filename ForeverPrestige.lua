@@ -593,6 +593,9 @@ local KILL_EVENT_DIAGNOSTICS = {
     ignoredPlayerDeaths = 0,
     ignoredOutsideGroupInstance = 0,
     ignoredTrivial = 0,
+    anonymousCreditedKills = 0,
+    ignoredWhileGroupMemberDead = 0,
+    ignoredUnknownGroupState = 0,
 }
 
 local function IsSecretValue(value)
@@ -637,6 +640,71 @@ local function GetKillClassification(targetGUID)
     return "normal"
 end
 
+-- Returns true/false only when every current group member can be checked.
+-- nil means the roster state is restricted or could not be read safely.
+local function AreGroupMembersDead()
+    if type(UnitExists) ~= "function"
+        or type(UnitIsDeadOrGhost) ~= "function" then
+        return nil
+    end
+
+    local units = {}
+    if IsInRaid and IsInRaid() then
+        for i = 1, 40 do
+            units[#units + 1] = "raid" .. i
+        end
+    else
+        units[#units + 1] = "player"
+        for i = 1, 4 do
+            units[#units + 1] = "party" .. i
+        end
+    end
+
+    for _, unit in ipairs(units) do
+        local existsOK, exists = pcall(UnitExists, unit)
+        if not existsOK or IsSecretValue(exists) then
+            return nil
+        end
+
+        if exists then
+            local deadOK, isDead = pcall(UnitIsDeadOrGhost, unit)
+            if not deadOK or IsSecretValue(isDead) then
+                return nil
+            end
+            if isDead then
+                return true
+            end
+        end
+    end
+
+    return false
+end
+
+local function RegisterAnonymousNormalKill()
+    local reward = KILL_REWARDS.normal
+    if not reward then
+        return false
+    end
+
+    ForeverPrestigeDB.stats.kills = ForeverPrestigeDB.stats.kills + 1
+    ForeverPrestigeDB.stats[reward.stat] =
+        ForeverPrestigeDB.stats[reward.stat] + 1
+
+    AddXPToProfile(
+        ForeverPrestigeDB,
+        reward.xp,
+        "Kill: " .. reward.label,
+        true
+    )
+
+    CheckAchievements(ForeverPrestigeDB)
+    KILL_EVENT_DIAGNOSTICS.creditedKills =
+        KILL_EVENT_DIAGNOSTICS.creditedKills + 1
+    KILL_EVENT_DIAGNOSTICS.anonymousCreditedKills =
+        KILL_EVENT_DIAGNOSTICS.anonymousCreditedKills + 1
+    return true
+end
+
 local function HandleObservedKill(targetGUID, source)
     if source == "PARTY_KILL" then
         KILL_EVENT_DIAGNOSTICS.partyKillEvents =
@@ -654,6 +722,34 @@ local function HandleObservedKill(targetGUID, source)
             KILL_EVENT_DIAGNOSTICS.invalidGUIDs =
                 KILL_EVENT_DIAGNOSTICS.invalidGUIDs + 1
         end
+
+        -- In restricted instances the victim GUID can be secret. Use only
+        -- UNIT_DIED (never both event types) and award a normal-mob point
+        -- only while every current group member is verifiably alive.
+        if source ~= "UNIT_DIED" then
+            return
+        end
+
+        local inGroup = IsInGroup and IsInGroup()
+        local inInstance = IsInInstance and select(1, IsInInstance())
+        if not inGroup or not inInstance then
+            KILL_EVENT_DIAGNOSTICS.ignoredOutsideGroupInstance =
+                KILL_EVENT_DIAGNOSTICS.ignoredOutsideGroupInstance + 1
+            return
+        end
+
+        local groupHasDeadMember = AreGroupMembersDead()
+        if groupHasDeadMember == nil then
+            KILL_EVENT_DIAGNOSTICS.ignoredUnknownGroupState =
+                KILL_EVENT_DIAGNOSTICS.ignoredUnknownGroupState + 1
+            return
+        elseif groupHasDeadMember then
+            KILL_EVENT_DIAGNOSTICS.ignoredWhileGroupMemberDead =
+                KILL_EVENT_DIAGNOSTICS.ignoredWhileGroupMemberDead + 1
+            return
+        end
+
+        RegisterAnonymousNormalKill()
         return
     end
 
@@ -1576,6 +1672,9 @@ SlashCmdList["FOREVERPRESTIGE"] = function(message)
             Print("Ignored player deaths: " .. d.ignoredPlayerDeaths)
             Print("Ignored outside grouped instances: " .. d.ignoredOutsideGroupInstance)
             Print("Ignored trivial mobs: " .. d.ignoredTrivial)
+            Print("Anonymous kills credited: " .. d.anonymousCreditedKills)
+            Print("Ignored while group member dead: " .. d.ignoredWhileGroupMemberDead)
+            Print("Ignored unknown group state: " .. d.ignoredUnknownGroupState)
         else
             Print("Usage: /prestige debug kills")
         end
