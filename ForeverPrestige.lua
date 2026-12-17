@@ -852,13 +852,16 @@ local function CreatePrestigeHUD()
         local circleFill = level:CreateTexture(nil, "BACKGROUND")
         circleFill:SetTexture("Interface\\Minimap\\UI-Minimap-Background")
         circleFill:SetVertexColor(0.035, 0.03, 0.022, 0.98)
-        circleFill:SetSize(49, 49)
+        -- Keep the dark medallion inside the actual gold rim. The tracking
+        -- border texture contains transparent outer padding, so it must be
+        -- smaller than the old 64px frame rather than stretched to its edges.
+        circleFill:SetSize(42, 42)
         circleFill:SetPoint("CENTER", level, "CENTER", 0, 0)
 
         local ornament = level:CreateTexture(nil, "ARTWORK")
         ornament:SetTexture("Interface\\Minimap\\MiniMap-TrackingBorder")
         ornament:SetVertexColor(0.95, 0.76, 0.39, 1)
-        ornament:SetSize(64, 64)
+        ornament:SetSize(54, 54)
         ornament:SetPoint("CENTER", level, "CENTER", 0, 0)
         level.ornament = ornament
 
