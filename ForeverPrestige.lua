@@ -1924,13 +1924,14 @@ local function OpenPrestigeUI()
         local hudCard = CreateSettingsCard(
             "PRESTIGE HUD",
             "Two independent on-screen widgets. Move each one, then lock its position.",
-            -130, 270
+            -130, 280
         )
         local function HUDButton(parent, text, x, y, callback)
             return MakeSettingsButton(parent, text, 202, x, y, callback)
         end
         local hudBarToggle = HUDButton(hudCard, "", 14, -66, function()
             settings.showPrestigeXPBar = not settings.showPrestigeXPBar
+            hudBarToggle.label:SetText("XP BAR: " .. (settings.showPrestigeXPBar and "ON" or "OFF"))
             UpdatePrestigeHUD()
         end)
         local hudBarMove = HUDButton(hudCard, "Move XP bar", 14, -102, function()
@@ -1943,10 +1944,12 @@ local function OpenPrestigeUI()
         end)
         local hudBarFont = HUDButton(hudCard, "XP font: next", 14, -174, function()
             settings.prestigeBarFont = (settings.prestigeBarFont or 1) % #XP_FONTS + 1
+            hudBarFont.label:SetText("XP font: " .. XP_FONTS[settings.prestigeBarFont].name)
             UpdatePrestigeHUD()
         end)
         local hudBarColor = HUDButton(hudCard, "Bar color: next", 14, -210, function()
             settings.prestigeBarColor = (settings.prestigeBarColor or 2) % #XP_COLORS + 1
+            hudBarColor.label:SetText("Bar: " .. XP_COLORS[settings.prestigeBarColor].name)
             UpdatePrestigeHUD()
         end)
         local hudBarSizeMinus = MakeSettingsButton(hudCard, "−", 38, 14, -246, function()
@@ -1960,6 +1963,7 @@ local function OpenPrestigeUI()
 
         local hudLevelToggle = HUDButton(hudCard, "", 238, -66, function()
             settings.showPrestigeLevelHUD = not settings.showPrestigeLevelHUD
+            hudLevelToggle.label:SetText("LEVEL: " .. (settings.showPrestigeLevelHUD and "ON" or "OFF"))
             UpdatePrestigeHUD()
         end)
         local hudLevelMove = HUDButton(hudCard, "Move level", 238, -102, function()
@@ -1972,10 +1976,12 @@ local function OpenPrestigeUI()
         end)
         local hudLevelFont = HUDButton(hudCard, "Level font: next", 238, -174, function()
             settings.prestigeLevelFont = (settings.prestigeLevelFont or 1) % #XP_FONTS + 1
+            hudLevelFont.label:SetText("Level font: " .. XP_FONTS[settings.prestigeLevelFont].name)
             UpdatePrestigeHUD()
         end)
         local hudLevelColor = HUDButton(hudCard, "Text color: next", 238, -210, function()
             settings.prestigeTextColor = (settings.prestigeTextColor or 2) % #XP_COLORS + 1
+            hudLevelColor.label:SetText("Text: " .. XP_COLORS[settings.prestigeTextColor].name)
             UpdatePrestigeHUD()
         end)
         local hudLevelSizeMinus = MakeSettingsButton(hudCard, "−", 38, 238, -246, function()
