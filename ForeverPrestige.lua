@@ -1557,6 +1557,7 @@ local function OpenPrestigeUI()
         end)
 
         CreateUILabel(settingsPage, "FLOATING XP TEXT", "GameFontNormal", "TOPLEFT", settingsPage, "TOPLEFT", 4, -214, UI_COLORS.gold)
+        local xpLiveText, xpColorSwatch
         local xpFontLabel = CreateUILabel(settingsPage, "", "GameFontHighlightSmall", "TOPLEFT", settingsPage, "TOPLEFT", 4, -238, UI_COLORS.text)
         local xpFontButton = CreateUIButton(settingsPage, "Next font", 150, 28, "TOPLEFT", settingsPage, "TOPLEFT", 4, -258, function()
             settings.xpFont = (tonumber(settings.xpFont) or 1) % #XP_FONTS + 1
@@ -1603,7 +1604,7 @@ local function OpenPrestigeUI()
                 end
             end
         end)
-        local xpColorSwatch = CreateUITexture(xpColorButton, "ARTWORK", { 0.639, 0.208, 0.933, 1 })
+        xpColorSwatch = CreateUITexture(xpColorButton, "ARTWORK", { 0.639, 0.208, 0.933, 1 })
         xpColorSwatch:SetSize(18, 18)
         xpColorSwatch:SetPoint("RIGHT", xpColorButton, "RIGHT", -8, 0)
 
@@ -1622,13 +1623,10 @@ local function OpenPrestigeUI()
             xpDurationLabel:SetText("Visible: " .. settings.xpDuration .. " sec")
         end)
 
-        local xpLiveText = settingsPage:CreateFontString(nil, "OVERLAY", "GameFontNormalHuge")
-        xpLiveText:SetPoint("BOTTOM", settingsPage, "BOTTOM", 0, 10)
+        xpLiveText = settingsPage:CreateFontString(nil, "OVERLAY", "GameFontNormalHuge")
+        xpLiveText:SetPoint("BOTTOM", settingsPage, "BOTTOM", 0, 12)
         xpLiveText:SetText("+100 XP")
         xpLiveText:SetFont((XP_FONTS[settings.xpFont] or XP_FONTS[1]).path, 24, "OUTLINE")
-        local xpLiveSubtext = settingsPage:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-        xpLiveSubtext:SetPoint("TOP", xpLiveText, "BOTTOM", 0, -1)
-        xpLiveSubtext:SetText("Defias Pillager · live preview")
         local initialColor = GetXPColor(settings)
         xpLiveText:SetTextColor(initialColor.r, initialColor.g, initialColor.b)
         xpColorSwatch:SetVertexColor(initialColor.r, initialColor.g, initialColor.b, 1)
@@ -1894,6 +1892,9 @@ local function OpenPrestigeUI()
             local historyWidth = math.max(418, historyPage:GetWidth() - 4)
             for _, row in ipairs(historyRows) do
                 row:SetWidth(historyWidth)
+            end
+            if prestigeUI and prestigeUI.RefreshAchievements then
+                prestigeUI.RefreshAchievements()
             end
         end
 
