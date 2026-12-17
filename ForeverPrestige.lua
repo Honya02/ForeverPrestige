@@ -264,6 +264,7 @@ local function InitializeProfile(profile)
     -- Persistent HUD widgets: XP progress bar and current Prestige level.
     profile.settings.showPrestigeXPBar = profile.settings.showPrestigeXPBar ~= false
     profile.settings.showPrestigeLevelHUD = profile.settings.showPrestigeLevelHUD ~= false
+    profile.settings.prestigeLevelAttachToPlayerFrame = profile.settings.prestigeLevelAttachToPlayerFrame ~= false
     profile.settings.prestigeBarX = tonumber(profile.settings.prestigeBarX)
     profile.settings.prestigeBarY = tonumber(profile.settings.prestigeBarY)
     profile.settings.prestigeLevelX = tonumber(profile.settings.prestigeLevelX)
@@ -738,24 +739,23 @@ local function UpdatePrestigeHUD()
 
     PRESTIGE_HUD.bar:SetMinMaxValues(0, required)
     PRESTIGE_HUD.bar:SetValue(math.min(current, required))
-    PRESTIGE_HUD.bar.value:SetText(FormatNumber(current) .. " / " .. FormatNumber(required) .. " XP  (" .. math.floor(progress * 100) .. "%)")
-    PRESTIGE_HUD.bar.value:SetTextColor(
-        GetPrestigeHUDColor(settings.prestigeTextColor).r,
-        GetPrestigeHUDColor(settings.prestigeTextColor).g,
-        GetPrestigeHUDColor(settings.prestigeTextColor).b
-    )
+    PRESTIGE_HUD.bar.value:SetText(FormatNumber(current) .. " / " .. FormatNumber(required) .. " XP")
+    PRESTIGE_HUD.bar.percent:SetText(math.floor(progress * 100) .. "%")
+    PRESTIGE_HUD.bar.value:SetTextColor(0.96, 0.91, 0.78)
+    PRESTIGE_HUD.bar.percent:SetTextColor(1, 0.82, 0.42)
     PRESTIGE_HUD.bar:SetStatusBarColor(
         GetPrestigeHUDColor(settings.prestigeBarColor).r,
         GetPrestigeHUDColor(settings.prestigeBarColor).g,
         GetPrestigeHUDColor(settings.prestigeBarColor).b,
         1
     )
-    ApplyPrestigeHUDFont(PRESTIGE_HUD.bar.value, settings.prestigeBarFont, 13)
+    ApplyPrestigeHUDFont(PRESTIGE_HUD.bar.value, settings.prestigeBarFont, 12)
+    ApplyPrestigeHUDFont(PRESTIGE_HUD.bar.percent, settings.prestigeBarFont, 12)
 
-    PRESTIGE_HUD.level.text:SetText("PRESTIGE  " .. FormatNumber(level))
+    PRESTIGE_HUD.level.number:SetText(FormatNumber(level))
     local levelColor = GetPrestigeHUDColor(settings.prestigeTextColor)
-    PRESTIGE_HUD.level.text:SetTextColor(levelColor.r, levelColor.g, levelColor.b)
-    ApplyPrestigeHUDFont(PRESTIGE_HUD.level.text, settings.prestigeLevelFont, 22)
+    PRESTIGE_HUD.level.number:SetTextColor(levelColor.r, levelColor.g, levelColor.b)
+    ApplyPrestigeHUDFont(PRESTIGE_HUD.level.number, settings.prestigeLevelFont, 23)
 
     PRESTIGE_HUD.bar:SetScale(settings.prestigeBarScale or 1)
     PRESTIGE_HUD.level:SetScale(settings.prestigeLevelScale or 1)
@@ -769,24 +769,58 @@ local function CreatePrestigeHUD()
 
     if not PRESTIGE_HUD.bar then
         local bar = CreateFrame("StatusBar", "ForeverPrestigeXPBar", UIParent)
-        bar:SetSize(300, 22)
-        bar:SetStatusBarTexture("Interface\\TargetingFrame\\UI-StatusBar")
+        bar:SetSize(340, 34)
+        bar:SetStatusBarTexture("Interface\\Buttons\\WHITE8X8")
         bar:SetFrameStrata("HIGH")
         bar:SetMinMaxValues(0, 1)
         bar:SetValue(0)
         bar:SetMovable(true)
-        -- A locked HUD widget must never intercept clicks intended for the UI.
         bar:EnableMouse(false)
         bar:RegisterForDrag("LeftButton")
         bar:SetClampedToScreen(true)
 
         local bg = bar:CreateTexture(nil, "BACKGROUND")
         bg:SetTexture("Interface\\Buttons\\WHITE8X8")
-        bg:SetVertexColor(0.035, 0.03, 0.025, 0.92)
-        bg:SetAllPoints(bar)
+        bg:SetVertexColor(0.018, 0.022, 0.03, 0.96)
+        bg:SetPoint("TOPLEFT", bar, "TOPLEFT", -3, 3)
+        bg:SetPoint("BOTTOMRIGHT", bar, "BOTTOMRIGHT", 3, -3)
+
+        local inset = bar:CreateTexture(nil, "BORDER")
+        inset:SetTexture("Interface\\Buttons\\WHITE8X8")
+        inset:SetVertexColor(0.055, 0.06, 0.075, 1)
+        inset:SetAllPoints(bar)
+
+        local topEdge = bar:CreateTexture(nil, "ARTWORK")
+        topEdge:SetTexture("Interface\\Buttons\\WHITE8X8")
+        topEdge:SetVertexColor(0.92, 0.72, 0.34, 0.95)
+        topEdge:SetPoint("TOPLEFT", bar, "TOPLEFT", -2, 3)
+        topEdge:SetPoint("TOPRIGHT", bar, "TOPRIGHT", 2, 3)
+        topEdge:SetHeight(2)
+
+        local bottomEdge = bar:CreateTexture(nil, "ARTWORK")
+        bottomEdge:SetTexture("Interface\\Buttons\\WHITE8X8")
+        bottomEdge:SetVertexColor(0.48, 0.34, 0.16, 0.9)
+        bottomEdge:SetPoint("BOTTOMLEFT", bar, "BOTTOMLEFT", -2, -3)
+        bottomEdge:SetPoint("BOTTOMRIGHT", bar, "BOTTOMRIGHT", 2, -3)
+        bottomEdge:SetHeight(1)
+
+        local leftCap = bar:CreateTexture(nil, "OVERLAY")
+        leftCap:SetTexture("Interface\\Buttons\\WHITE8X8")
+        leftCap:SetVertexColor(1, 0.83, 0.48, 1)
+        leftCap:SetSize(2, 24)
+        leftCap:SetPoint("LEFT", bar, "LEFT", 0, 0)
+        local rightCap = bar:CreateTexture(nil, "OVERLAY")
+        rightCap:SetTexture("Interface\\Buttons\\WHITE8X8")
+        rightCap:SetVertexColor(0.72, 0.53, 0.25, 1)
+        rightCap:SetSize(2, 24)
+        rightCap:SetPoint("RIGHT", bar, "RIGHT", 0, 0)
+
         bar.value = bar:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
-        bar.value:SetPoint("CENTER", bar, "CENTER", 0, 0)
+        bar.value:SetPoint("CENTER", bar, "CENTER", -10, 0)
         bar.value:SetJustifyH("CENTER")
+        bar.percent = bar:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
+        bar.percent:SetPoint("RIGHT", bar, "RIGHT", -10, 0)
+        bar.percent:SetJustifyH("RIGHT")
         bar:SetScript("OnDragStart", function(self)
             if self.moveMode then self:StartMoving() end
         end)
@@ -798,16 +832,46 @@ local function CreatePrestigeHUD()
 
     if not PRESTIGE_HUD.level then
         local level = CreateFrame("Frame", "ForeverPrestigeLevelHUD", UIParent)
-        level:SetSize(260, 38)
+        level:SetSize(176, 48)
         level:SetFrameStrata("HIGH")
         level:SetMovable(true)
-        -- Mouse input is enabled only while the user is moving this widget.
         level:EnableMouse(false)
         level:RegisterForDrag("LeftButton")
         level:SetClampedToScreen(true)
-        level.text = level:CreateFontString(nil, "OVERLAY", "GameFontNormalHuge")
-        level.text:SetPoint("CENTER", level, "CENTER", 0, 0)
-        level.text:SetJustifyH("CENTER")
+
+        local levelBG = level:CreateTexture(nil, "BACKGROUND")
+        levelBG:SetTexture("Interface\\Buttons\\WHITE8X8")
+        levelBG:SetVertexColor(0.018, 0.022, 0.03, 0.97)
+        levelBG:SetPoint("TOPLEFT", level, "TOPLEFT", -2, 2)
+        levelBG:SetPoint("BOTTOMRIGHT", level, "BOTTOMRIGHT", 2, -2)
+
+        local levelBorder = level:CreateTexture(nil, "BORDER")
+        levelBorder:SetTexture("Interface\\Buttons\\WHITE8X8")
+        levelBorder:SetVertexColor(0.48, 0.36, 0.19, 1)
+        levelBorder:SetPoint("TOPLEFT", level, "TOPLEFT", -2, 2)
+        levelBorder:SetPoint("TOPRIGHT", level, "TOPRIGHT", 2, 2)
+        levelBorder:SetHeight(2)
+        local levelBottom = level:CreateTexture(nil, "BORDER")
+        levelBottom:SetTexture("Interface\\Buttons\\WHITE8X8")
+        levelBottom:SetVertexColor(0.3, 0.23, 0.14, 1)
+        levelBottom:SetPoint("BOTTOMLEFT", level, "BOTTOMLEFT", -2, -2)
+        levelBottom:SetPoint("BOTTOMRIGHT", level, "BOTTOMRIGHT", 2, -2)
+        levelBottom:SetHeight(2)
+
+        local icon = level:CreateTexture(nil, "ARTWORK")
+        icon:SetTexture("Interface\\Icons\\Achievement_Level_60")
+        icon:SetSize(34, 34)
+        icon:SetPoint("LEFT", level, "LEFT", 7, 0)
+        icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
+
+        local label = level:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+        label:SetPoint("TOPLEFT", icon, "TOPRIGHT", 7, -5)
+        label:SetText("FOREVER PRESTIGE")
+        label:SetTextColor(0.72, 0.67, 0.57)
+
+        level.number = level:CreateFontString(nil, "OVERLAY", "GameFontNormalHuge")
+        level.number:SetPoint("BOTTOMLEFT", icon, "BOTTOMRIGHT", 7, 3)
+        level.number:SetJustifyH("LEFT")
         level:SetScript("OnDragStart", function(self)
             if self.moveMode then self:StartMoving() end
         end)
@@ -830,7 +894,11 @@ local function CreatePrestigeHUD()
     PRESTIGE_HUD.bar:ClearAllPoints()
     PRESTIGE_HUD.bar:SetPoint("CENTER", UIParent, "CENTER", settings.prestigeBarX, settings.prestigeBarY)
     PRESTIGE_HUD.level:ClearAllPoints()
-    PRESTIGE_HUD.level:SetPoint("CENTER", UIParent, "CENTER", settings.prestigeLevelX, settings.prestigeLevelY)
+    if settings.prestigeLevelAttachToPlayerFrame and _G.PlayerFrame then
+        PRESTIGE_HUD.level:SetPoint("TOPLEFT", _G.PlayerFrame, "BOTTOMLEFT", 0, -7)
+    else
+        PRESTIGE_HUD.level:SetPoint("CENTER", UIParent, "CENTER", settings.prestigeLevelX, settings.prestigeLevelY)
+    end
     UpdatePrestigeHUD()
 end
 
@@ -840,6 +908,12 @@ local function SetPrestigeHUDMoveMode(widget, enabled)
     widget:EnableMouse(widget.moveMode)
     if widget.moveMode then
         widget:SetMovable(true)
+        if widget == PRESTIGE_HUD.level and settings.prestigeLevelAttachToPlayerFrame then
+            local x, y = widget:GetCenter()
+            widget:ClearAllPoints()
+            if x and y then widget:SetPoint("CENTER", UIParent, "BOTTOMLEFT", x, y) end
+            settings.prestigeLevelAttachToPlayerFrame = false
+        end
         -- Lift the widget above the main Prestige window so it can be dragged.
         widget:SetFrameStrata("FULLSCREEN_DIALOG")
         widget:SetFrameLevel(100)
@@ -858,6 +932,7 @@ local function SavePrestigeHUDPosition(widget, keyX, keyY)
     if x and y and parentX and parentY then
         local settings = GetNotificationSettings()
         settings[keyX], settings[keyY] = x - parentX, y - parentY
+        if widget == PRESTIGE_HUD.level then settings.prestigeLevelAttachToPlayerFrame = false end
     end
     SetPrestigeHUDMoveMode(widget, false)
     UpdatePrestigeHUD()
@@ -2072,7 +2147,7 @@ local function OpenPrestigeUI()
         local hudCard = CreateSettingsCard(
             "PRESTIGE HUD",
             "Two independent on-screen widgets. Move each one, then lock its position.",
-            -130, 280
+            -130, 320
         )
         local function HUDButton(parent, text, x, y, callback)
             return MakeSettingsButton(parent, text, 202, x, y, callback)
@@ -2146,12 +2221,20 @@ local function OpenPrestigeUI()
             settings.prestigeLevelScale = math.min(1.8, (settings.prestigeLevelScale or 1) + 0.05)
             UpdatePrestigeHUD()
         end)
+        local hudAttachToggle
+        hudAttachToggle = HUDButton(hudCard,
+            "Attach level to PlayerFrame: " .. (settings.prestigeLevelAttachToPlayerFrame and "ON" or "OFF"),
+            426, 14, -282, function()
+                settings.prestigeLevelAttachToPlayerFrame = not settings.prestigeLevelAttachToPlayerFrame
+                hudAttachToggle.label:SetText("Attach level to PlayerFrame: " .. (settings.prestigeLevelAttachToPlayerFrame and "ON" or "OFF"))
+                CreatePrestigeHUD()
+            end)
 
         -- 3. Achievement celebration
         local celebrationCard = CreateSettingsCard(
             "ACHIEVEMENT CELEBRATION",
             "Move the unlock notification and adjust its size.",
-            -414, 164
+            -454, 164
         )
         local positionLabel = CreateUILabel(celebrationCard, "", "GameFontHighlightSmall",
             "TOPLEFT", celebrationCard, "TOPLEFT", 14, -58, UI_COLORS.text)
@@ -2236,7 +2319,7 @@ local function OpenPrestigeUI()
         local soundCard = CreateSettingsCard(
             "ACHIEVEMENT SOUND",
             "Pick a sound, preview it, and set its playback volume.",
-            -590, 166
+            -630, 166
         )
         -- Build the complete list from every numeric SOUNDKIT entry exposed by the client.
         BuildAchievementSoundOptions()
@@ -2315,7 +2398,7 @@ local function OpenPrestigeUI()
         local xpCard = CreateSettingsCard(
             "FLOATING XP TEXT",
             "Customize the floating reward text shown after gaining Prestige XP.",
-            -766, 218
+            -806, 218
         )
         local xpLiveText = xpCard:CreateFontString(nil, "OVERLAY", "GameFontNormalHuge")
         xpLiveText:SetPoint("TOPRIGHT", xpCard, "TOPRIGHT", -18, -16)
