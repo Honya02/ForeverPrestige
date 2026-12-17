@@ -749,13 +749,13 @@ local function UpdatePrestigeHUD()
         GetPrestigeHUDColor(settings.prestigeBarColor).b,
         1
     )
-    ApplyPrestigeHUDFont(PRESTIGE_HUD.bar.value, settings.prestigeBarFont, 12)
-    ApplyPrestigeHUDFont(PRESTIGE_HUD.bar.percent, settings.prestigeBarFont, 12)
+    ApplyPrestigeHUDFont(PRESTIGE_HUD.bar.value, settings.prestigeBarFont, 11)
+    ApplyPrestigeHUDFont(PRESTIGE_HUD.bar.percent, settings.prestigeBarFont, 11)
 
     PRESTIGE_HUD.level.number:SetText(FormatNumber(level))
     local levelColor = GetPrestigeHUDColor(settings.prestigeTextColor)
     PRESTIGE_HUD.level.number:SetTextColor(levelColor.r, levelColor.g, levelColor.b)
-    ApplyPrestigeHUDFont(PRESTIGE_HUD.level.number, settings.prestigeLevelFont, 23)
+    ApplyPrestigeHUDFont(PRESTIGE_HUD.level.number, settings.prestigeLevelFont, 20)
 
     PRESTIGE_HUD.bar:SetScale(settings.prestigeBarScale or 1)
     PRESTIGE_HUD.level:SetScale(settings.prestigeLevelScale or 1)
@@ -769,8 +769,8 @@ local function CreatePrestigeHUD()
 
     if not PRESTIGE_HUD.bar then
         local bar = CreateFrame("StatusBar", "ForeverPrestigeXPBar", UIParent)
-        bar:SetSize(340, 34)
-        bar:SetStatusBarTexture("Interface\\Buttons\\WHITE8X8")
+        bar:SetSize(320, 18)
+        bar:SetStatusBarTexture("Interface\\TargetingFrame\\UI-StatusBar")
         bar:SetFrameStrata("HIGH")
         bar:SetMinMaxValues(0, 1)
         bar:SetValue(0)
@@ -781,45 +781,34 @@ local function CreatePrestigeHUD()
 
         local bg = bar:CreateTexture(nil, "BACKGROUND")
         bg:SetTexture("Interface\\Buttons\\WHITE8X8")
-        bg:SetVertexColor(0.018, 0.022, 0.03, 0.96)
-        bg:SetPoint("TOPLEFT", bar, "TOPLEFT", -3, 3)
-        bg:SetPoint("BOTTOMRIGHT", bar, "BOTTOMRIGHT", 3, -3)
+        bg:SetVertexColor(0.012, 0.016, 0.024, 0.94)
+        bg:SetPoint("TOPLEFT", bar, "TOPLEFT", -2, 2)
+        bg:SetPoint("BOTTOMRIGHT", bar, "BOTTOMRIGHT", 2, -2)
 
         local inset = bar:CreateTexture(nil, "BORDER")
         inset:SetTexture("Interface\\Buttons\\WHITE8X8")
-        inset:SetVertexColor(0.055, 0.06, 0.075, 1)
+        inset:SetVertexColor(0.045, 0.05, 0.062, 1)
         inset:SetAllPoints(bar)
 
-        local topEdge = bar:CreateTexture(nil, "ARTWORK")
-        topEdge:SetTexture("Interface\\Buttons\\WHITE8X8")
-        topEdge:SetVertexColor(0.92, 0.72, 0.34, 0.95)
-        topEdge:SetPoint("TOPLEFT", bar, "TOPLEFT", -2, 3)
-        topEdge:SetPoint("TOPRIGHT", bar, "TOPRIGHT", 2, 3)
-        topEdge:SetHeight(2)
+        local topLine = bar:CreateTexture(nil, "ARTWORK")
+        topLine:SetTexture("Interface\\Buttons\\WHITE8X8")
+        topLine:SetVertexColor(1, 0.84, 0.52, 0.65)
+        topLine:SetPoint("TOPLEFT", bar, "TOPLEFT", 0, 0)
+        topLine:SetPoint("TOPRIGHT", bar, "TOPRIGHT", 0, 0)
+        topLine:SetHeight(1)
 
-        local bottomEdge = bar:CreateTexture(nil, "ARTWORK")
-        bottomEdge:SetTexture("Interface\\Buttons\\WHITE8X8")
-        bottomEdge:SetVertexColor(0.48, 0.34, 0.16, 0.9)
-        bottomEdge:SetPoint("BOTTOMLEFT", bar, "BOTTOMLEFT", -2, -3)
-        bottomEdge:SetPoint("BOTTOMRIGHT", bar, "BOTTOMRIGHT", 2, -3)
-        bottomEdge:SetHeight(1)
+        local bottomLine = bar:CreateTexture(nil, "ARTWORK")
+        bottomLine:SetTexture("Interface\\Buttons\\WHITE8X8")
+        bottomLine:SetVertexColor(0.02, 0.02, 0.025, 0.95)
+        bottomLine:SetPoint("BOTTOMLEFT", bar, "BOTTOMLEFT", 0, 0)
+        bottomLine:SetPoint("BOTTOMRIGHT", bar, "BOTTOMRIGHT", 0, 0)
+        bottomLine:SetHeight(1)
 
-        local leftCap = bar:CreateTexture(nil, "OVERLAY")
-        leftCap:SetTexture("Interface\\Buttons\\WHITE8X8")
-        leftCap:SetVertexColor(1, 0.83, 0.48, 1)
-        leftCap:SetSize(2, 24)
-        leftCap:SetPoint("LEFT", bar, "LEFT", 0, 0)
-        local rightCap = bar:CreateTexture(nil, "OVERLAY")
-        rightCap:SetTexture("Interface\\Buttons\\WHITE8X8")
-        rightCap:SetVertexColor(0.72, 0.53, 0.25, 1)
-        rightCap:SetSize(2, 24)
-        rightCap:SetPoint("RIGHT", bar, "RIGHT", 0, 0)
-
-        bar.value = bar:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
-        bar.value:SetPoint("CENTER", bar, "CENTER", -10, 0)
-        bar.value:SetJustifyH("CENTER")
-        bar.percent = bar:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
-        bar.percent:SetPoint("RIGHT", bar, "RIGHT", -10, 0)
+        bar.value = bar:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+        bar.value:SetPoint("LEFT", bar, "LEFT", 9, 0)
+        bar.value:SetJustifyH("LEFT")
+        bar.percent = bar:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+        bar.percent:SetPoint("RIGHT", bar, "RIGHT", -9, 0)
         bar.percent:SetJustifyH("RIGHT")
         bar:SetScript("OnDragStart", function(self)
             if self.moveMode then self:StartMoving() end
@@ -832,46 +821,29 @@ local function CreatePrestigeHUD()
 
     if not PRESTIGE_HUD.level then
         local level = CreateFrame("Frame", "ForeverPrestigeLevelHUD", UIParent)
-        level:SetSize(176, 48)
+        level:SetSize(58, 58)
         level:SetFrameStrata("HIGH")
         level:SetMovable(true)
         level:EnableMouse(false)
         level:RegisterForDrag("LeftButton")
         level:SetClampedToScreen(true)
 
-        local levelBG = level:CreateTexture(nil, "BACKGROUND")
-        levelBG:SetTexture("Interface\\Buttons\\WHITE8X8")
-        levelBG:SetVertexColor(0.018, 0.022, 0.03, 0.97)
-        levelBG:SetPoint("TOPLEFT", level, "TOPLEFT", -2, 2)
-        levelBG:SetPoint("BOTTOMRIGHT", level, "BOTTOMRIGHT", 2, -2)
+        local circleFill = level:CreateTexture(nil, "BACKGROUND")
+        circleFill:SetTexture("Interface\\Minimap\\UI-Minimap-Background")
+        circleFill:SetVertexColor(0.035, 0.03, 0.022, 0.98)
+        circleFill:SetSize(43, 43)
+        circleFill:SetPoint("CENTER", level, "CENTER", 0, 0)
 
-        local levelBorder = level:CreateTexture(nil, "BORDER")
-        levelBorder:SetTexture("Interface\\Buttons\\WHITE8X8")
-        levelBorder:SetVertexColor(0.48, 0.36, 0.19, 1)
-        levelBorder:SetPoint("TOPLEFT", level, "TOPLEFT", -2, 2)
-        levelBorder:SetPoint("TOPRIGHT", level, "TOPRIGHT", 2, 2)
-        levelBorder:SetHeight(2)
-        local levelBottom = level:CreateTexture(nil, "BORDER")
-        levelBottom:SetTexture("Interface\\Buttons\\WHITE8X8")
-        levelBottom:SetVertexColor(0.3, 0.23, 0.14, 1)
-        levelBottom:SetPoint("BOTTOMLEFT", level, "BOTTOMLEFT", -2, -2)
-        levelBottom:SetPoint("BOTTOMRIGHT", level, "BOTTOMRIGHT", 2, -2)
-        levelBottom:SetHeight(2)
+        local ornament = level:CreateTexture(nil, "ARTWORK")
+        ornament:SetTexture("Interface\\Minimap\\MiniMap-TrackingBorder")
+        ornament:SetVertexColor(0.95, 0.76, 0.39, 1)
+        ornament:SetSize(64, 64)
+        ornament:SetPoint("CENTER", level, "CENTER", 0, 0)
 
-        local icon = level:CreateTexture(nil, "ARTWORK")
-        icon:SetTexture("Interface\\Icons\\Achievement_Level_60")
-        icon:SetSize(34, 34)
-        icon:SetPoint("LEFT", level, "LEFT", 7, 0)
-        icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
-
-        local label = level:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-        label:SetPoint("TOPLEFT", icon, "TOPRIGHT", 7, -5)
-        label:SetText("FOREVER PRESTIGE")
-        label:SetTextColor(0.72, 0.67, 0.57)
-
-        level.number = level:CreateFontString(nil, "OVERLAY", "GameFontNormalHuge")
-        level.number:SetPoint("BOTTOMLEFT", icon, "BOTTOMRIGHT", 7, 3)
-        level.number:SetJustifyH("LEFT")
+        level.number = level:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge")
+        level.number:SetPoint("CENTER", level, "CENTER", 0, 0)
+        level.number:SetJustifyH("CENTER")
+        level.number:SetTextColor(1, 0.86, 0.58)
         level:SetScript("OnDragStart", function(self)
             if self.moveMode then self:StartMoving() end
         end)
@@ -3032,6 +3004,109 @@ end
 -- EVENT HANDLING
 -- =========================================================
 
+-- =========================================================
+-- PRESTIGE LEVEL TOOLTIP SHARING
+-- =========================================================
+
+local PRESTIGE_COMM_PREFIX = "ForeverPrestige"
+local PRESTIGE_PEERS = {}
+local PRESTIGE_REQUESTS = {}
+
+local function NormalizePlayerKey(name, realm)
+    if not name or name == "" then return nil end
+    local fullName = tostring(name)
+    if realm and realm ~= "" then fullName = fullName .. "-" .. tostring(realm) end
+    return string.lower(fullName)
+end
+
+local function GetUnitPlayerKey(unit)
+    if not UnitName then return nil end
+    local name, realm = UnitName(unit)
+    return NormalizePlayerKey(name, realm)
+end
+
+local function PlayerKeysMatch(first, second)
+    if not first or not second then return false end
+    first = string.lower(first)
+    second = string.lower(second)
+    if first == second then return true end
+    local firstShort = first:match("^([^-]+)")
+    local secondShort = second:match("^([^-]+)")
+    return firstShort == secondShort and (not first:find("-", 1, true) or not second:find("-", 1, true))
+end
+
+local function SendPrestigeAddonMessage(message, target)
+    if C_ChatInfo and type(C_ChatInfo.SendAddonMessage) == "function" then
+        C_ChatInfo.SendAddonMessage(PRESTIGE_COMM_PREFIX, message, "WHISPER", target)
+    elseif type(SendAddonMessage) == "function" then
+        SendAddonMessage(PRESTIGE_COMM_PREFIX, message, "WHISPER", target)
+    end
+end
+
+local function RequestPeerPrestige(unit, key)
+    if not key or not UnitName then return end
+    local now = GetTime and GetTime() or 0
+    local lastRequest = PRESTIGE_REQUESTS[key] or 0
+    if now - lastRequest < 15 then return end
+    PRESTIGE_REQUESTS[key] = now
+    local name, realm = UnitName(unit)
+    local target = name
+    if realm and realm ~= "" then target = name .. "-" .. realm end
+    if target and target ~= "" then
+        SendPrestigeAddonMessage("Q", target)
+    end
+end
+
+local function AddPrestigeLevelToTooltip(tooltip, unit)
+    if not tooltip or not unit or not UnitExists(unit) or not UnitIsPlayer(unit) then return end
+    local key = GetUnitPlayerKey(unit)
+    if not key then return end
+
+    if UnitIsUnit and UnitIsUnit(unit, "player") then
+        tooltip:AddLine("Prestige Level: |cffffd36b" .. FormatNumber(ForeverPrestigeDB.prestigeLevel or 0) .. "|r")
+    else
+        local peer = PRESTIGE_PEERS[key]
+        if not peer then
+            for peerKey, peerData in pairs(PRESTIGE_PEERS) do
+                if PlayerKeysMatch(peerKey, key) then peer = peerData break end
+            end
+        end
+        if peer then
+            tooltip:AddLine("Prestige Level: |cffffd36b" .. FormatNumber(peer.level) .. "|r")
+        else
+            tooltip:AddLine("Prestige Level: |cff888888waiting for addon data...|r")
+            RequestPeerPrestige(unit, key)
+        end
+    end
+    tooltip:Show()
+end
+
+local function RefreshPrestigeTooltipForSender(sender)
+    if not GameTooltip or not GameTooltip:IsShown() or not GameTooltip.GetUnit then return end
+    local _, unit = GameTooltip:GetUnit()
+    if unit and UnitExists(unit) and UnitIsPlayer(unit) then
+        local key = GetUnitPlayerKey(unit)
+        if PlayerKeysMatch(key, sender) then
+            GameTooltip:SetUnit(unit)
+        end
+    end
+end
+
+local function InstallPrestigeTooltipSharing()
+    local register = C_ChatInfo and C_ChatInfo.RegisterAddonMessagePrefix or RegisterAddonMessagePrefix
+    if type(register) == "function" then
+        pcall(register, PRESTIGE_COMM_PREFIX)
+    end
+
+    if GameTooltip and GameTooltip.HookScript then
+        GameTooltip:HookScript("OnTooltipSetUnit", function(tooltip)
+            if not tooltip.GetUnit then return end
+            local _, unit = tooltip:GetUnit()
+            AddPrestigeLevelToTooltip(tooltip, unit)
+        end)
+    end
+end
+
 local eventFrame = CreateFrame("Frame")
 eventFrame:RegisterEvent("QUEST_TURNED_IN")
 eventFrame:RegisterEvent("PARTY_KILL")
@@ -3042,8 +3117,28 @@ eventFrame:RegisterEvent("PLAYER_TARGET_CHANGED")
 eventFrame:RegisterEvent("UPDATE_MOUSEOVER_UNIT")
 eventFrame:RegisterEvent("ENCOUNTER_START")
 eventFrame:RegisterEvent("ENCOUNTER_END")
+eventFrame:RegisterEvent("CHAT_MSG_ADDON")
 
 eventFrame:SetScript("OnEvent", function(self, event, ...)
+    if event == "CHAT_MSG_ADDON" then
+        local prefix, message, channel, sender = ...
+        if prefix == PRESTIGE_COMM_PREFIX and sender and channel == "WHISPER" then
+            if message == "Q" then
+                SendPrestigeAddonMessage("L:" .. tostring(ForeverPrestigeDB.prestigeLevel or 0), sender)
+            else
+                local receivedLevel = tostring(message or ""):match("^L:(%d+)$")
+                if receivedLevel then
+                    PRESTIGE_PEERS[NormalizePlayerKey(sender)] = {
+                        level = tonumber(receivedLevel) or 0,
+                        receivedAt = GetTime and GetTime() or 0,
+                    }
+                    RefreshPrestigeTooltipForSender(sender)
+                end
+            end
+        end
+        return
+    end
+
     if event == "ENCOUNTER_START" then
         local encounterID, encounterName = ...
         ACTIVE_ENCOUNTER = {
@@ -3132,5 +3227,6 @@ end)
 
 InitializeDatabase()
 CreatePrestigeHUD()
+InstallPrestigeTooltipSharing()
 
 Print("Loaded successfully. Use /prestige for commands.")
