@@ -620,10 +620,17 @@ end
 local prestigeUI = nil
 
 local function CreateUIButton(parent, text, width, x, y, onClick)
-    local button = CreateFrame("Button", nil, parent, "UIPanelButtonTemplate")
+    -- Avoid UIPanelButtonTemplate: its inherited XML texture nodes are not
+    -- compatible with every WoW Forever client build.
+    local button = CreateFrame("Button", nil, parent)
     button:SetSize(width, 24)
     button:SetPoint("TOPLEFT", parent, "TOPLEFT", x, y)
-    button:SetText(text)
+    button:SetNormalTexture("Interface\\Buttons\\UI-Panel-Button-Up")
+    button:SetPushedTexture("Interface\\Buttons\\UI-Panel-Button-Down")
+    button:SetHighlightTexture("Interface\\Buttons\\UI-Panel-Button-Highlight")
+    local label = button:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+    label:SetPoint("CENTER", button, "CENTER", 0, 0)
+    label:SetText(text)
     button:SetScript("OnClick", onClick)
     return button
 end
@@ -733,8 +740,14 @@ local function OpenPrestigeUI()
         subtitle:SetPoint("TOP", title, "BOTTOM", 0, -5)
         subtitle:SetText("All actions below affect the TEST profile only")
 
-        local close = CreateFrame("Button", nil, frame, "UIPanelCloseButton")
-        close:SetPoint("TOPRIGHT", frame, "TOPRIGHT", -4, -4)
+        -- Build a simple close button without UIPanelCloseButtonTemplate.
+        local close = CreateFrame("Button", nil, frame)
+        close:SetSize(22, 22)
+        close:SetPoint("TOPRIGHT", frame, "TOPRIGHT", -6, -6)
+        local closeLabel = close:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+        closeLabel:SetPoint("CENTER", close, "CENTER", 0, 0)
+        closeLabel:SetText("X")
+        close:SetScript("OnClick", function() frame:Hide() end)
 
         local levelText = frame:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
         levelText:SetPoint("TOPLEFT", frame, "TOPLEFT", 24, -65)
