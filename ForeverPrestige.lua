@@ -258,6 +258,7 @@ local function InitializeProfile(profile)
     profile.settings.xpFont = tonumber(profile.settings.xpFont) or 1
     profile.settings.xpColor = tonumber(profile.settings.xpColor) or 1
     profile.settings.xpDirection = profile.settings.xpDirection == "DOWN" and "DOWN" or "UP"
+    profile.settings.xpStackMode = profile.settings.xpStackMode == "STACK" and "STACK" or "OVERLAP"
     profile.settings.xpDuration = math.max(1, math.min(10, tonumber(profile.settings.xpDuration) or 3))
 end
 
@@ -441,9 +442,6 @@ local function ShowFloatingPrestigeXP(amount, creatureName)
     local settings = GetNotificationSettings()
     if not settings.showFloatingXP then return end
 
-    -- Keep each visible notification in its own vertical lane.
-    -- Reuse the lowest free lane so notifications never overlap when
-    -- several rewards arrive close together or older ones expire.
     local active = {}
     local usedSlots = {}
     for _, item in ipairs(XP_FLOATING_FRAMES) do
@@ -456,11 +454,18 @@ local function ShowFloatingPrestigeXP(amount, creatureName)
     end
     XP_FLOATING_FRAMES = active
 
-    local stackIndex = 0
-    while usedSlots[stackIndex] do
-        stackIndex = stackIndex + 1
+    -- OVERLAP preserves the original compact animation. STACK assigns
+    -- a free vertical lane to every visible notification.
+    local stackMode = settings.xpStackMode or "OVERLAP"
+    local stackIndex = #active
+    if stackMode == "STACK" then
+        stackIndex = 0
+        while usedSlots[stackIndex] do
+            stackIndex = stackIndex + 1
+        end
     end
-    local stackSpacing = 60
+    local stackSpacing = stackMode == "STACK" and 60 or 34
+    local scrollDistance = stackMode == "STACK" and 90 or 72
     local direction = settings.xpDirection or "UP"
     local sign = direction == "DOWN" and -1 or 1
     local duration = math.max(1, math.min(10, settings.xpDuration or 3))
@@ -470,7 +475,7 @@ local function ShowFloatingPrestigeXP(amount, creatureName)
 
     local frame = CreateFrame("Frame", nil, UIParent)
     frame:SetFrameStrata("HIGH")
-    frame:SetSize(340, 56)
+    frame:SetSize(340, stackMode == "STACK" and 56 or 52)
     frame.xpStackIndex = stackIndex
     frame:SetPoint("CENTER", UIParent, "CENTER", x, y + sign * stackIndex * stackSpacing)
     frame:SetAlpha(1)
@@ -495,7 +500,7 @@ local function ShowFloatingPrestigeXP(amount, creatureName)
         local progress = math.min(elapsed / duration, 1)
         self:ClearAllPoints()
         self:SetPoint("CENTER", UIParent, "CENTER",
-            x, y + sign * (stackIndex * stackSpacing + progress * 90))
+            x, y + sign * (stackIndex * stackSpacing + progress * scrollDistance))
         local fadeStart = math.max(0, duration - 0.65)
         if elapsed > fadeStart then
             self:SetAlpha(math.max(0, 1 - (elapsed - fadeStart) / math.max(0.01, duration - fadeStart)))
@@ -1925,6 +1930,12 @@ local function OpenPrestigeUI()
         local xpPreviewButton = MakeSettingsButton(xpCard, "Preview XP notification", 184, 14, -184, function()
             ShowFloatingPrestigeXP(100, "Defias Pillager")
         end)
+        local xpStackModeLabel = CreateUILabel(xpCard, "", "GameFontHighlightSmall",
+            "TOPLEFT", xpCard, "TOPLEFT", 236, -164, UI_COLORS.text)
+        local xpStackModeButton = MakeSettingsButton(xpCard, "Switch layout", 184, 236, -184, function()
+            settings.xpStackMode = settings.xpStackMode == "STACK" and "OVERLAP" or "STACK"
+            xpStackModeLabel:SetText("Layout: " .. (settings.xpStackMode == "STACK" and "No overlap" or "Original overlap"))
+        end)
 
         local function RefreshSettingsLabels()
             achievementToggle.label:SetText("Achievement toast: " .. (settings.showAchievementToast and "ON" or "OFF"))
@@ -1937,6 +1948,7 @@ local function OpenPrestigeUI()
             xpFontLabel:SetText("Font: " .. (XP_FONTS[settings.xpFont] or XP_FONTS[1]).name)
             xpDirectionLabel:SetText("Direction: " .. (settings.xpDirection == "UP" and "Up" or "Down"))
             xpDurationLabel:SetText("Duration: " .. settings.xpDuration .. " sec")
+            xpStackModeLabel:SetText("Layout: " .. (settings.xpStackMode == "STACK" and "No overlap" or "Original overlap"))
             local color = GetXPColor(settings)
             xpColorSwatch:SetVertexColor(color.r, color.g, color.b, 1)
             xpLiveText:SetTextColor(color.r, color.g, color.b)
