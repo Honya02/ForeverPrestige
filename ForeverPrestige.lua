@@ -3047,7 +3047,7 @@ local function RequestPeerPrestige(unit, key)
     if not key or not UnitName then return end
     local now = GetTime and GetTime() or 0
     local lastRequest = PRESTIGE_REQUESTS[key] or 0
-    if now - lastRequest < 15 then return end
+    if lastRequest > 0 and now - lastRequest < 15 then return end
     PRESTIGE_REQUESTS[key] = now
     local name, realm = UnitName(unit)
     local target = name
