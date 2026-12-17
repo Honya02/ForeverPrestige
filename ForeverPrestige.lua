@@ -884,13 +884,42 @@ local function GetReadableUnitName(unit)
     return nil
 end
 
+-- Cache names while nameplates are alive. In WoW Forever, UNIT_DIED
+-- can arrive after the unit token/GUID has become unreadable.
+local NAMEPLATE_NAME_CACHE = {}
+local NAMEPLATE_GUID_NAME_CACHE = {}
+
+local function CacheNameplateName(unit)
+    if type(unit) ~= "string" then return nil end
+    local name = GetReadableUnitName(unit)
+    if not name then return NAMEPLATE_NAME_CACHE[unit] end
+
+    NAMEPLATE_NAME_CACHE[unit] = name
+    if type(UnitGUID) == "function" then
+        local ok, guid = pcall(UnitGUID, unit)
+        if ok and IsReadableGUID(guid) then
+            NAMEPLATE_GUID_NAME_CACHE[guid] = name
+        end
+    end
+    return name
+end
+
+local function GetCachedNameplateName(unit)
+    if type(unit) ~= "string" then return nil end
+    return GetReadableUnitName(unit) or NAMEPLATE_NAME_CACHE[unit]
+end
+
 local function GetNameplateNameForGUID(targetGUID)
+    if not IsReadableGUID(targetGUID) then return nil end
+    if NAMEPLATE_GUID_NAME_CACHE[targetGUID] then
+        return NAMEPLATE_GUID_NAME_CACHE[targetGUID]
+    end
     if type(UnitGUID) ~= "function" then return nil end
     for i = 1, 40 do
         local unit = "nameplate" .. i
         local ok, guid = pcall(UnitGUID, unit)
         if ok and not IsSecretValue(guid) and guid == targetGUID then
-            local name = GetReadableUnitName(unit)
+            local name = CacheNameplateName(unit)
             if name then return name end
         end
     end
@@ -973,6 +1002,7 @@ local NAMEPLATE_DIAGNOSTICS = {
 local function ResetNameplateCredit(unit)
     if type(unit) == "string" then
         ANONYMOUS_NAMEPLATE_CREDITED[unit] = nil
+        CacheNameplateName(unit)
     end
 end
 
@@ -1047,7 +1077,7 @@ end
 
 local function RegisterAnonymousKill(classification, nameplateUnit)
     local reward = KILL_REWARDS[classification] or KILL_REWARDS.normal
-    local creatureName = GetReadableUnitName(nameplateUnit) or "Unknown creature"
+    local creatureName = GetCachedNameplateName(nameplateUnit) or "Unknown creature"
     if not reward then return false end
 
     ForeverPrestigeDB.stats.kills = ForeverPrestigeDB.stats.kills + 1
