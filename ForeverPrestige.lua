@@ -689,7 +689,7 @@ local function OpenPrestigeUI()
         -- Draw the window background manually instead of relying on SetBackdrop.
         -- Some WoW clients (including newer/custom API builds) do not expose
         -- Frame:SetBackdrop unless a BackdropTemplate is used.
-        local background = frame:CreateTexture(nil, "BACKGROUND", -8)
+        local background = frame:CreateTexture(nil, "BACKGROUND")
         background:SetTexture("Interface\\Buttons\\WHITE8X8")
         background:SetVertexColor(0.035, 0.030, 0.025, 0.97)
         background:SetAllPoints(frame)
