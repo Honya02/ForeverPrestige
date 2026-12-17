@@ -680,28 +680,92 @@ local function AreGroupMembersDead()
     return false
 end
 
-local function RegisterAnonymousNormalKill()
-    local reward = KILL_REWARDS.normal
-    if not reward then
-        return false
+local ANONYMOUS_NAMEPLATE_CREDITED = {}
+local NAMEPLATE_DIAGNOSTICS = {
+    scans = 0,
+    deadPlatesFound = 0,
+    classifiedKills = 0,
+    scanMisses = 0,
+    byClass = { normal = 0, elite = 0, rare = 0, rareelite = 0, worldboss = 0, minus = 0 },
+}
+
+local function ResetNameplateCredit(unit)
+    if type(unit) == "string" then
+        ANONYMOUS_NAMEPLATE_CREDITED[unit] = nil
     end
+end
+
+-- During a restricted UNIT_DIED event, the event GUID can be secret while
+-- the corresponding dead nameplate still exposes its classification.
+local function FindDeadNameplateClassification()
+    if type(UnitExists) ~= "function"
+        or type(UnitIsDeadOrGhost) ~= "function"
+        or type(UnitClassification) ~= "function" then
+        return nil
+    end
+
+    NAMEPLATE_DIAGNOSTICS.scans = NAMEPLATE_DIAGNOSTICS.scans + 1
+    for i = 1, 40 do
+        local unit = "nameplate" .. i
+        local existsOK, exists = pcall(UnitExists, unit)
+        if existsOK and not IsSecretValue(exists) and exists
+            and not ANONYMOUS_NAMEPLATE_CREDITED[unit] then
+            local deadOK, dead = pcall(UnitIsDeadOrGhost, unit)
+            if deadOK and not IsSecretValue(dead) and dead then
+                NAMEPLATE_DIAGNOSTICS.deadPlatesFound =
+                    NAMEPLATE_DIAGNOSTICS.deadPlatesFound + 1
+                if type(UnitCanAttack) == "function" then
+                    local attackOK, canAttack = pcall(UnitCanAttack, "player", unit)
+                    if not attackOK or IsSecretValue(canAttack) or not canAttack then
+                        -- Do not infer an NPC kill from a friendly/dead player plate.
+                        ANONYMOUS_NAMEPLATE_CREDITED[unit] = true
+                    else
+                        local classOK, classification = pcall(UnitClassification, unit)
+                        if classOK and not IsSecretValue(classification)
+                            and type(classification) == "string"
+                            and KILL_REWARDS[classification] then
+                            ANONYMOUS_NAMEPLATE_CREDITED[unit] = true
+                            return classification, unit
+                        end
+                    end
+                else
+                    local classOK, classification = pcall(UnitClassification, unit)
+                    if classOK and not IsSecretValue(classification)
+                        and type(classification) == "string"
+                        and KILL_REWARDS[classification] then
+                        ANONYMOUS_NAMEPLATE_CREDITED[unit] = true
+                        return classification, unit
+                    end
+                end
+            end
+        end
+    end
+
+    NAMEPLATE_DIAGNOSTICS.scanMisses = NAMEPLATE_DIAGNOSTICS.scanMisses + 1
+    return nil
+end
+
+local function RegisterAnonymousKill(classification, usedNameplate)
+    local reward = KILL_REWARDS[classification] or KILL_REWARDS.normal
+    if not reward then return false end
 
     ForeverPrestigeDB.stats.kills = ForeverPrestigeDB.stats.kills + 1
     ForeverPrestigeDB.stats[reward.stat] =
         ForeverPrestigeDB.stats[reward.stat] + 1
-
-    AddXPToProfile(
-        ForeverPrestigeDB,
-        reward.xp,
-        "Kill: " .. reward.label,
-        true
-    )
-
+    AddXPToProfile(ForeverPrestigeDB, reward.xp, "Kill: " .. reward.label, true)
     CheckAchievements(ForeverPrestigeDB)
+
     KILL_EVENT_DIAGNOSTICS.creditedKills =
         KILL_EVENT_DIAGNOSTICS.creditedKills + 1
     KILL_EVENT_DIAGNOSTICS.anonymousCreditedKills =
         KILL_EVENT_DIAGNOSTICS.anonymousCreditedKills + 1
+
+    if usedNameplate then
+        NAMEPLATE_DIAGNOSTICS.classifiedKills =
+            NAMEPLATE_DIAGNOSTICS.classifiedKills + 1
+        NAMEPLATE_DIAGNOSTICS.byClass[classification] =
+            (NAMEPLATE_DIAGNOSTICS.byClass[classification] or 0) + 1
+    end
     return true
 end
 
@@ -745,7 +809,14 @@ local function HandleObservedKill(targetGUID, source)
             return
         end
 
-        RegisterAnonymousNormalKill()
+        local classification = FindDeadNameplateClassification()
+        if classification then
+            RegisterAnonymousKill(classification, true)
+        else
+            -- Preserve the existing fallback if the death is not represented
+            -- by a readable dead nameplate. Its classification is unknowable.
+            RegisterAnonymousKill("normal", false)
+        end
         return
     end
 
@@ -1677,6 +1748,13 @@ SlashCmdList["FOREVERPRESTIGE"] = function(message)
             Print("Anonymous kills credited: " .. d.anonymousCreditedKills)
             Print("Ignored while group member dead: " .. d.ignoredWhileGroupMemberDead)
             Print("Ignored unknown group state: " .. d.ignoredUnknownGroupState)
+            Print("----- NAMEPLATE DIAGNOSTICS -----")
+            Print("Nameplate scans: " .. NAMEPLATE_DIAGNOSTICS.scans)
+            Print("Dead nameplates found: " .. NAMEPLATE_DIAGNOSTICS.deadPlatesFound)
+            Print("Kills classified by nameplate: " .. NAMEPLATE_DIAGNOSTICS.classifiedKills)
+            Print("Nameplate scan misses: " .. NAMEPLATE_DIAGNOSTICS.scanMisses)
+            local c = NAMEPLATE_DIAGNOSTICS.byClass
+            Print("Nameplate classes N/E/R/RE/B: " .. c.normal .. "/" .. c.elite .. "/" .. c.rare .. "/" .. c.rareelite .. "/" .. c.worldboss)
         else
             Print("Usage: /prestige debug kills")
         end
@@ -1760,9 +1838,14 @@ local eventFrame = CreateFrame("Frame")
 eventFrame:RegisterEvent("QUEST_TURNED_IN")
 eventFrame:RegisterEvent("PARTY_KILL")
 eventFrame:RegisterEvent("UNIT_DIED")
+eventFrame:RegisterEvent("NAME_PLATE_UNIT_ADDED")
 
 eventFrame:SetScript("OnEvent", function(self, event, ...)
-    if event == "QUEST_TURNED_IN" then
+    if event == "NAME_PLATE_UNIT_ADDED" then
+        local unit = ...
+        ResetNameplateCredit(unit)
+
+    elseif event == "QUEST_TURNED_IN" then
         if UnitLevel("player") < 60 then
             return
         end
