@@ -1176,12 +1176,32 @@ local function GetNameplateNameForGUID(targetGUID)
         return NAMEPLATE_GUID_NAME_CACHE[targetGUID]
     end
     if type(UnitGUID) ~= "function" then return nil end
+
+    -- Check common unit tokens first. UnitTokenFromGUID is not consistently
+    -- implemented by the Forever client, and a mob may still be target/mouseover
+    -- after its nameplate token has disappeared.
+    local units = {
+        "target", "mouseover", "focus", "softenemy",
+        "pettarget", "targettarget",
+    }
+    for i = 1, 4 do
+        units[#units + 1] = "party" .. i .. "target"
+    end
     for i = 1, 40 do
-        local unit = "nameplate" .. i
+        units[#units + 1] = "raid" .. i .. "target"
+    end
+    for i = 1, 40 do
+        units[#units + 1] = "nameplate" .. i
+    end
+
+    for _, unit in ipairs(units) do
         local ok, guid = pcall(UnitGUID, unit)
         if ok and not IsSecretValue(guid) and guid == targetGUID then
-            local name = CacheNameplateName(unit)
-            if name then return name end
+            local name = CacheNameplateName(unit) or GetReadableUnitName(unit)
+            if name then
+                NAMEPLATE_GUID_NAME_CACHE[targetGUID] = name
+                return name
+            end
         end
     end
     return nil
@@ -1335,17 +1355,15 @@ local function FindDeadNameplateClassification()
                         ANONYMOUS_NAMEPLATE_CREDITED[unit] = true
                     else
                         local classification = GetNameplateKillClassification(unit)
-                        if classification then
-                            ANONYMOUS_NAMEPLATE_CREDITED[unit] = true
-                            return classification, unit
-                        end
+                        -- Even if the client hides classification metadata,
+                        -- keep the visible dead hostile plate as the name source.
+                        ANONYMOUS_NAMEPLATE_CREDITED[unit] = true
+                        return classification or "normal", unit
                     end
                 else
                     local classification = GetNameplateKillClassification(unit)
-                    if classification then
-                        ANONYMOUS_NAMEPLATE_CREDITED[unit] = true
-                        return classification, unit
-                    end
+                    ANONYMOUS_NAMEPLATE_CREDITED[unit] = true
+                    return classification or "normal", unit
                 end
             end
         end
@@ -2895,6 +2913,9 @@ eventFrame:RegisterEvent("QUEST_TURNED_IN")
 eventFrame:RegisterEvent("PARTY_KILL")
 eventFrame:RegisterEvent("UNIT_DIED")
 eventFrame:RegisterEvent("NAME_PLATE_UNIT_ADDED")
+eventFrame:RegisterEvent("UNIT_NAME_UPDATE")
+eventFrame:RegisterEvent("PLAYER_TARGET_CHANGED")
+eventFrame:RegisterEvent("UPDATE_MOUSEOVER_UNIT")
 eventFrame:RegisterEvent("ENCOUNTER_START")
 eventFrame:RegisterEvent("ENCOUNTER_END")
 
@@ -2932,6 +2953,17 @@ eventFrame:SetScript("OnEvent", function(self, event, ...)
     if event == "NAME_PLATE_UNIT_ADDED" then
         local unit = ...
         ResetNameplateCredit(unit)
+
+    elseif event == "UNIT_NAME_UPDATE" or event == "PLAYER_TARGET_CHANGED"
+        or event == "UPDATE_MOUSEOVER_UNIT" then
+        local unit = ...
+        if type(unit) == "string" then
+            CacheNameplateName(unit)
+        else
+            CacheNameplateName("target")
+            CacheNameplateName("mouseover")
+            CacheNameplateName("focus")
+        end
 
     elseif event == "QUEST_TURNED_IN" then
         if UnitLevel("player") < 60 then
