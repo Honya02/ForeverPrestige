@@ -17,7 +17,7 @@ local ACHIEVEMENTS = {
     -- QUESTING
     {
         id = "QUEST_FIRST",
-        icon = 1,
+        icon = "Interface\\\\Icons\\\\INV_Misc_Note_01",
         category = "Questing",
         name = "First Steps",
         description = "Complete your first unique quest.",
@@ -28,7 +28,7 @@ local ACHIEVEMENTS = {
     },
     {
         id = "QUEST_100",
-        icon = 2,
+        icon = "Interface\\\\Icons\\\\INV_Misc_Compass_01",
         category = "Questing",
         name = "Quest Novice",
         description = "Complete 100 unique quests.",
@@ -39,7 +39,7 @@ local ACHIEVEMENTS = {
     },
     {
         id = "QUEST_250",
-        icon = 3,
+        icon = "Interface\\\\Icons\\\\INV_Misc_Map_01",
         category = "Questing",
         name = "Quest Adventurer",
         description = "Complete 250 unique quests.",
@@ -50,7 +50,7 @@ local ACHIEVEMENTS = {
     },
     {
         id = "QUEST_500",
-        icon = 4,
+        icon = "Interface\\\\Icons\\\\INV_Misc_Book_09",
         category = "Questing",
         name = "Quest Veteran",
         description = "Complete 500 unique quests.",
@@ -61,7 +61,7 @@ local ACHIEVEMENTS = {
     },
     {
         id = "QUEST_1000",
-        icon = 5,
+        icon = "Interface\\\\Icons\\\\INV_Scroll_03",
         category = "Questing",
         name = "Quest Expert",
         description = "Complete 1,000 unique quests.",
@@ -72,7 +72,7 @@ local ACHIEVEMENTS = {
     },
     {
         id = "QUEST_2000",
-        icon = 6,
+        icon = "Interface\\\\Icons\\\\INV_Misc_Book_11",
         category = "Questing",
         name = "Quest Master",
         description = "Complete 2,000 unique quests.",
@@ -83,7 +83,7 @@ local ACHIEVEMENTS = {
     },
     {
         id = "QUEST_3500",
-        icon = 7,
+        icon = "Interface\\\\Icons\\\\Achievement_Quests_Completed_08",
         category = "Questing",
         name = "Quest Champion",
         description = "Complete 3,500 unique quests.",
@@ -94,7 +94,7 @@ local ACHIEVEMENTS = {
     },
     {
         id = "QUEST_5000",
-        icon = 8,
+        icon = "Interface\\\\Icons\\\\Achievement_Quests_Completed_10",
         category = "Questing",
         name = "Quest Legend",
         description = "Complete 5,000 unique quests.",
@@ -105,7 +105,7 @@ local ACHIEVEMENTS = {
     },
     {
         id = "QUEST_6000",
-        icon = 9,
+        icon = "Interface\\\\Icons\\\\Achievement_Quests_Completed_12",
         category = "Questing",
         name = "Loremaster of Forever",
         description = "Complete 6,000 unique quests.",
@@ -118,7 +118,7 @@ local ACHIEVEMENTS = {
     -- PRESTIGE
     {
         id = "PRESTIGE_1",
-        icon = 10,
+        icon = "Interface\\\\Icons\\\\Achievement_Level_10",
         category = "Prestige",
         name = "The Beginning",
         description = "Reach Prestige 1.",
@@ -128,7 +128,7 @@ local ACHIEVEMENTS = {
     },
     {
         id = "PRESTIGE_10",
-        icon = 11,
+        icon = "Interface\\\\Icons\\\\Achievement_Level_20",
         category = "Prestige",
         name = "Rising Star",
         description = "Reach Prestige 10.",
@@ -138,7 +138,7 @@ local ACHIEVEMENTS = {
     },
     {
         id = "PRESTIGE_50",
-        icon = 12,
+        icon = "Interface\\\\Icons\\\\Achievement_Level_30",
         category = "Prestige",
         name = "Prestige Veteran",
         description = "Reach Prestige 50.",
@@ -148,7 +148,7 @@ local ACHIEVEMENTS = {
     },
     {
         id = "PRESTIGE_100",
-        icon = 13,
+        icon = "Interface\\\\Icons\\\\Achievement_Level_40",
         category = "Prestige",
         name = "Prestige Champion",
         description = "Reach Prestige 100.",
@@ -158,7 +158,7 @@ local ACHIEVEMENTS = {
     },
     {
         id = "PRESTIGE_500",
-        icon = 14,
+        icon = "Interface\\\\Icons\\\\Achievement_Level_50",
         category = "Prestige",
         name = "Prestige Master",
         description = "Reach Prestige 500.",
@@ -168,7 +168,7 @@ local ACHIEVEMENTS = {
     },
     {
         id = "PRESTIGE_1000",
-        icon = 15,
+        icon = "Interface\\\\Icons\\\\Achievement_Level_60",
         category = "Prestige",
         name = "Prestige Legend",
         description = "Reach Prestige 1,000.",
@@ -178,7 +178,7 @@ local ACHIEVEMENTS = {
     },
     {
         id = "PRESTIGE_2500",
-        icon = 16,
+        icon = "Interface\\\\Icons\\\\Achievement_Level_70",
         category = "Prestige",
         name = "Eternal",
         description = "Reach Prestige 2,500.",
@@ -188,7 +188,7 @@ local ACHIEVEMENTS = {
     },
     {
         id = "PRESTIGE_5000",
-        icon = 17,
+        icon = "Interface\\\\Icons\\\\Achievement_Leader",
         category = "Prestige",
         name = "Beyond Eternity",
         description = "Reach Prestige 5,000.",
@@ -940,11 +940,15 @@ local function OpenPrestigeUI()
             row:SetPoint("TOPLEFT", achievementPage, "TOPLEFT", 2, -62 - ((i - 1) * 48))
             row.bg = CreateUITexture(row, "BACKGROUND", i % 2 == 0 and UI_COLORS.rowAlt or UI_COLORS.row)
             row.bg:SetAllPoints(row)
-            row.name = CreateUILabel(row, "", "GameFontHighlight", "TOPLEFT", row, "TOPLEFT", 10, -7, UI_COLORS.text)
-            row.name:SetWidth(285)
+            row.icon = row:CreateTexture(nil, "ARTWORK")
+            row.icon:SetSize(34, 34)
+            row.icon:SetPoint("LEFT", row, "LEFT", 6, 0)
+            row.icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
+            row.name = CreateUILabel(row, "", "GameFontHighlight", "TOPLEFT", row, "TOPLEFT", 48, -7, UI_COLORS.text)
+            row.name:SetWidth(245)
             row.name:SetJustifyH("LEFT")
-            row.description = CreateUILabel(row, "", "GameFontHighlightSmall", "BOTTOMLEFT", row, "BOTTOMLEFT", 10, 7, UI_COLORS.muted)
-            row.description:SetWidth(285)
+            row.description = CreateUILabel(row, "", "GameFontHighlightSmall", "BOTTOMLEFT", row, "BOTTOMLEFT", 48, 7, UI_COLORS.muted)
+            row.description:SetWidth(245)
             row.description:SetJustifyH("LEFT")
             row.progress = CreateUILabel(row, "", "GameFontHighlightSmall", "RIGHT", row, "RIGHT", -10, 0, UI_COLORS.gold)
             achievementRows[i] = row
@@ -1046,6 +1050,7 @@ local function OpenPrestigeUI()
                 if achievement then
                     local progress = GetAchievementProgress(profile, achievement)
                     local done = profile.achievements[achievement.id]
+                    row.icon:SetTexture(achievement.icon)
                     row.name:SetText((done and "|cff70d080✓|r " or "") .. achievement.name)
                     row.description:SetText(achievement.description)
                     if done then
@@ -1104,8 +1109,8 @@ local function OpenPrestigeUI()
             local achievementWidth = math.max(418, achievementPage:GetWidth() - 4)
             for _, row in ipairs(achievementRows) do
                 row:SetWidth(achievementWidth)
-                row.name:SetWidth(achievementWidth - 145)
-                row.description:SetWidth(achievementWidth - 145)
+                row.name:SetWidth(achievementWidth - 185)
+                row.description:SetWidth(achievementWidth - 185)
             end
 
             local historyWidth = math.max(418, historyPage:GetWidth() - 4)
