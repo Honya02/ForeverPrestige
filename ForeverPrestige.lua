@@ -2599,16 +2599,17 @@ local function OpenPrestigeUI()
             end
             settingsContent:SetHeight(math.max(100, totalHeight))
             settingsScroll:SetVerticalScroll(0)
-            for _, button in pairs(settingsCategoryButtons) do
+            for buttonKey, button in pairs(settingsCategoryButtons) do
                 if button then
-                    button.background:SetVertexColor(0.12, 0.105, 0.088, 1)
-                    button.label:SetTextColor(UI_COLORS.muted[1], UI_COLORS.muted[2], UI_COLORS.muted[3])
+                    button.selected = buttonKey == key
+                    if button.selected then
+                        button.background:SetVertexColor(0.28, 0.20, 0.10, 1)
+                        button.label:SetTextColor(UI_COLORS.gold[1], UI_COLORS.gold[2], UI_COLORS.gold[3])
+                    else
+                        button.background:SetVertexColor(0.12, 0.105, 0.088, 1)
+                        button.label:SetTextColor(UI_COLORS.muted[1], UI_COLORS.muted[2], UI_COLORS.muted[3])
+                    end
                 end
-            end
-            local selected = settingsCategoryButtons[key]
-            if selected then
-                selected.background:SetVertexColor(0.28, 0.20, 0.10, 1)
-                selected.label:SetTextColor(UI_COLORS.gold[1], UI_COLORS.gold[2], UI_COLORS.gold[3])
             end
         end
         local categoryX = 0
