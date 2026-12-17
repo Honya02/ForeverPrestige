@@ -38,6 +38,7 @@ jobs:
 
           mkdir -p dist/ForeverPrestige
           cp ForeverPrestige.lua ForeverPrestige_Forever.toc dist/ForeverPrestige/
+          if [[ -d Textures ]]; then cp -R Textures dist/ForeverPrestige/; fi
           (cd dist && zip -r "../$ZIP" ForeverPrestige)
 
           echo "tag=$TAG" >> "$GITHUB_OUTPUT"

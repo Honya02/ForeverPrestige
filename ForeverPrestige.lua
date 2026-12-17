@@ -1213,12 +1213,11 @@ local function UpdatePrestigeHUD()
     local levelColor = GetPrestigeHUDColor(settings.prestigeTextColor)
     PRESTIGE_HUD.level.number:SetTextColor(levelColor.r, levelColor.g, levelColor.b)
     local ringR, ringG, ringB = GetPrestigeRingColor(level)
-    if PRESTIGE_HUD.level.ringSegments then
-        for _, segment in ipairs(PRESTIGE_HUD.level.ringSegments) do
-            segment:SetVertexColor(ringR, ringG, ringB, 1)
-        end
+    if PRESTIGE_HUD.level.aura then
+        PRESTIGE_HUD.level.aura:SetVertexColor(ringR, ringG, ringB, 0.30)
     end
-    ApplyPrestigeHUDFont(PRESTIGE_HUD.level.number, settings.prestigeLevelFont, 20)
+    ApplyPrestigeHUDFont(PRESTIGE_HUD.level.number, settings.prestigeLevelFont, 25)
+    ApplyPrestigeHUDFont(PRESTIGE_HUD.level.label, settings.prestigeLevelFont, 8)
 
     PRESTIGE_HUD.bar:SetSize(settings.prestigeBarWidth or 320, settings.prestigeBarHeight or 18)
     PRESTIGE_HUD.bar:SetScale(settings.prestigeBarScale or 1)
@@ -1285,44 +1284,40 @@ local function CreatePrestigeHUD()
 
     if not PRESTIGE_HUD.level then
         local level = CreateFrame("Frame", "ForeverPrestigeLevelHUD", UIParent)
-        level:SetSize(64, 64)
+        level:SetSize(112, 112)
         level:SetFrameStrata("HIGH")
         level:SetMovable(true)
         level:EnableMouse(false)
         level:RegisterForDrag("LeftButton")
         level:SetClampedToScreen(true)
 
-        -- Draw the ornament procedurally from tiny overlapping white
-        -- texture dots. Every dot is positioned from the exact frame center,
-        -- so no texture's transparent padding can shift the ring off-center.
-        local circleFill = level:CreateTexture(nil, "BACKGROUND")
-        circleFill:SetTexture("Interface\\Minimap\\UI-Minimap-Background")
-        circleFill:SetVertexColor(0.035, 0.03, 0.022, 0.98)
-        circleFill:SetSize(46, 46)
-        circleFill:SetPoint("CENTER", level, "CENTER", 0, 0)
+        -- A soft, tier-colored halo sits behind the custom metallic crest.
+        level.aura = level:CreateTexture(nil, "BACKGROUND")
+        level.aura:SetTexture("Interface\\Minimap\\UI-Minimap-Background")
+        level.aura:SetSize(104, 104)
+        level.aura:SetPoint("CENTER", level, "CENTER", 0, 0)
+        level.aura:SetVertexColor(0.20, 0.62, 1.00, 0.30)
 
-        level.ringSegments = {}
-        local segmentCount = 128
-        local ringRadius = 24
-        local segmentSize = 2.4
-        for index = 1, segmentCount do
-            local angle = (index - 1) * (2 * math.pi / segmentCount)
-            local segment = level:CreateTexture(nil, "ARTWORK")
-            segment:SetTexture("Interface\\Buttons\\WHITE8X8")
-            segment:SetSize(segmentSize, segmentSize)
-            segment:SetPoint(
-                "CENTER", level, "CENTER",
-                math.cos(angle) * ringRadius,
-                math.sin(angle) * ringRadius
-            )
-            segment:SetVertexColor(0.78, 0.48, 0.24, 1)
-            level.ringSegments[index] = segment
-        end
+        -- Custom transparent TGA crest: metallic gold and steel, blue arcane gems.
+        level.crest = level:CreateTexture(nil, "ARTWORK")
+        level.crest:SetTexture("Interface\\AddOns\\ForeverPrestige\\Textures\\PrestigeCrest.tga")
+        level.crest:SetSize(108, 108)
+        level.crest:SetPoint("CENTER", level, "CENTER", 0, 0)
+
+        level.label = level:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
+        level.label:SetPoint("CENTER", level, "CENTER", 0, 15)
+        level.label:SetText("PRESTIGE")
+        level.label:SetJustifyH("CENTER")
+        level.label:SetTextColor(1.00, 0.84, 0.56, 1)
+        level.label:SetShadowColor(0, 0, 0, 1)
+        level.label:SetShadowOffset(0, -1)
 
         level.number = level:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge")
-        level.number:SetPoint("CENTER", level, "CENTER", 0, 1)
+        level.number:SetPoint("CENTER", level, "CENTER", 0, -5)
         level.number:SetJustifyH("CENTER")
-        level.number:SetTextColor(1, 0.86, 0.58)
+        level.number:SetTextColor(1, 0.91, 0.72)
+        level.number:SetShadowColor(0, 0, 0, 1)
+        level.number:SetShadowOffset(1, -1)
         level:SetScript("OnDragStart", function(self)
             if self.moveMode then self:StartMoving() end
         end)
