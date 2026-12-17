@@ -560,6 +560,61 @@ local ACHIEVEMENTS = {
         reward = 750000,
     },
     {
+        id = "LEGACY_DUNGEONS_1",
+        icon = "Interface/Icons/Achievement_Dungeon",
+        category = "Dungeons & Raids",
+        name = "First Spelunker Step",
+        description = "Complete your first native Legacy dungeon challenge objective.",
+        type = "accountStat",
+        stat = "legacyDungeonCriteriaCount",
+        target = 1,
+        reward = 10000,
+    },
+    {
+        id = "LEGACY_DUNGEONS_5",
+        icon = "Interface/Icons/Achievement_Dungeon",
+        category = "Dungeons & Raids",
+        name = "Dungeon Delver",
+        description = "Complete 5 native Legacy dungeon challenge objectives.",
+        type = "accountStat",
+        stat = "legacyDungeonCriteriaCount",
+        target = 5,
+        reward = 25000,
+    },
+    {
+        id = "LEGACY_DUNGEONS_10",
+        icon = "Interface/Icons/Achievement_Dungeon",
+        category = "Dungeons & Raids",
+        name = "Seasoned Delver",
+        description = "Complete 10 native Legacy dungeon challenge objectives.",
+        type = "accountStat",
+        stat = "legacyDungeonCriteriaCount",
+        target = 10,
+        reward = 50000,
+    },
+    {
+        id = "LEGACY_DUNGEONS_20",
+        icon = "Interface/Icons/Achievement_Dungeon",
+        category = "Dungeons & Raids",
+        name = "Veteran Delver",
+        description = "Complete 20 native Legacy dungeon challenge objectives.",
+        type = "accountStat",
+        stat = "legacyDungeonCriteriaCount",
+        target = 20,
+        reward = 100000,
+    },
+    {
+        id = "LEGACY_DUNGEONS_30",
+        icon = "Interface/Icons/Achievement_Dungeon",
+        category = "Dungeons & Raids",
+        name = "Master Delver",
+        description = "Complete 30 native Legacy dungeon challenge objectives.",
+        type = "accountStat",
+        stat = "legacyDungeonCriteriaCount",
+        target = 30,
+        reward = 200000,
+    },
+    {
         id = "LEGACY_1000",
         icon = "Interface/Icons/Achievement_General",
         category = "Legacy",
@@ -661,6 +716,8 @@ local function InitializeDatabase()
     ForeverPrestigeAccountDB = ForeverPrestigeAccountDB or {}
     ForeverPrestigeAccountDB.legacyAchievementIDs = ForeverPrestigeAccountDB.legacyAchievementIDs or {}
     ForeverPrestigeAccountDB.achievementClaims = ForeverPrestigeAccountDB.achievementClaims or {}
+    ForeverPrestigeAccountDB.legacyDungeonCriteria = ForeverPrestigeAccountDB.legacyDungeonCriteria or {}
+    ForeverPrestigeAccountDB.legacyDungeonCriteriaCount = tonumber(ForeverPrestigeAccountDB.legacyDungeonCriteriaCount) or 0
     ForeverPrestigeAccountDB.legacyAchievements = tonumber(ForeverPrestigeAccountDB.legacyAchievements) or 0
 
     ForeverPrestigeDB.test = ForeverPrestigeDB.test or {}
@@ -1417,6 +1474,12 @@ local function GetAchievementProgress(profile, achievement)
         return tonumber(ForeverPrestigeAccountDB and ForeverPrestigeAccountDB[achievement.stat]) or 0
     end
 
+    if achievement.type == "accountFlag" then
+        local criteria = ForeverPrestigeAccountDB and ForeverPrestigeAccountDB.legacyDungeonCriteria
+        local entry = criteria and criteria[tostring(achievement.criterionID)]
+        return entry and entry.completed and 1 or 0
+    end
+
     return 0
 end
 
@@ -1427,7 +1490,7 @@ CheckAchievements = function(profile)
         unlockedSomething = false
 
         for _, achievement in ipairs(ACHIEVEMENTS) do
-            local accountWide = achievement.type == "accountStat"
+            local accountWide = achievement.type == "accountStat" or achievement.type == "accountFlag"
             local accountClaimed = accountWide and ForeverPrestigeAccountDB
                 and ForeverPrestigeAccountDB.achievementClaims[achievement.id]
             local alreadyUnlocked = profile.achievements[achievement.id]
@@ -1527,6 +1590,58 @@ local function ImportNativeLegacyAchievements()
     local total = 0
     for _ in pairs(ForeverPrestigeAccountDB.legacyAchievementIDs) do total = total + 1 end
     ForeverPrestigeAccountDB.legacyAchievements = total
+
+    -- WoW Forever's three native Spelunker achievements expose each dungeon
+    -- wing as a criterion. Mirror those criteria as individual account-wide
+    -- achievements, so past clears are imported and future clears sync too.
+    local spelunkerIDs = { 62031, 62032, 62033 }
+    for _, achievementID in ipairs(spelunkerIDs) do
+        if type(GetAchievementNumCriteria) == "function"
+            and type(GetAchievementCriteriaInfo) == "function" then
+            local criteriaOK, criteriaCount = pcall(GetAchievementNumCriteria, achievementID)
+            if criteriaOK and type(criteriaCount) == "number" then
+                for index = 1, criteriaCount do
+                    local infoOK, criteriaName, _, completed, quantity, required, _, _, _, criteriaID =
+                        pcall(GetAchievementCriteriaInfo, achievementID, index)
+                    if infoOK and type(criteriaName) == "string" and criteriaName ~= "" then
+                        local key = tostring(criteriaID or (achievementID .. "_" .. index))
+                        local entry = ForeverPrestigeAccountDB.legacyDungeonCriteria[key]
+                            or { name = criteriaName, achievementID = achievementID, index = index }
+                        entry.name = criteriaName
+                        entry.completed = entry.completed or completed == true
+                            or (tonumber(required) and tonumber(required) > 0
+                                and tonumber(quantity) and tonumber(quantity) >= tonumber(required))
+                        ForeverPrestigeAccountDB.legacyDungeonCriteria[key] = entry
+
+                        local definitionID = "LEGACY_DUNGEON_" .. key
+                        local exists = false
+                        for _, definition in ipairs(ACHIEVEMENTS) do
+                            if definition.id == definitionID then exists = true break end
+                        end
+                        if not exists then
+                            ACHIEVEMENTS[#ACHIEVEMENTS + 1] = {
+                                id = definitionID,
+                                icon = "Interface/Icons/Achievement_Dungeon",
+                                category = "Dungeons & Raids",
+                                name = criteriaName,
+                                description = "Complete " .. criteriaName .. " (native WoW Forever Legacy challenge).",
+                                type = "accountFlag",
+                                criterionID = key,
+                                target = 1,
+                                reward = 7500,
+                            }
+                        end
+                    end
+                end
+            end
+        end
+    end
+
+    local dungeonCriteriaCount = 0
+    for _, entry in pairs(ForeverPrestigeAccountDB.legacyDungeonCriteria) do
+        if entry.completed then dungeonCriteriaCount = dungeonCriteriaCount + 1 end
+    end
+    ForeverPrestigeAccountDB.legacyDungeonCriteriaCount = dungeonCriteriaCount
 
     if imported > 0 then
         Print("Imported " .. imported .. " previously completed native achievements.")
