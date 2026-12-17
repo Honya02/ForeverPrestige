@@ -1596,7 +1596,7 @@ local function ImportNativeLegacyAchievements()
                     if type(GetCategoryInfo) == "function" then
                         local categoryOK, categoryName = pcall(GetCategoryInfo, categoryID)
                         if categoryOK and type(categoryName) == "string" and categoryName ~= "" then
-                            meta.category = "Legacy - " .. categoryName
+                            meta.nativeCategory = categoryName
                         end
                     end
                     meta.completed = meta.completed or completed == true
@@ -3321,14 +3321,19 @@ local function OpenPrestigeUI()
             end
         end
 
-        filterButtons.All = CreateUIButton(achievementPage, "ALL", 68, 25, "TOPLEFT", achievementPage, "TOPLEFT", 2, -27, function() SetAchievementFilter("All") end, true)
-        filterButtons.Questing = CreateUIButton(achievementPage, "QUESTING", 88, 25, "LEFT", filterButtons.All, "RIGHT", 5, 0, function() SetAchievementFilter("Questing") end, true)
-        filterButtons.Prestige = CreateUIButton(achievementPage, "PRESTIGE", 88, 25, "LEFT", filterButtons.Questing, "RIGHT", 5, 0, function() SetAchievementFilter("Prestige") end, true)
+        filterButtons.All = CreateUIButton(achievementPage, "ALL", 58, 25, "TOPLEFT", achievementPage, "TOPLEFT", 2, -27, function() SetAchievementFilter("All") end, true)
+        filterButtons.Questing = CreateUIButton(achievementPage, "QUESTING", 82, 25, "LEFT", filterButtons.All, "RIGHT", 4, 0, function() SetAchievementFilter("Questing") end, true)
+        filterButtons.Prestige = CreateUIButton(achievementPage, "PRESTIGE", 82, 25, "LEFT", filterButtons.Questing, "RIGHT", 4, 0, function() SetAchievementFilter("Prestige") end, true)
+        filterButtons.Combat = CreateUIButton(achievementPage, "COMBAT", 72, 25, "LEFT", filterButtons.Prestige, "RIGHT", 4, 0, function() SetAchievementFilter("Combat") end, true)
+
+        filterButtons.Dungeons = CreateUIButton(achievementPage, "DUNGEONS", 88, 25, "TOPLEFT", achievementPage, "TOPLEFT", 2, -55, function() SetAchievementFilter("Dungeons & Raids") end, true)
+        filterButtons.Exploration = CreateUIButton(achievementPage, "EXPLORE", 78, 25, "LEFT", filterButtons.Dungeons, "RIGHT", 4, 0, function() SetAchievementFilter("Exploration") end, true)
+        filterButtons.Legacy = CreateUIButton(achievementPage, "LEGACY", 72, 25, "LEFT", filterButtons.Exploration, "RIGHT", 4, 0, function() SetAchievementFilter("Legacy") end, true)
 
         for i = 1, 16 do
             local row = CreateFrame("Frame", nil, achievementPage)
             row:SetSize(418, 44)
-            row:SetPoint("TOPLEFT", achievementPage, "TOPLEFT", 2, -62 - ((i - 1) * 48))
+            row:SetPoint("TOPLEFT", achievementPage, "TOPLEFT", 2, -88 - ((i - 1) * 48))
             row.bg = CreateUITexture(row, "BACKGROUND", i % 2 == 0 and UI_COLORS.rowAlt or UI_COLORS.row)
             row.bg:SetAllPoints(row)
             row.icon = row:CreateTexture(nil, "ARTWORK")
@@ -3426,7 +3431,7 @@ local function OpenPrestigeUI()
                 end
             end
 
-            local visibleRows = math.max(1, math.min(#achievementRows, math.floor((achievementPage:GetHeight() - 100) / 48)))
+            local visibleRows = math.max(1, math.min(#achievementRows, math.floor((achievementPage:GetHeight() - 126) / 48)))
             local totalPages = math.max(1, math.ceil(#filtered / visibleRows))
             achievementPageNumber = math.min(achievementPageNumber, totalPages)
             local first = (achievementPageNumber - 1) * visibleRows + 1
