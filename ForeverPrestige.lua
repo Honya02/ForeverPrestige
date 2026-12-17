@@ -715,6 +715,7 @@ local function InitializeDatabase()
 
     ForeverPrestigeAccountDB = ForeverPrestigeAccountDB or {}
     ForeverPrestigeAccountDB.legacyAchievementIDs = ForeverPrestigeAccountDB.legacyAchievementIDs or {}
+    ForeverPrestigeAccountDB.legacyAchievementMeta = ForeverPrestigeAccountDB.legacyAchievementMeta or {}
     ForeverPrestigeAccountDB.achievementClaims = ForeverPrestigeAccountDB.achievementClaims or {}
     ForeverPrestigeAccountDB.legacyDungeonCriteria = ForeverPrestigeAccountDB.legacyDungeonCriteria or {}
     ForeverPrestigeAccountDB.legacyDungeonCriteriaCount = tonumber(ForeverPrestigeAccountDB.legacyDungeonCriteriaCount) or 0
@@ -1475,6 +1476,11 @@ local function GetAchievementProgress(profile, achievement)
     end
 
     if achievement.type == "accountFlag" then
+        if achievement.nativeAchievementID then
+            local completed = ForeverPrestigeAccountDB
+                and ForeverPrestigeAccountDB.legacyAchievementIDs[tostring(achievement.nativeAchievementID)]
+            return completed and 1 or 0
+        end
         local criteria = ForeverPrestigeAccountDB and ForeverPrestigeAccountDB.legacyDungeonCriteria
         local entry = criteria and criteria[tostring(achievement.criterionID)]
         return entry and entry.completed and 1 or 0
@@ -1554,6 +1560,8 @@ local function GetQuestPrestigeXP(questID, eventXP)
     return 0
 end
 
+local LEGACY_DUNGEON_CRITERIA_LOOKUP = {}
+
 local function ImportNativeLegacyAchievements()
     if not ForeverPrestigeAccountDB then return end
     if type(GetCategoryList) ~= "function" or type(GetCategoryNumAchievements) ~= "function"
@@ -1574,13 +1582,48 @@ local function ImportNativeLegacyAchievements()
         local countOK, count = pcall(GetCategoryNumAchievements, categoryID, true)
         if countOK and type(count) == "number" then
             for index = 1, count do
-                local infoOK, achievementID, _, _, completed = pcall(GetAchievementInfo, categoryID, index)
-                if infoOK and type(achievementID) == "number" and completed and not seen[achievementID] then
+                local infoOK, achievementID, achievementName, points, completed,
+                    month, day, year, description, flags, icon, rewardText,
+                    isGuild, wasEarnedByMe, earnedBy, isStatistic =
+                    pcall(GetAchievementInfo, categoryID, index)
+                if infoOK and type(achievementID) == "number" and not seen[achievementID] then
                     seen[achievementID] = true
                     local key = tostring(achievementID)
-                    if not ForeverPrestigeAccountDB.legacyAchievementIDs[key] then
+                    local meta = ForeverPrestigeAccountDB.legacyAchievementMeta[key] or {}
+                    meta.name = type(achievementName) == "string" and achievementName or ("Legacy Challenge " .. key)
+                    meta.description = type(description) == "string" and description or "Complete this native WoW Forever Legacy challenge."
+                    meta.category = "Legacy"
+                    local categoryOK, categoryName = pcall(GetCategoryInfo, categoryID)
+                    if categoryOK and type(categoryName) == "string" and categoryName ~= "" then
+                        meta.category = "Legacy - " .. categoryName
+                    end
+                    meta.completed = meta.completed or completed == true
+                    ForeverPrestigeAccountDB.legacyAchievementMeta[key] = meta
+
+                    if completed and not ForeverPrestigeAccountDB.legacyAchievementIDs[key] then
                         ForeverPrestigeAccountDB.legacyAchievementIDs[key] = true
                         imported = imported + 1
+                    end
+
+                    if not isStatistic then
+                        local definitionID = "LEGACY_NATIVE_" .. key
+                        local exists = false
+                        for _, definition in ipairs(ACHIEVEMENTS) do
+                            if definition.id == definitionID then exists = true break end
+                        end
+                        if not exists then
+                            ACHIEVEMENTS[#ACHIEVEMENTS + 1] = {
+                                id = definitionID,
+                                icon = "Interface/Icons/Achievement_General",
+                                category = meta.category,
+                                name = meta.name,
+                                description = meta.description,
+                                type = "accountFlag",
+                                nativeAchievementID = achievementID,
+                                target = 1,
+                                reward = math.max(10000, math.min(50000, (tonumber(points) or 1) * 10000)),
+                            }
+                        end
                     end
                 end
             end
@@ -1601,10 +1644,11 @@ local function ImportNativeLegacyAchievements()
             local criteriaOK, criteriaCount = pcall(GetAchievementNumCriteria, achievementID)
             if criteriaOK and type(criteriaCount) == "number" then
                 for index = 1, criteriaCount do
-                    local infoOK, criteriaName, _, completed, quantity, required, _, _, _, criteriaID =
+                    local infoOK, criteriaName, _, completed, quantity, required, _, _, _, _, criteriaID =
                         pcall(GetAchievementCriteriaInfo, achievementID, index)
                     if infoOK and type(criteriaName) == "string" and criteriaName ~= "" then
                         local key = tostring(criteriaID or (achievementID .. "_" .. index))
+                        LEGACY_DUNGEON_CRITERIA_LOOKUP[key] = true
                         local entry = ForeverPrestigeAccountDB.legacyDungeonCriteria[key]
                             or { name = criteriaName, achievementID = achievementID, index = index }
                         entry.name = criteriaName
@@ -3843,6 +3887,7 @@ eventFrame:RegisterEvent("ENCOUNTER_START")
 eventFrame:RegisterEvent("ENCOUNTER_END")
 eventFrame:RegisterEvent("CHAT_MSG_ADDON")
 eventFrame:RegisterEvent("ACHIEVEMENT_EARNED")
+eventFrame:RegisterEvent("CRITERIA_COMPLETE")
 eventFrame:RegisterEvent("RECEIVED_ACHIEVEMENT_LIST")
 eventFrame:RegisterEvent("ZONE_CHANGED_NEW_AREA")
 eventFrame:RegisterEvent("ZONE_CHANGED")
@@ -3868,6 +3913,12 @@ eventFrame:SetScript("OnEvent", function(self, event, ...)
 
     if event == "RECEIVED_ACHIEVEMENT_LIST" or event == "ACHIEVEMENT_EARNED" then
         ImportNativeLegacyAchievements()
+        return
+    elseif event == "CRITERIA_COMPLETE" then
+        local criteriaID = ...
+        if LEGACY_DUNGEON_CRITERIA_LOOKUP[tostring(criteriaID)] then
+            ImportNativeLegacyAchievements()
+        end
         return
     elseif event == "ZONE_CHANGED_NEW_AREA" or event == "ZONE_CHANGED" then
         RegisterVisitedZone()
