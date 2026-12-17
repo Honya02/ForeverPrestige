@@ -1167,18 +1167,16 @@ end
 
 -- Prestige ring tiers: the frame color becomes more distinctive as the
 -- character reaches higher milestones.
-local function GetPrestigeRingColor(level)
+local function GetPrestigeMilestoneTexture(level)
     level = tonumber(level) or 0
-    if level >= 2500 then return 0.20, 0.92, 1.00 end       -- Celestial
-    if level >= 1000 then return 1.00, 0.78, 0.22 end       -- Legendary gold
-    if level >= 500 then return 0.95, 0.25, 0.22 end        -- Crimson
-    if level >= 250 then return 1.00, 0.48, 0.16 end        -- Ember
-    if level >= 100 then return 0.72, 0.38, 1.00 end        -- Violet
-    if level >= 50 then return 0.25, 0.58, 1.00 end         -- Sapphire
-    if level >= 25 then return 0.22, 0.78, 0.48 end         -- Emerald
-    if level >= 10 then return 0.72, 0.80, 0.88 end         -- Silver
-    if level >= 1 then return 0.78, 0.48, 0.24 end          -- Bronze
-    return 0.48, 0.50, 0.54                                 -- Iron
+    if level >= 1000 then return "Interface\\Icons\\Achievement_Leader" end
+    if level >= 500 then return "Interface\\Icons\\Achievement_Gladiator_01" end
+    if level >= 250 then return "Interface\\Icons\\INV_Misc_Orb_05" end
+    if level >= 100 then return "Interface\\Icons\\Achievement_Boss_Archimonde" end
+    if level >= 50 then return "Interface\\Icons\\INV_Enchant_EssenceEternalLarge" end
+    if level >= 25 then return "Interface\\Icons\\Achievement_Explorer" end
+    if level >= 10 then return "Interface\\Icons\\Achievement_Level_20" end
+    return "Interface\\Icons\\INV_Misc_Coin_01"
 end
 
 local function ApplyPrestigeHUDFont(fontString, fontIndex, size)
@@ -1212,9 +1210,10 @@ local function UpdatePrestigeHUD()
     PRESTIGE_HUD.level.number:SetText(FormatNumber(level))
     local levelColor = GetPrestigeHUDColor(settings.prestigeTextColor)
     PRESTIGE_HUD.level.number:SetTextColor(levelColor.r, levelColor.g, levelColor.b)
-    local ringR, ringG, ringB = GetPrestigeRingColor(level)
-    if PRESTIGE_HUD.level.aura then
-        PRESTIGE_HUD.level.aura:SetVertexColor(ringR, ringG, ringB, 0.30)
+    if PRESTIGE_HUD.level.crest then
+        PRESTIGE_HUD.level.crest:SetTexture(GetPrestigeMilestoneTexture(level))
+        PRESTIGE_HUD.level.crest:SetTexCoord(0.08, 0.92, 0.08, 0.92)
+        PRESTIGE_HUD.level.crest:SetVertexColor(1, 1, 1, 1)
     end
     ApplyPrestigeHUDFont(PRESTIGE_HUD.level.number, settings.prestigeLevelFont, 25)
     ApplyPrestigeHUDFont(PRESTIGE_HUD.level.label, settings.prestigeLevelFont, 8)
@@ -1291,17 +1290,9 @@ local function CreatePrestigeHUD()
         level:RegisterForDrag("LeftButton")
         level:SetClampedToScreen(true)
 
-        -- A soft, tier-colored halo sits behind the custom metallic crest.
-        level.aura = level:CreateTexture(nil, "BACKGROUND")
-        level.aura:SetTexture("Interface\\Minimap\\UI-Minimap-Background")
-        level.aura:SetSize(104, 104)
-        level.aura:SetPoint("CENTER", level, "CENTER", 0, 0)
-        level.aura:SetVertexColor(0.20, 0.62, 1.00, 0.30)
-
-        -- Custom transparent TGA crest: metallic gold and steel, blue arcane gems.
+        -- Each prestige tier receives its own native WoW icon texture.
         level.crest = level:CreateTexture(nil, "ARTWORK")
-        level.crest:SetTexture("Interface\\AddOns\\ForeverPrestige\\Textures\\PrestigeCrest.tga")
-        level.crest:SetSize(108, 108)
+        level.crest:SetSize(88, 88)
         level.crest:SetPoint("CENTER", level, "CENTER", 0, 0)
 
         level.label = level:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
@@ -1586,7 +1577,14 @@ local function ImportNativeLegacyAchievements()
                     local key = tostring(achievementID)
                     local meta = ForeverPrestigeAccountDB.legacyAchievementMeta[key] or {}
                     meta.name = type(achievementName) == "string" and achievementName or ("Legacy Challenge " .. key)
-                    meta.icon = (type(icon) == "string" or type(icon) == "number") and icon or meta.icon
+                    if type(icon) == "number" and icon > 0 then
+                meta.icon = icon
+            elseif type(icon) == "string" and icon ~= "" then
+                meta.icon = icon
+            end
+            if type(meta.icon) ~= "number" and (type(meta.icon) ~= "string" or meta.icon == "") then
+                meta.icon = "Interface\\Icons\\Achievement_General"
+            end
                     meta.description = type(description) == "string" and description or "Complete this native WoW Forever Legacy challenge."
                     meta.category = "Legacy"
                     if type(GetCategoryInfo) == "function" then
@@ -1754,19 +1752,24 @@ local function SyncCompletedQuests()
         and type(C_QuestLog.GetAllCompletedQuestIDs) == "function" then
         local ok, questIDs = pcall(C_QuestLog.GetAllCompletedQuestIDs)
         if ok and type(questIDs) == "table" then
-            return ImportCompletedQuests(ForeverPrestigeDB, questIDs)
+            local imported = ImportCompletedQuests(ForeverPrestigeDB, questIDs)
+            if imported > 0 then return imported end
         end
     end
 
-    -- Legacy fallback: query completed quests and import after the cache is ready.
-    if type(QueryQuestsCompleted) == "function" then
-        pcall(QueryQuestsCompleted)
-    elseif type(GetQuestsCompleted) == "function" then
-        local ok, questIDs = pcall(GetQuestsCompleted)
-        if ok and type(questIDs) == "table" then
-            return ImportCompletedQuests(ForeverPrestigeDB, questIDs)
+    -- WoW Forever's classic API fills a caller-provided table.
+    if type(GetQuestsCompleted) == "function" then
+        local completedIDs = {}
+        local ok, returned = pcall(GetQuestsCompleted, completedIDs)
+        if ok then
+            if type(returned) == "table" then completedIDs = returned end
+            local imported = ImportCompletedQuests(ForeverPrestigeDB, completedIDs)
+            if imported > 0 then return imported end
         end
     end
+
+    -- Query the server; QUEST_QUERY_COMPLETE imports the populated table.
+    if type(QueryQuestsCompleted) == "function" then pcall(QueryQuestsCompleted) end
     return 0
 end
 
@@ -3888,8 +3891,8 @@ end
 local function AddPrestigeLevelToTooltip(tooltip, unit)
     if not tooltip or not unit or not UnitExists(unit) or not UnitIsPlayer(unit) then return end
     local key = GetUnitPlayerKey(unit)
-    if not key then return end
-
+    if not key or tooltip.__foreverPrestigeUnit == key then return end
+    tooltip.__foreverPrestigeUnit = key
     if UnitIsUnit and UnitIsUnit(unit, "player") then
         tooltip:AddLine("Prestige Level: |cffffd36b" .. FormatNumber(ForeverPrestigeDB.prestigeLevel or 0) .. "|r")
     else
@@ -3922,22 +3925,22 @@ end
 
 local function InstallPrestigeTooltipSharing()
     local register = C_ChatInfo and C_ChatInfo.RegisterAddonMessagePrefix or RegisterAddonMessagePrefix
-    if type(register) == "function" then
-        pcall(register, PRESTIGE_COMM_PREFIX)
-    end
+    if type(register) == "function" then pcall(register, PRESTIGE_COMM_PREFIX) end
 
     if GameTooltip then
-        -- Hook SetUnit itself: this also catches the player's own unit-frame
-        -- tooltip, which may not reliably fire OnTooltipSetUnit on this client.
         if type(hooksecurefunc) == "function" then
             hooksecurefunc(GameTooltip, "SetUnit", function(tooltip, unit)
                 AddPrestigeLevelToTooltip(tooltip, unit)
             end)
-        elseif GameTooltip.HookScript then
+        end
+        if GameTooltip.HookScript then
             GameTooltip:HookScript("OnTooltipSetUnit", function(tooltip)
                 if not tooltip.GetUnit then return end
                 local _, unit = tooltip:GetUnit()
                 AddPrestigeLevelToTooltip(tooltip, unit)
+            end)
+            GameTooltip:HookScript("OnTooltipCleared", function(tooltip)
+                tooltip.__foreverPrestigeUnit = nil
             end)
         end
     end
@@ -3988,9 +3991,11 @@ eventFrame:SetScript("OnEvent", function(self, event, ...)
         return
     elseif event == "QUEST_QUERY_COMPLETE" then
         if type(GetQuestsCompleted) == "function" then
-            local ok, questIDs = pcall(GetQuestsCompleted)
-            if ok and type(questIDs) == "table" then
-                ImportCompletedQuests(ForeverPrestigeDB, questIDs)
+            local completedIDs = {}
+            local ok, returned = pcall(GetQuestsCompleted, completedIDs)
+            if ok then
+                if type(returned) == "table" then completedIDs = returned end
+                ImportCompletedQuests(ForeverPrestigeDB, completedIDs)
             end
         end
         return
