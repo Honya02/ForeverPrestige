@@ -1387,7 +1387,10 @@ end
 
 local function RegisterAnonymousKill(classification, nameplateUnit)
     local reward = KILL_REWARDS[classification] or KILL_REWARDS.normal
-    local creatureName = GetCachedNameplateName(nameplateUnit) or "Unknown creature"
+    -- Creature names are intentionally omitted for non-boss kill notifications.
+    -- Keep the encounter name only for a confirmed boss kill.
+    local creatureName = classification == "worldboss"
+        and GetCachedNameplateName(nameplateUnit) or nil
     if not reward then return false end
 
     ForeverPrestigeDB.stats.kills = ForeverPrestigeDB.stats.kills + 1
@@ -1503,7 +1506,8 @@ local function HandleObservedKill(targetGUID, source)
 
     -- UNIT_DIED and PARTY_KILL may report the same victim. RegisterKill
     -- de-duplicates by GUID, so whichever event arrives first wins.
-    if RegisterKill(ForeverPrestigeDB, targetGUID, classification, creatureName or "Unknown creature") then
+    if RegisterKill(ForeverPrestigeDB, targetGUID, classification,
+        classification == "worldboss" and creatureName or nil) then
         if classification == "worldboss" and IsActiveEncounterBoss(creatureName) then
             ACTIVE_ENCOUNTER.bossKillCredited = true
         end
