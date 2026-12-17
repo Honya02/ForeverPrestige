@@ -306,10 +306,10 @@ end
 
 local XP_FLOATING_FRAMES = {}
 local XP_FONTS = {
-    { name = "Friz Quadrata", path = "Fonts\\\FRIZQT__.TTF" },
-    { name = "Arial Narrow", path = "Fonts\\\ARIALN.TTF" },
-    { name = "Morpheus", path = "Fonts\\\MORPHEUS.TTF" },
-    { name = "Skurri", path = "Fonts\\\SKURRI.TTF" },
+    { name = "Friz Quadrata", path = "Fonts\\FRIZQT__.TTF" },
+    { name = "Arial Narrow", path = "Fonts\\ARIALN.TTF" },
+    { name = "Morpheus", path = "Fonts\\MORPHEUS.TTF" },
+    { name = "Skurri", path = "Fonts\\SKURRI.TTF" },
 }
 local XP_COLORS = {
     { name = "Epic Purple", hex = "ffa335ee", r = 0.639, g = 0.208, b = 0.933 },
