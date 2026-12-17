@@ -2343,7 +2343,11 @@ local function OpenPrestigeUI()
             xpDurationLabel:SetText("Visible: " .. settings.xpDuration .. " sec")
         end)
         local xpPreviewButton = MakeSettingsButton(xpCard, "Preview XP notification", 184, 14, -184, function()
+            -- Preview must work even when normal floating XP notifications are disabled.
+            local wasEnabled = settings.showFloatingXP
+            settings.showFloatingXP = true
             ShowFloatingPrestigeXP(100, "Defias Pillager")
+            settings.showFloatingXP = wasEnabled
         end)
         local xpStackModeLabel = CreateUILabel(xpCard, "", "GameFontHighlightSmall",
             "TOPLEFT", xpCard, "TOPLEFT", 236, -164, UI_COLORS.text)
