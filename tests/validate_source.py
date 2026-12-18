@@ -97,12 +97,12 @@ require(
     "Wanderer 25 uses the verified classic map texture available in the Forever client",
 )
 
-escape_fn = source.split("local function RegisterPrestigeWindowForEscape", 1)[1].split(
-    "local function OpenPrestigeUI", 1
+escape_fn = source.split("local function RegisterForEscape", 1)[1].split(
+    "local pagesByKey", 1
 )[0]
 require(
     'table.insert(UISpecialFrames, frameName)' in escape_fn
-    and 'RegisterPrestigeWindowForEscape("ForeverPrestigeMainWindow")' in source,
+    and 'RegisterForEscape("ForeverPrestigeMainWindow")' in source,
     "main Prestige window is registered with WoW ESC special-frame handling",
 )
 

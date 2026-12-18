@@ -2623,1262 +2623,1728 @@ local function ShowHistory(profile)
 end
 
 -- =========================================================
--- MAIN PRESTIGE UI
+-- USER INTERFACE (flat, ElvUI-inspired)
 -- =========================================================
+-- Everything below is anchor-based so the whole window can be scaled (UI scale)
+-- and resized without elements drifting apart.
 
-local prestigeUI = nil
+local OpenPrestigeUI
 
-local UI_COLORS = {
-    gold = { 0.88, 0.68, 0.28, 1 },
-    goldDim = { 0.48, 0.35, 0.15, 1 },
-    text = { 0.88, 0.86, 0.81, 1 },
-    muted = { 0.58, 0.56, 0.52, 1 },
-    green = { 0.35, 0.78, 0.43, 1 },
-    panel = { 0.055, 0.050, 0.043, 0.96 },
-    row = { 0.10, 0.09, 0.075, 0.95 },
-    rowAlt = { 0.075, 0.068, 0.058, 0.95 },
+do
+local WHITE = "Interface\\Buttons\\WHITE8X8"
+local STANDARD_FONT = _G.STANDARD_TEXT_FONT or "Fonts\\FRIZQT__.TTF"
+
+local T = {
+    bg = { 0.050, 0.052, 0.062, 0.97 },
+    panel = { 0.082, 0.085, 0.100, 1 },
+    panelHi = { 0.125, 0.130, 0.152, 1 },
+    border = { 0.008, 0.008, 0.012, 1 },
+    line = { 0.18, 0.185, 0.21, 1 },
+    text = { 0.92, 0.92, 0.94, 1 },
+    muted = { 0.56, 0.58, 0.64, 1 },
+    green = { 0.30, 0.80, 0.45, 1 },
+    accent = { 0.96, 0.73, 0.26, 1 },
 }
 
-local function SetRegionColor(region, color)
-    if region and region.SetTextColor then
-        region:SetTextColor(color[1], color[2], color[3], color[4] or 1)
-    end
+local refreshers = {}
+local relayouts = {}
+local accentUsers = {}
+local textUsers = {}
+local fontDelta = 0
+local windowAlpha = 0.97
+local uiFrame            -- main window
+local UI = {}            -- widgets that need refreshing
+
+local function SetShown(object, shown)
+    if shown then object:Show() else object:Hide() end
 end
 
-local function CreateUITexture(parent, layer, color)
+local function S() return GetNotificationSettings() end
+
+local function Opt(key, default)
+    local value = S()[key]
+    if value == nil then return default end
+    return value
+end
+
+-- ---------------------------------------------------------
+-- Primitives
+-- ---------------------------------------------------------
+
+local function Tex(parent, layer, color)
     local texture = parent:CreateTexture(nil, layer or "ARTWORK")
-    texture:SetTexture("Interface\\Buttons\\WHITE8X8")
+    texture:SetTexture(WHITE)
     texture:SetVertexColor(color[1], color[2], color[3], color[4] or 1)
     return texture
 end
 
-local function CreateUILabel(parent, text, font, point, relativeTo, relativePoint, x, y, color)
-    local label = parent:CreateFontString(nil, "OVERLAY", font or "GameFontHighlight")
-    label:SetPoint(point, relativeTo or parent, relativePoint or point, x or 0, y or 0)
-    label:SetText(text or "")
-    SetRegionColor(label, color or UI_COLORS.text)
-    return label
+local function OnAccent(callback)
+    accentUsers[#accentUsers + 1] = callback
+    callback(T.accent[1], T.accent[2], T.accent[3])
 end
 
-local function CreateUIButton(parent, text, width, height, point, relativeTo, relativePoint, x, y, onClick, isTab)
-    local button = CreateFrame("Button", nil, parent)
-    button:SetSize(width, height)
-    button:SetPoint(point, relativeTo or parent, relativePoint or point, x or 0, y or 0)
-    button:EnableMouse(true)
-    button:RegisterForClicks("LeftButtonUp")
-
-    local bg = CreateUITexture(button, "BACKGROUND", UI_COLORS.row)
-    bg:SetAllPoints(button)
-    button.background = bg
-
-    local accent = CreateUITexture(button, "ARTWORK", UI_COLORS.goldDim)
-    accent:SetPoint("BOTTOMLEFT", button, "BOTTOMLEFT", 0, 0)
-    accent:SetPoint("BOTTOMRIGHT", button, "BOTTOMRIGHT", 0, 0)
-    accent:SetHeight(2)
-    button.accent = accent
-
-    local label = CreateUILabel(button, text, isTab and "GameFontNormal" or "GameFontHighlight", "CENTER", button, "CENTER", 0, 0, UI_COLORS.text)
-    button.label = label
-
-    button:SetScript("OnEnter", function(self)
-        self.background:SetVertexColor(0.16, 0.13, 0.09, 1)
-        SetRegionColor(self.label, UI_COLORS.gold)
-    end)
-    button:SetScript("OnLeave", function(self)
-        if not self.selected then
-            self.background:SetVertexColor(UI_COLORS.row[1], UI_COLORS.row[2], UI_COLORS.row[3], 1)
-            SetRegionColor(self.label, UI_COLORS.text)
-        end
-    end)
-    button:SetScript("OnClick", onClick)
-    return button
+local function ApplyAccent(r, g, b)
+    T.accent[1], T.accent[2], T.accent[3] = r, g, b
+    for _, callback in ipairs(accentUsers) do callback(r, g, b) end
 end
 
-local function SetTabSelected(button, selected)
-    button.selected = selected
-    if selected then
-        button.background:SetVertexColor(0.19, 0.15, 0.09, 1)
-        button.accent:Show()
-        if button.icon then
-            button.icon:SetVertexColor(1, 0.88, 0.58, 1)
-        elseif button.label then
-            SetRegionColor(button.label, UI_COLORS.gold)
-        end
-    else
-        button.background:SetVertexColor(UI_COLORS.row[1], UI_COLORS.row[2], UI_COLORS.row[3], 1)
-        button.accent:Hide()
-        if button.icon then
-            button.icon:SetVertexColor(0.72, 0.70, 0.65, 1)
-        elseif button.label then
-            SetRegionColor(button.label, UI_COLORS.muted)
-        end
+local function Text(parent, size, color, justify, layer)
+    local fontString = parent:CreateFontString(nil, layer or "OVERLAY")
+    fontString:SetFont(STANDARD_FONT, math.max(8, size + fontDelta), "")
+    color = color or T.text
+    fontString:SetTextColor(color[1], color[2], color[3], color[4] or 1)
+    fontString:SetJustifyH(justify or "LEFT")
+    textUsers[#textUsers + 1] = { fs = fontString, size = size }
+    return fontString
+end
+
+local function ApplyFontDelta(delta)
+    fontDelta = delta
+    for _, item in ipairs(textUsers) do
+        item.fs:SetFont(STANDARD_FONT, math.max(8, item.size + fontDelta), "")
     end
 end
 
-local function CreateUISideTab(parent, iconPath, tooltip, y, onClick)
-    local button = CreateFrame("Button", nil, parent)
-    button:SetSize(44, 44)
-    button:SetPoint("TOPLEFT", parent, "TOPLEFT", 12, y)
-    button:EnableMouse(true)
-    button:RegisterForClicks("LeftButtonUp")
+local function AddBorder(frame, color, size)
+    size = size or 1
+    local border = {}
+    border.top = Tex(frame, "BORDER", color)
+    border.top:SetPoint("TOPLEFT", frame, "TOPLEFT", 0, 0)
+    border.top:SetPoint("TOPRIGHT", frame, "TOPRIGHT", 0, 0)
+    border.top:SetHeight(size)
+    border.bottom = Tex(frame, "BORDER", color)
+    border.bottom:SetPoint("BOTTOMLEFT", frame, "BOTTOMLEFT", 0, 0)
+    border.bottom:SetPoint("BOTTOMRIGHT", frame, "BOTTOMRIGHT", 0, 0)
+    border.bottom:SetHeight(size)
+    border.left = Tex(frame, "BORDER", color)
+    border.left:SetPoint("TOPLEFT", frame, "TOPLEFT", 0, 0)
+    border.left:SetPoint("BOTTOMLEFT", frame, "BOTTOMLEFT", 0, 0)
+    border.left:SetWidth(size)
+    border.right = Tex(frame, "BORDER", color)
+    border.right:SetPoint("TOPRIGHT", frame, "TOPRIGHT", 0, 0)
+    border.right:SetPoint("BOTTOMRIGHT", frame, "BOTTOMRIGHT", 0, 0)
+    border.right:SetWidth(size)
+    frame.borderParts = border
+    frame.SetBorderColor = function(self, r, g, b, a)
+        for _, part in pairs(self.borderParts) do part:SetVertexColor(r, g, b, a or 1) end
+    end
+    return border
+end
 
-    button.background = CreateUITexture(button, "BACKGROUND", UI_COLORS.row)
-    button.background:SetAllPoints(button)
-
-    button.accent = CreateUITexture(button, "ARTWORK", UI_COLORS.gold)
-    button.accent:SetPoint("TOPLEFT", button, "TOPLEFT", 0, 0)
-    button.accent:SetPoint("BOTTOMLEFT", button, "BOTTOMLEFT", 0, 0)
-    button.accent:SetWidth(3)
-    button.accent:Hide()
-
-    button.icon = button:CreateTexture(nil, "OVERLAY")
-    button.icon:SetTexture(iconPath)
-    button.icon:SetSize(28, 28)
-    button.icon:SetPoint("CENTER", button, "CENTER", 1, 0)
-    button.icon:SetVertexColor(0.72, 0.70, 0.65, 1)
-
-    button:SetScript("OnEnter", function(self)
-        if not self.selected then
-            self.background:SetVertexColor(0.16, 0.13, 0.09, 1)
-            self.icon:SetVertexColor(1, 0.88, 0.58, 1)
-        end
-        if GameTooltip then
+local function Tip(frame, title, body)
+    frame:SetScript("OnEnter", function(self)
+        if self.OnEnterExtra then self:OnEnterExtra() end
+        if GameTooltip and title then
             GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
-            GameTooltip:SetText(tooltip, 1, 0.82, 0.42)
+            GameTooltip:SetText(title, 1, 0.82, 0.42)
+            if body then GameTooltip:AddLine(body, 0.85, 0.85, 0.85, true) end
             GameTooltip:Show()
         end
     end)
-    button:SetScript("OnLeave", function(self)
+    frame:SetScript("OnLeave", function(self)
+        if self.OnLeaveExtra then self:OnLeaveExtra() end
         if GameTooltip then GameTooltip:Hide() end
-        if not self.selected then
-            self.background:SetVertexColor(UI_COLORS.row[1], UI_COLORS.row[2], UI_COLORS.row[3], 1)
-            self.icon:SetVertexColor(0.72, 0.70, 0.65, 1)
-        end
     end)
-    button:SetScript("OnClick", onClick)
+end
+
+local function Button(parent, label, width, height, onClick)
+    local button = CreateFrame("Button", nil, parent)
+    button:SetSize(width or 100, height or 24)
+    button.bg = Tex(button, "BACKGROUND", T.panelHi)
+    button.bg:SetAllPoints(button)
+    AddBorder(button, T.border, 1)
+    button.label = Text(button, 12, T.text, "CENTER")
+    button.label:SetPoint("CENTER", button, "CENTER", 0, 0)
+    button.label:SetText(label or "")
+    button.OnEnterExtra = function(self)
+        self:SetBorderColor(T.accent[1], T.accent[2], T.accent[3], 1)
+    end
+    button.OnLeaveExtra = function(self)
+        if self.selected then
+            self:SetBorderColor(T.accent[1], T.accent[2], T.accent[3], 1)
+        else
+            self:SetBorderColor(T.border[1], T.border[2], T.border[3], 1)
+        end
+    end
+    Tip(button)
+    button:SetScript("OnClick", function(self, ...)
+        if onClick then onClick(self, ...) end
+    end)
+    button.SetLabel = function(self, value) self.label:SetText(value) end
     return button
 end
 
-local function CreateUIPage(parent)
-    local page = CreateFrame("Frame", nil, parent)
-    page:SetPoint("TOPLEFT", parent, "TOPLEFT", 70, -112)
-    page:SetPoint("BOTTOMRIGHT", parent, "BOTTOMRIGHT", -16, 18)
-    page:SetFrameLevel(parent:GetFrameLevel() + 1)
-    page:Hide()
-    return page
-end
+-- ---------------------------------------------------------
+-- Scroll area with a slim custom scrollbar
+-- ---------------------------------------------------------
 
-local function CreateStatCard(parent, title, initialValue, x, y, width)
-    local card = CreateFrame("Frame", nil, parent)
-    card:SetSize(width, 68)
-    card:SetPoint("TOPLEFT", parent, "TOPLEFT", x, y)
+local function ScrollArea(parent)
+    local scroll = CreateFrame("ScrollFrame", nil, parent)
+    scroll:EnableMouseWheel(true)
+    local content = CreateFrame("Frame", nil, scroll)
+    content:SetSize(10, 10)
+    scroll:SetScrollChild(content)
 
-    local bg = CreateUITexture(card, "BACKGROUND", UI_COLORS.panel)
-    bg:SetAllPoints(card)
+    local track = Tex(scroll, "BACKGROUND", T.panel)
+    track:SetPoint("TOPRIGHT", scroll, "TOPRIGHT", 0, 0)
+    track:SetPoint("BOTTOMRIGHT", scroll, "BOTTOMRIGHT", 0, 0)
+    track:SetWidth(4)
+    local thumb = Tex(scroll, "ARTWORK", T.accent)
+    thumb:SetWidth(4)
+    OnAccent(function(r, g, b) thumb:SetVertexColor(r, g, b, 0.85) end)
 
-    local line = CreateUITexture(card, "BORDER", UI_COLORS.goldDim)
-    line:SetPoint("TOPLEFT", card, "TOPLEFT", 0, 0)
-    line:SetPoint("TOPRIGHT", card, "TOPRIGHT", 0, 0)
-    line:SetHeight(1)
-
-    CreateUILabel(card, title, "GameFontHighlightSmall", "TOPLEFT", card, "TOPLEFT", 10, -10, UI_COLORS.muted)
-    local value = CreateUILabel(card, initialValue or "0", "GameFontNormalLarge", "BOTTOMLEFT", card, "BOTTOMLEFT", 10, 10, UI_COLORS.gold)
-    value.ownerFrame = card
-    return value
-end
-
-local function RegisterPrestigeWindowForEscape(frameName)
-    if type(UISpecialFrames) ~= "table" then
-        UISpecialFrames = {}
+    local function UpdateThumb()
+        local viewHeight = scroll:GetHeight() or 0
+        local range = scroll:GetVerticalScrollRange() or 0
+        if range <= 0 or viewHeight <= 0 then
+            thumb:Hide()
+            track:Hide()
+            return
+        end
+        track:Show()
+        thumb:Show()
+        local trackHeight = viewHeight
+        local thumbHeight = math.max(24, trackHeight * viewHeight / (viewHeight + range))
+        local offset = (scroll:GetVerticalScroll() or 0) / range * (trackHeight - thumbHeight)
+        thumb:SetHeight(thumbHeight)
+        thumb:ClearAllPoints()
+        thumb:SetPoint("TOPRIGHT", scroll, "TOPRIGHT", 0, -offset)
     end
-    for _, registeredName in ipairs(UISpecialFrames) do
-        if registeredName == frameName then return end
-    end
-    table.insert(UISpecialFrames, frameName)
+
+    scroll:SetScript("OnMouseWheel", function(self, delta)
+        local range = self:GetVerticalScrollRange() or 0
+        local current = self:GetVerticalScroll() or 0
+        self:SetVerticalScroll(math.max(0, math.min(range, current - delta * 48)))
+        UpdateThumb()
+    end)
+    scroll:SetScript("OnVerticalScroll", UpdateThumb)
+    scroll:SetScript("OnScrollRangeChanged", UpdateThumb)
+    scroll:SetScript("OnSizeChanged", function(self, width)
+        content:SetWidth(math.max(50, (width or 50) - 12))
+        UpdateThumb()
+    end)
+
+    return {
+        scroll = scroll,
+        content = content,
+        Update = UpdateThumb,
+        Reset = function() scroll:SetVerticalScroll(0) end,
+    }
 end
 
-local function OpenPrestigeUI()
-    if not prestigeUI then
-        local frame = CreateFrame("Frame", "ForeverPrestigeMainWindow", UIParent)
-        RegisterPrestigeWindowForEscape("ForeverPrestigeMainWindow")
-        frame:SetSize(620, 560)
-        frame:SetPoint("CENTER", UIParent, "CENTER", 0, 0)
-        frame:SetFrameStrata("DIALOG")
-        frame:SetClampedToScreen(true)
-        frame:SetResizable(true)
-        frame:EnableMouse(true)
-        frame:SetMovable(true)
-        frame:RegisterForDrag("LeftButton")
-        frame:SetScript("OnDragStart", function(self) self:StartMoving() end)
-        frame:SetScript("OnDragStop", function(self) self:StopMovingOrSizing() end)
+-- ---------------------------------------------------------
+-- Pop-up menu (shared by every dropdown)
+-- ---------------------------------------------------------
 
-        -- Resizing grip in the lower-right corner.
-        local resizeGrip = CreateFrame("Button", nil, frame)
-        resizeGrip:SetSize(18, 18)
-        resizeGrip:SetPoint("BOTTOMRIGHT", frame, "BOTTOMRIGHT", -4, 4)
-        resizeGrip:SetNormalTexture("Interface\\ChatFrame\\UI-ChatIM-SizeGrabber-Up")
-        resizeGrip:SetHighlightTexture("Interface\\ChatFrame\\UI-ChatIM-SizeGrabber-Highlight")
-        resizeGrip:SetPushedTexture("Interface\\ChatFrame\\UI-ChatIM-SizeGrabber-Down")
-        resizeGrip:SetFrameLevel(frame:GetFrameLevel() + 10)
-        resizeGrip:SetScript("OnMouseDown", function()
-            frame:StartSizing("BOTTOMRIGHT")
+local MENU_ROWS = 10
+local ROW_HEIGHT = 24
+local menu
+
+local function CloseMenu()
+    if menu then
+        menu:Hide()
+        menu.catcher:Hide()
+    end
+end
+
+local function BuildMenu()
+    menu = CreateFrame("Frame", nil, UIParent)
+    menu:SetFrameStrata("FULLSCREEN_DIALOG")
+    menu:SetFrameLevel(200)
+    menu:Hide()
+    menu.bg = Tex(menu, "BACKGROUND", { 0.045, 0.047, 0.056, 0.99 })
+    menu.bg:SetAllPoints(menu)
+    AddBorder(menu, T.line, 1)
+    menu:EnableMouseWheel(true)
+    menu.offset = 0
+
+    menu.catcher = CreateFrame("Button", nil, UIParent)
+    menu.catcher:SetFrameStrata("FULLSCREEN_DIALOG")
+    menu.catcher:SetFrameLevel(190)
+    menu.catcher:SetAllPoints(UIParent)
+    menu.catcher:Hide()
+    menu.catcher:SetScript("OnClick", CloseMenu)
+
+    menu.rows = {}
+    for index = 1, MENU_ROWS do
+        local row = CreateFrame("Button", nil, menu)
+        row:SetHeight(ROW_HEIGHT)
+        row:SetPoint("TOPLEFT", menu, "TOPLEFT", 2, -2 - (index - 1) * ROW_HEIGHT)
+        row:SetPoint("TOPRIGHT", menu, "TOPRIGHT", -8, -2 - (index - 1) * ROW_HEIGHT)
+        row.hover = Tex(row, "BACKGROUND", T.accent)
+        row.hover:SetAllPoints(row)
+        row.hover:SetAlpha(0)
+        row.label = Text(row, 12, T.text, "LEFT")
+        row.label:SetPoint("LEFT", row, "LEFT", 8, 0)
+        row.label:SetPoint("RIGHT", row, "RIGHT", -6, 0)
+        row.label:SetWordWrap(false)
+        row:SetScript("OnEnter", function(self) self.hover:SetAlpha(0.18) end)
+        row:SetScript("OnLeave", function(self) self.hover:SetAlpha(0) end)
+        row:SetScript("OnClick", function(self)
+            local pick = menu.onPick
+            local item = self.item
+            CloseMenu()
+            if pick and item then pick(item) end
         end)
-        resizeGrip:SetScript("OnMouseUp", function()
-            frame:StopMovingOrSizing()
-        end)
+        menu.rows[index] = row
+    end
 
-        local background = CreateUITexture(frame, "BACKGROUND", { 0.025, 0.023, 0.020, 0.985 })
-        background:SetAllPoints(frame)
+    menu.thumb = Tex(menu, "ARTWORK", T.accent)
+    menu.thumb:SetWidth(3)
+    OnAccent(function(r, g, b) menu.thumb:SetVertexColor(r, g, b, 0.85) end)
 
-        local header = CreateUITexture(frame, "BORDER", { 0.075, 0.062, 0.043, 1 })
-        header:SetPoint("TOPLEFT", frame, "TOPLEFT", 2, -2)
-        header:SetPoint("TOPRIGHT", frame, "TOPRIGHT", -2, -2)
-        header:SetHeight(82)
-
-        local topLine = CreateUITexture(frame, "ARTWORK", UI_COLORS.goldDim)
-        topLine:SetPoint("TOPLEFT", frame, "TOPLEFT", 2, -2)
-        topLine:SetPoint("TOPRIGHT", frame, "TOPRIGHT", -2, -2)
-        topLine:SetHeight(2)
-
-        local bottomLine = CreateUITexture(frame, "BORDER", UI_COLORS.goldDim)
-        bottomLine:SetPoint("BOTTOMLEFT", frame, "BOTTOMLEFT", 2, 2)
-        bottomLine:SetPoint("BOTTOMRIGHT", frame, "BOTTOMRIGHT", -2, 2)
-        bottomLine:SetHeight(2)
-
-        CreateUILabel(frame, "FOREVER PRESTIGE", "GameFontNormalLarge", "TOPLEFT", frame, "TOPLEFT", 20, -17, UI_COLORS.gold)
-        CreateUILabel(frame, "THE JOURNEY DOESN'T END AT LEVEL 60", "GameFontHighlightSmall", "TOPLEFT", frame, "TOPLEFT", 21, -42, UI_COLORS.muted)
-
-        local close = CreateFrame("Button", nil, frame)
-        close:SetSize(28, 28)
-        close:SetPoint("TOPRIGHT", frame, "TOPRIGHT", -10, -10)
-        local closeText = CreateUILabel(close, "×", "GameFontNormalLarge", "CENTER", close, "CENTER", 0, 0, UI_COLORS.muted)
-        close:SetScript("OnEnter", function() SetRegionColor(closeText, UI_COLORS.gold) end)
-        close:SetScript("OnLeave", function() SetRegionColor(closeText, UI_COLORS.muted) end)
-        close:SetScript("OnClick", function() frame:Hide() end)
-
-        local tabs = {}
-        local pages = {}
-        local activeTab = "overview"
-
-        local function ShowTab(name)
-            if not pages[name] then return end
-            activeTab = name
-            for key, page in pairs(pages) do
-                if key == name then
-                    page:SetFrameLevel(frame:GetFrameLevel() + 1)
-                    page:Show()
-                    if page.Raise then page:Raise() end
+    function menu:Render()
+        local items = self.items or {}
+        local maxOffset = math.max(0, #items - MENU_ROWS)
+        self.offset = math.max(0, math.min(maxOffset, self.offset))
+        for index, row in ipairs(self.rows) do
+            local item = items[self.offset + index]
+            if item then
+                row.item = item
+                row.label:SetText(item.text or tostring(item.value))
+                if item.font then
+                    row.label:SetFont(item.font, 13 + fontDelta, "OUTLINE")
                 else
-                    page:Hide()
+                    row.label:SetFont(STANDARD_FONT, 12 + fontDelta, "")
                 end
-            end
-            for key, button in pairs(tabs) do
-                SetTabSelected(button, key == name)
-            end
-        end
-
-        local tabNames = {
-            { key = "overview", icon = "Interface\\Icons\\INV_Misc_Map_01", tooltip = "Overview", y = -96 },
-            { key = "achievements", icon = "Interface\\Icons\\Achievement_General", tooltip = "Achievements", y = -148 },
-            { key = "history", icon = "Interface\\Icons\\INV_Misc_PocketWatch_01", tooltip = "XP History", y = -200 },
-            { key = "statistics", icon = "Interface\\Icons\\Achievement_Quests_Completed_08", tooltip = "Statistics", y = -252 },
-            { key = "settings", icon = "Interface\\Icons\\Trade_Engineering", tooltip = "Settings", y = -304 },
-        }
-
-        for _, info in ipairs(tabNames) do
-            local tabKey = info.key
-            tabs[tabKey] = CreateUISideTab(
-                frame, info.icon, info.tooltip, info.y,
-                function() ShowTab(tabKey) end
-            )
-        end
-
-        for _, info in ipairs(tabNames) do
-            pages[info.key] = CreateUIPage(frame)
-        end
-
-        -- SETTINGS PAGE: clean, vertically stacked cards inside a scrollable panel.
-        local settingsPage = pages.settings
-        local settings = GetNotificationSettings()
-
-        local settingsScroll = CreateFrame("ScrollFrame", nil, settingsPage, "UIPanelScrollFrameTemplate")
-        settingsScroll:SetPoint("TOPLEFT", settingsPage, "TOPLEFT", 0, -36)
-        settingsScroll:SetPoint("BOTTOMRIGHT", settingsPage, "BOTTOMRIGHT", -24, 2)
-        settingsScroll:EnableMouseWheel(true)
-
-        local settingsContent = CreateFrame("Frame", nil, settingsScroll)
-        settingsContent:SetSize(480, 1120)
-        settingsScroll:SetScrollChild(settingsContent)
-        settingsScroll:SetScript("OnMouseWheel", function(self, delta)
-            local current = self:GetVerticalScroll()
-            local maximum = self:GetVerticalScrollRange()
-            self:SetVerticalScroll(math.max(0, math.min(maximum, current - delta * 42)))
-        end)
-        settingsScroll:SetScript("OnSizeChanged", function(self, width)
-            settingsContent:SetWidth(math.max(400, width - 4))
-        end)
-
-        local function CreateSettingsCard(title, subtitle, y, height)
-            local card = CreateFrame("Frame", nil, settingsContent)
-            card:SetPoint("TOPLEFT", settingsContent, "TOPLEFT", 4, y)
-            card:SetPoint("TOPRIGHT", settingsContent, "TOPRIGHT", -4, y)
-            card:SetHeight(height)
-            local bg = CreateUITexture(card, "BACKGROUND", { 0.075, 0.068, 0.058, 0.98 })
-            bg:SetAllPoints(card)
-            local top = CreateUITexture(card, "BORDER", UI_COLORS.goldDim)
-            top:SetPoint("TOPLEFT", card, "TOPLEFT", 0, 0)
-            top:SetPoint("TOPRIGHT", card, "TOPRIGHT", 0, 0)
-            top:SetHeight(2)
-            CreateUILabel(card, title, "GameFontNormal", "TOPLEFT", card, "TOPLEFT", 14, -13, UI_COLORS.gold)
-            if subtitle and subtitle ~= "" then
-                CreateUILabel(card, subtitle, "GameFontHighlightSmall", "TOPLEFT", card, "TOPLEFT", 14, -34, UI_COLORS.muted)
-            end
-            return card
-        end
-
-        local function MakeSettingsButton(parent, text, width, x, y, callback)
-            local button = CreateUIButton(parent, text, width, 30, "TOPLEFT", parent, "TOPLEFT", x, y, callback)
-            button.background:SetVertexColor(0.12, 0.105, 0.088, 1)
-            button.accent:SetVertexColor(UI_COLORS.goldDim[1], UI_COLORS.goldDim[2], UI_COLORS.goldDim[3], 1)
-            return button
-        end
-
-        -- One reusable, searchable-by-scroll font picker with a live sample preview.
-        local activeFontMenu
-        local function CreateFontDropdown(parent, x, y, width, selectedIndex, onSelect)
-            local button
-            button = MakeSettingsButton(parent, "", width, x, y, function()
-                if activeFontMenu and activeFontMenu ~= button.fontMenu then
-                    activeFontMenu:Hide()
-                end
-                local menu = button.fontMenu
-                if menu:IsShown() then
-                    menu:Hide()
+                if item.value == self.selected then
+                    row.label:SetTextColor(T.accent[1], T.accent[2], T.accent[3], 1)
                 else
-                    menu:ClearAllPoints()
-                    menu:SetPoint("TOPLEFT", button, "BOTTOMLEFT", 0, -3)
-                    menu:Show()
-                    activeFontMenu = menu
+                    row.label:SetTextColor(T.text[1], T.text[2], T.text[3], 1)
                 end
-            end)
-
-            local menu = CreateFrame("Frame", nil, UIParent)
-            menu:SetFrameStrata("DIALOG")
-            menu:SetFrameLevel(150)
-            -- Popups must start hidden; otherwise every font picker creates an
-            -- always-visible UIParent frame that can cover pages and block clicks.
-            menu:Hide()
-            menu:SetSize(286, 286)
-            local bg = CreateUITexture(menu, "BACKGROUND", { 0.035, 0.032, 0.028, 0.99 })
-            bg:SetAllPoints(menu)
-            local border = CreateUITexture(menu, "BORDER", UI_COLORS.goldDim)
-            border:SetPoint("TOPLEFT", menu, "TOPLEFT", 0, 0)
-            border:SetPoint("TOPRIGHT", menu, "TOPRIGHT", 0, 0)
-            border:SetHeight(2)
-
-            local preview = menu:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge")
-            preview:SetPoint("TOPLEFT", menu, "TOPLEFT", 12, -10)
-            preview:SetPoint("TOPRIGHT", menu, "TOPRIGHT", -12, -10)
-            preview:SetHeight(34)
-            preview:SetJustifyH("CENTER")
-            preview:SetText("AaBbCc 012345")
-            preview:SetTextColor(1, 0.83, 0.38)
-
-            local selectedLabel = menu:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-            selectedLabel:SetPoint("TOPLEFT", preview, "BOTTOMLEFT", 0, -2)
-            selectedLabel:SetPoint("TOPRIGHT", preview, "BOTTOMRIGHT", 0, -2)
-            selectedLabel:SetHeight(16)
-            selectedLabel:SetJustifyH("CENTER")
-            selectedLabel:SetTextColor(0.78, 0.72, 0.60)
-
-            local scroll = CreateFrame("ScrollFrame", nil, menu, "UIPanelScrollFrameTemplate")
-            scroll:SetPoint("TOPLEFT", menu, "TOPLEFT", 8, -66)
-            scroll:SetPoint("BOTTOMRIGHT", menu, "BOTTOMRIGHT", -28, 8)
-            local content = CreateFrame("Frame", nil, scroll)
-            content:SetSize(244, math.max(1, #XP_FONTS * 32))
-            scroll:SetScrollChild(content)
-
-            local rows = {}
-            local function RefreshPickerLabel()
-                local index = math.max(1, math.min(#XP_FONTS, tonumber(selectedIndex()) or 1))
-                local font = XP_FONTS[index] or XP_FONTS[1]
-                button.label:SetText(font.name .. "  v")
-                preview:SetFont(font.path, 22, "OUTLINE")
-                selectedLabel:SetText("Selected: " .. font.name)
-            end
-
-            for index, fontInfo in ipairs(XP_FONTS) do
-                local font = fontInfo
-                local row = MakeSettingsButton(content, font.name .. "  AaBb 0123", 244, 0, -((index - 1) * 32), function()
-                    onSelect(index)
-                    RefreshPickerLabel()
-                    menu:Hide()
-                    if activeFontMenu == menu then activeFontMenu = nil end
-                end)
-                row:SetScript("OnEnter", function()
-                    preview:SetFont(font.path, 22, "OUTLINE")
-                    selectedLabel:SetText(font.name .. "  •  AaBbCc 012345")
-                end)
-                row:SetScript("OnLeave", function()
-                    RefreshPickerLabel()
-                end)
-                if row.label and row.label.SetFont then
-                    row.label:SetFont(font.path, 13, "OUTLINE")
-                end
-                rows[#rows + 1] = row
-            end
-            content:SetHeight(math.max(1, #XP_FONTS * 32))
-            menu:SetScript("OnHide", function()
-                if activeFontMenu == menu then activeFontMenu = nil end
-            end)
-            button.fontMenu = menu
-            button.RefreshFontLabel = RefreshPickerLabel
-            RefreshPickerLabel()
-            return button
-        end
-
-        -- 1. Notifications
-        local notificationCard = CreateSettingsCard(
-            "NOTIFICATIONS",
-            "Choose which on-screen rewards should appear.",
-            -6, 112
-        )
-        local achievementToggle = MakeSettingsButton(notificationCard, "", 218, 14, -58, function()
-            settings.showAchievementToast = not settings.showAchievementToast
-        end)
-        local xpToggle = MakeSettingsButton(notificationCard, "", 220, 238, -58, function()
-            settings.showFloatingXP = not settings.showFloatingXP
-        end)
-
-        -- 2. Prestige HUD: independently configurable XP bar and level indicator.
-        local hudCard = CreateSettingsCard(
-            "PRESTIGE HUD",
-            "Two independent on-screen widgets. Move each one, then lock its position.",
-            -130, 390
-        )
-        local function HUDButton(parent, text, x, y, callback)
-            return MakeSettingsButton(parent, text, 202, x, y, callback)
-        end
-        local hudBarToggle
-        hudBarToggle = HUDButton(hudCard, "", 14, -66, function()
-            settings.showPrestigeXPBar = not settings.showPrestigeXPBar
-            hudBarToggle.label:SetText("XP BAR: " .. (settings.showPrestigeXPBar and "ON" or "OFF"))
-            UpdatePrestigeHUD()
-        end)
-        local hudBarMove = HUDButton(hudCard, "Move XP bar", 14, -102, function()
-            CreatePrestigeHUD()
-            SetPrestigeHUDMoveMode(PRESTIGE_HUD.bar, true)
-            PRESTIGE_HUD.bar:Show()
-        end)
-        local hudBarLock = HUDButton(hudCard, "Lock XP bar", 14, -138, function()
-            SavePrestigeHUDPosition(PRESTIGE_HUD.bar, "prestigeBarX", "prestigeBarY")
-        end)
-        local hudBarFont = CreateFontDropdown(hudCard, 14, -174, 202,
-            function() return settings.prestigeBarFont end,
-            function(index)
-                settings.prestigeBarFont = index
-                UpdatePrestigeHUD()
-            end)
-        local hudBarColor
-        hudBarColor = HUDButton(hudCard, "Bar color: next", 14, -210, function()
-            settings.prestigeBarColor = (settings.prestigeBarColor or 2) % #XP_COLORS + 1
-            hudBarColor.label:SetText("Bar: " .. XP_COLORS[settings.prestigeBarColor].name)
-            UpdatePrestigeHUD()
-        end)
-        local hudBarSizeMinus = MakeSettingsButton(hudCard, "−", 38, 14, -246, function()
-            settings.prestigeBarScale = math.max(0.65, (settings.prestigeBarScale or 1) - 0.05)
-            UpdatePrestigeHUD()
-        end)
-        local hudBarSizePlus = MakeSettingsButton(hudCard, "+", 38, 60, -246, function()
-            settings.prestigeBarScale = math.min(1.8, (settings.prestigeBarScale or 1) + 0.05)
-            UpdatePrestigeHUD()
-        end)
-
-        local hudLevelToggle
-        hudLevelToggle = HUDButton(hudCard, "", 238, -66, function()
-            settings.showPrestigeLevelHUD = not settings.showPrestigeLevelHUD
-            hudLevelToggle.label:SetText("LEVEL: " .. (settings.showPrestigeLevelHUD and "ON" or "OFF"))
-            UpdatePrestigeHUD()
-        end)
-        local hudAttachToggle
-        local hudLevelMove = HUDButton(hudCard, "Move level", 238, -102, function()
-            CreatePrestigeHUD()
-            SetPrestigeHUDMoveMode(PRESTIGE_HUD.level, true)
-            if hudAttachToggle then
-                hudAttachToggle.label:SetText("Attach level to PlayerFrame: " .. (settings.prestigeLevelAttachToPlayerFrame and "ON" or "OFF"))
-            end
-            PRESTIGE_HUD.level:Show()
-        end)
-        local hudLevelLock = HUDButton(hudCard, "Lock level", 238, -138, function()
-            SavePrestigeHUDPosition(PRESTIGE_HUD.level, "prestigeLevelX", "prestigeLevelY")
-        end)
-        local hudLevelFont = CreateFontDropdown(hudCard, 238, -174, 202,
-            function() return settings.prestigeLevelFont end,
-            function(index)
-                settings.prestigeLevelFont = index
-                UpdatePrestigeHUD()
-            end)
-        local hudLevelColor
-        hudLevelColor = HUDButton(hudCard, "Text color: next", 238, -210, function()
-            settings.prestigeTextColor = (settings.prestigeTextColor or 2) % #XP_COLORS + 1
-            hudLevelColor.label:SetText("Text: " .. XP_COLORS[settings.prestigeTextColor].name)
-            UpdatePrestigeHUD()
-        end)
-        local hudLevelSizeMinus = MakeSettingsButton(hudCard, "−", 38, 238, -246, function()
-            settings.prestigeLevelScale = math.max(0.65, (settings.prestigeLevelScale or 1) - 0.05)
-            UpdatePrestigeHUD()
-        end)
-        local hudLevelSizePlus = MakeSettingsButton(hudCard, "+", 38, 284, -246, function()
-            settings.prestigeLevelScale = math.min(1.8, (settings.prestigeLevelScale or 1) + 0.05)
-            UpdatePrestigeHUD()
-        end)
-        hudAttachToggle = MakeSettingsButton(hudCard,
-            "Attach level to PlayerFrame: " .. (settings.prestigeLevelAttachToPlayerFrame and "ON" or "OFF"),
-            426, 14, -282, function()
-                settings.prestigeLevelAttachToPlayerFrame = not settings.prestigeLevelAttachToPlayerFrame
-                hudAttachToggle.label:SetText("Attach level to PlayerFrame: " .. (settings.prestigeLevelAttachToPlayerFrame and "ON" or "OFF"))
-                CreatePrestigeHUD()
-            end)
-
-        local barWidthLabel = CreateUILabel(hudCard, "", "GameFontHighlightSmall",
-            "TOPLEFT", hudCard, "TOPLEFT", 14, -318, UI_COLORS.text)
-        local barWidthMinus = MakeSettingsButton(hudCard, "−", 38, 14, -340, function()
-            settings.prestigeBarWidth = math.max(220, (settings.prestigeBarWidth or 320) - 20)
-            UpdatePrestigeHUD()
-            barWidthLabel:SetText("Width: " .. settings.prestigeBarWidth .. " px")
-        end)
-        local barWidthPlus = MakeSettingsButton(hudCard, "+", 38, 60, -340, function()
-            settings.prestigeBarWidth = math.min(600, (settings.prestigeBarWidth or 320) + 20)
-            UpdatePrestigeHUD()
-            barWidthLabel:SetText("Width: " .. settings.prestigeBarWidth .. " px")
-        end)
-        local barHeightLabel = CreateUILabel(hudCard, "", "GameFontHighlightSmall",
-            "TOPLEFT", hudCard, "TOPLEFT", 238, -318, UI_COLORS.text)
-        local barHeightMinus = MakeSettingsButton(hudCard, "−", 38, 238, -340, function()
-            settings.prestigeBarHeight = math.max(18, (settings.prestigeBarHeight or 18) - 2)
-            UpdatePrestigeHUD()
-            barHeightLabel:SetText("Height: " .. settings.prestigeBarHeight .. " px")
-        end)
-        local barHeightPlus = MakeSettingsButton(hudCard, "+", 38, 284, -340, function()
-            settings.prestigeBarHeight = math.min(36, (settings.prestigeBarHeight or 18) + 2)
-            UpdatePrestigeHUD()
-            barHeightLabel:SetText("Height: " .. settings.prestigeBarHeight .. " px")
-        end)
-
-        -- 3. Achievement celebration
-        local celebrationCard = CreateSettingsCard(
-            "ACHIEVEMENT CELEBRATION",
-            "Move the unlock notification and adjust its size.",
-            -454, 164
-        )
-        local positionLabel = CreateUILabel(celebrationCard, "", "GameFontHighlightSmall",
-            "TOPLEFT", celebrationCard, "TOPLEFT", 14, -58, UI_COLORS.text)
-        local scaleLabel = CreateUILabel(celebrationCard, "", "GameFontHighlightSmall",
-            "TOPRIGHT", celebrationCard, "TOPRIGHT", -14, -58, UI_COLORS.text)
-
-        local positionButton = MakeSettingsButton(celebrationCard, "Move notification", 156, 14, -78, function()
-            local preview = _G.ForeverPrestigePositionPreview
-            if not preview then
-                preview = CreateFrame("Frame", nil, UIParent)
-                _G.ForeverPrestigePositionPreview = preview
-                preview:SetFrameStrata("DIALOG")
-                preview:SetSize(360, 92)
-                preview:SetClampedToScreen(true)
-                preview:SetMovable(true)
-                preview:EnableMouse(true)
-                preview:RegisterForDrag("LeftButton")
-
-                local bg = preview:CreateTexture(nil, "BACKGROUND")
-                bg:SetTexture("Interface\\Buttons\\WHITE8X8")
-                bg:SetVertexColor(0.025, 0.022, 0.018, 0.96)
-                bg:SetAllPoints(preview)
-                local accent = preview:CreateTexture(nil, "BORDER")
-                accent:SetTexture("Interface\\Buttons\\WHITE8X8")
-                accent:SetVertexColor(0.78, 0.58, 0.24, 1)
-                accent:SetPoint("TOPLEFT", preview, "TOPLEFT", 0, 0)
-                accent:SetPoint("TOPRIGHT", preview, "TOPRIGHT", 0, 0)
-                accent:SetHeight(2)
-                local icon = preview:CreateTexture(nil, "ARTWORK")
-                icon:SetTexture("Interface\\Icons\\Achievement_Quests_Completed_08")
-                icon:SetSize(54, 54)
-                icon:SetPoint("LEFT", preview, "LEFT", 14, -2)
-                icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
-                local heading = preview:CreateFontString(nil, "OVERLAY", "GameFontNormal")
-                heading:SetPoint("TOPLEFT", icon, "TOPRIGHT", 12, -5)
-                heading:SetText("|cffffd34eACHIEVEMENT UNLOCKED!|r")
-                local name = preview:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge")
-                name:SetPoint("TOPLEFT", heading, "BOTTOMLEFT", 0, -8)
-                name:SetWidth(255)
-                name:SetJustifyH("LEFT")
-                name:SetText("Drag this window to move it")
-                local lock = MakeSettingsButton(preview, "Lock position", 116, 0, 0, function()
-                    local x, y = preview:GetCenter()
-                    local parentX, parentY = UIParent:GetCenter()
-                    if x and y and parentX and parentY then
-                        settings.toastX = x - parentX
-                        settings.toastY = y - parentY
-                    end
-                    preview:StopMovingOrSizing()
-                    preview:Hide()
-                    positionLabel:SetText("Position saved")
-                end)
-                lock:ClearAllPoints()
-                lock:SetPoint("BOTTOMRIGHT", preview, "BOTTOMRIGHT", -10, 8)
-                preview:SetScript("OnDragStart", function(self) self:StartMoving() end)
-                preview:SetScript("OnDragStop", function(self) self:StopMovingOrSizing() end)
-            end
-            preview:SetScale(math.max(0.75, math.min(1.5, settings.toastScale or 1)))
-            preview:ClearAllPoints()
-            preview:SetPoint("CENTER", UIParent, "CENTER", settings.toastX or 0, settings.toastY or 80)
-            preview:Show()
-            positionLabel:SetText("Drag the preview, then lock it")
-        end)
-        local celebrationPreview = MakeSettingsButton(celebrationCard, "Preview", 112, 180, -78, function()
-            local wasEnabled = settings.showAchievementToast
-            settings.showAchievementToast = true
-            ShowAchievementCelebration(ACHIEVEMENTS[1])
-            settings.showAchievementToast = wasEnabled
-        end)
-        local smallerButton = MakeSettingsButton(celebrationCard, "−", 34, 310, -78, function()
-            settings.toastScale = math.max(0.75, math.floor(((settings.toastScale or 1) - 0.05) * 100 + 0.5) / 100)
-            scaleLabel:SetText("Size: " .. math.floor(settings.toastScale * 100) .. "%")
-            if _G.ForeverPrestigePositionPreview then _G.ForeverPrestigePositionPreview:SetScale(settings.toastScale) end
-        end)
-        local largerButton = MakeSettingsButton(celebrationCard, "+", 34, 352, -78, function()
-            settings.toastScale = math.min(1.5, math.floor(((settings.toastScale or 1) + 0.05) * 100 + 0.5) / 100)
-            scaleLabel:SetText("Size: " .. math.floor(settings.toastScale * 100) .. "%")
-            if _G.ForeverPrestigePositionPreview then _G.ForeverPrestigePositionPreview:SetScale(settings.toastScale) end
-        end)
-
-        -- 3. Achievement sound
-        local soundCard = CreateSettingsCard(
-            "ACHIEVEMENT SOUND",
-            "Pick a sound, preview it, and set its playback volume.",
-            -630, 166
-        )
-        -- Build the complete list from every numeric SOUNDKIT entry exposed by the client.
-        BuildAchievementSoundOptions()
-
-        local soundDropdownButton
-        local soundMenu = CreateFrame("Frame", nil, UIParent)
-        soundMenu:SetFrameStrata("DIALOG")
-        soundMenu:SetFrameLevel(100)
-        soundMenu:SetSize(270, 320)
-        local soundMenuBG = CreateUITexture(soundMenu, "BACKGROUND", { 0.055, 0.05, 0.045, 0.99 })
-        soundMenuBG:SetAllPoints(soundMenu)
-        soundMenu:Hide()
-
-        local soundMenuScroll = CreateFrame("ScrollFrame", nil, soundMenu, "UIPanelScrollFrameTemplate")
-        soundMenuScroll:SetPoint("TOPLEFT", soundMenu, "TOPLEFT", 8, -8)
-        soundMenuScroll:SetPoint("BOTTOMRIGHT", soundMenu, "BOTTOMRIGHT", -28, 8)
-        local soundMenuContent = CreateFrame("Frame", nil, soundMenuScroll)
-        soundMenuContent:SetSize(224, math.max(1, #ACHIEVEMENT_SOUND_OPTIONS * 30))
-        soundMenuScroll:SetScrollChild(soundMenuContent)
-
-        local selectedSoundLabel = settings.achievementSound or "ACHIEVEMENT"
-        local soundMenuButtons = {}
-        local function RefreshSoundMenuSelection()
-            local selected = settings.achievementSound or "ACHIEVEMENT"
-            local option = GetAchievementSoundOption(settings)
-            soundDropdownButton.label:SetText((option and option.label or selected) .. "  v")
-        end
-
-        local function CloseSoundMenu()
-            soundMenu:Hide()
-        end
-
-        soundDropdownButton = MakeSettingsButton(soundCard, selectedSoundLabel .. "  v", 176, 14, -58, function()
-            if soundMenu:IsShown() then
-                CloseSoundMenu()
+                row:Show()
             else
-                soundMenu:ClearAllPoints()
-                soundMenu:SetPoint("TOPLEFT", soundDropdownButton, "BOTTOMLEFT", 0, -3)
-                soundMenu:Show()
+                row.item = nil
+                row:Hide()
             end
-        end)
-
-        for index, option in ipairs(ACHIEVEMENT_SOUND_OPTIONS) do
-            local soundOption = option
-            local itemButton = MakeSettingsButton(soundMenuContent, soundOption.label, 224, 0, -((index - 1) * 30), function()
-                settings.achievementSound = soundOption.key
-                RefreshSoundMenuSelection()
-                CloseSoundMenu()
-                PlayAchievementSound(true)
-            end)
-            itemButton:SetSize(224, 26)
-            soundMenuButtons[#soundMenuButtons + 1] = itemButton
         end
-        soundMenuContent:SetHeight(math.max(1, #ACHIEVEMENT_SOUND_OPTIONS * 30))
-        RefreshSoundMenuSelection()
+        if maxOffset > 0 then
+            local trackHeight = self:GetHeight() - 4
+            local thumbHeight = math.max(16, trackHeight * MENU_ROWS / #items)
+            self.thumb:SetHeight(thumbHeight)
+            self.thumb:ClearAllPoints()
+            self.thumb:SetPoint("TOPRIGHT", self, "TOPRIGHT", -2,
+                -2 - (self.offset / maxOffset) * (trackHeight - thumbHeight))
+            self.thumb:Show()
+        else
+            self.thumb:Hide()
+        end
+    end
 
-        local soundPreviewButton = MakeSettingsButton(soundCard, "", 34, 198, -58, function()
-            PlayAchievementSound(true)
-        end)
-        local speakerIcon = soundPreviewButton:CreateTexture(nil, "ARTWORK")
-        speakerIcon:SetTexture("Interface\\Common\\VoiceChat-Speaker")
-        speakerIcon:SetSize(20, 20)
-        speakerIcon:SetPoint("CENTER")
-        local soundToggle = MakeSettingsButton(soundCard, "", 198, 270, -58, function()
-            settings.playAchievementSound = not settings.playAchievementSound
-        end)
+    menu:SetScript("OnMouseWheel", function(self, delta)
+        self.offset = self.offset - delta * 2
+        self:Render()
+    end)
+end
 
-        local soundVolumeLabel = CreateUILabel(soundCard,
-            "Volume is controlled by WoW sound settings.",
-            "GameFontHighlightSmall", "TOPLEFT", soundCard, "TOPLEFT", 14, -102, UI_COLORS.muted)
+local function OpenMenu(anchor, items, selected, onPick)
+    if not menu then BuildMenu() end
+    if menu:IsShown() and menu.anchor == anchor then
+        CloseMenu()
+        return
+    end
+    menu.anchor = anchor
+    menu.items = items
+    menu.selected = selected
+    menu.onPick = onPick
+    local visible = math.min(#items, MENU_ROWS)
+    menu:SetHeight(visible * ROW_HEIGHT + 4)
+    menu:SetWidth(math.max(160, anchor:GetWidth()))
+    menu:SetScale(anchor:GetEffectiveScale() / (UIParent:GetEffectiveScale() or 1))
+    menu.offset = 0
+    for index, item in ipairs(items) do
+        if item.value == selected then
+            menu.offset = math.max(0, index - 3)
+            break
+        end
+    end
+    menu:ClearAllPoints()
+    menu:SetPoint("TOPLEFT", anchor, "BOTTOMLEFT", 0, -2)
+    menu:Render()
+    menu.catcher:Show()
+    menu:Show()
+end
 
-        -- Close the popup when the settings panel is hidden.
-        soundCard:SetScript("OnHide", CloseSoundMenu)
+-- ---------------------------------------------------------
+-- Form widgets. Each returns a frame with :Refresh() to re-sync with settings.
+-- ---------------------------------------------------------
 
-        -- 4. Floating XP
-        local xpCard = CreateSettingsCard(
-            "FLOATING XP TEXT",
-            "Customize the floating reward text shown after gaining Prestige XP.",
-            -806, 218
-        )
-        local xpLiveText = xpCard:CreateFontString(nil, "OVERLAY", "GameFontNormalHuge")
-        xpLiveText:SetPoint("TOPRIGHT", xpCard, "TOPRIGHT", -18, -16)
-        xpLiveText:SetText("+100 XP")
-        xpLiveText:SetFont((XP_FONTS[settings.xpFont] or XP_FONTS[1]).path, 22, "OUTLINE")
-        local initialColor = GetXPColor(settings)
-        xpLiveText:SetTextColor(initialColor.r, initialColor.g, initialColor.b)
+local function Check(parent, label, get, set, tip)
+    local row = CreateFrame("Button", nil, parent)
+    row:SetHeight(24)
+    row.box = CreateFrame("Frame", nil, row)
+    row.box:SetSize(16, 16)
+    row.box:SetPoint("LEFT", row, "LEFT", 0, 0)
+    row.box.bg = Tex(row.box, "BACKGROUND", T.panelHi)
+    row.box.bg:SetAllPoints(row.box)
+    AddBorder(row.box, T.border, 1)
+    row.fill = Tex(row.box, "ARTWORK", T.accent)
+    row.fill:SetPoint("TOPLEFT", row.box, "TOPLEFT", 3, -3)
+    row.fill:SetPoint("BOTTOMRIGHT", row.box, "BOTTOMRIGHT", -3, 3)
+    OnAccent(function(r, g, b) row.fill:SetVertexColor(r, g, b, 1) end)
+    row.text = Text(row, 12, T.text, "LEFT")
+    row.text:SetPoint("LEFT", row.box, "RIGHT", 8, 0)
+    row.text:SetText(label)
+    row.Refresh = function(self)
+        if get() then self.fill:Show() else self.fill:Hide() end
+    end
+    row.OnEnterExtra = function(self)
+        self.box:SetBorderColor(T.accent[1], T.accent[2], T.accent[3], 1)
+    end
+    row.OnLeaveExtra = function(self)
+        self.box:SetBorderColor(T.border[1], T.border[2], T.border[3], 1)
+    end
+    Tip(row, tip and label or nil, tip)
+    row:SetScript("OnClick", function(self)
+        set(not get())
+        self:Refresh()
+    end)
+    row:Refresh()
+    return row
+end
 
-        local xpFontLabel = CreateUILabel(xpCard, "", "GameFontHighlightSmall",
-            "TOPLEFT", xpCard, "TOPLEFT", 14, -62, UI_COLORS.text)
-        local xpFontButton = CreateFontDropdown(xpCard, 14, -82, 184,
-            function() return settings.xpFont end,
-            function(index)
-                settings.xpFont = index
-                xpLiveText:SetFont(XP_FONTS[index].path, 24, "OUTLINE")
-                xpFontLabel:SetText("Font: " .. XP_FONTS[index].name)
-            end)
+local function Slider(parent, label, minValue, maxValue, step, get, set, format)
+    local frame = CreateFrame("Frame", nil, parent)
+    frame:SetHeight(40)
+    frame.label = Text(frame, 12, T.text, "LEFT")
+    frame.label:SetPoint("TOPLEFT", frame, "TOPLEFT", 0, 0)
+    frame.label:SetText(label)
 
-        local xpColorSwatch
-        local xpColorLabel = CreateUILabel(xpCard, "Text color", "GameFontHighlightSmall",
-            "TOPLEFT", xpCard, "TOPLEFT", 236, -62, UI_COLORS.text)
-        local xpColorButton = MakeSettingsButton(xpCard, "Choose color", 184, 236, -82, function()
-            local current = GetXPColor(settings)
-            local function ApplyColor(r, g, b)
-                settings.xpColorR, settings.xpColorG, settings.xpColorB = r, g, b
-                xpLiveText:SetTextColor(r, g, b)
-                xpColorSwatch:SetVertexColor(r, g, b, 1)
+    local function Format(value)
+        if format then return format(value) end
+        if step < 1 then return string.format("%.2f", value) end
+        return tostring(math.floor(value + 0.5))
+    end
+
+    local slider = CreateFrame("Slider", nil, frame)
+    slider:SetOrientation("HORIZONTAL")
+    slider:SetHeight(14)
+    slider:SetPoint("TOPLEFT", frame, "TOPLEFT", 0, -22)
+    slider:SetPoint("TOPRIGHT", frame, "TOPRIGHT", -66, -22)
+    slider:SetMinMaxValues(minValue, maxValue)
+    slider:SetValueStep(step)
+    if slider.SetObeyStepOnDrag then slider:SetObeyStepOnDrag(true) end
+    local trackBG = Tex(slider, "BACKGROUND", T.panelHi)
+    trackBG:SetPoint("LEFT", slider, "LEFT", 0, 0)
+    trackBG:SetPoint("RIGHT", slider, "RIGHT", 0, 0)
+    trackBG:SetHeight(4)
+    local trackFill = Tex(slider, "ARTWORK", T.accent)
+    trackFill:SetPoint("LEFT", slider, "LEFT", 0, 0)
+    trackFill:SetHeight(4)
+    slider:SetThumbTexture(WHITE)
+    local thumb = slider:GetThumbTexture()
+    thumb:SetSize(8, 14)
+    OnAccent(function(r, g, b)
+        thumb:SetVertexColor(r, g, b, 1)
+        trackFill:SetVertexColor(r, g, b, 0.55)
+    end)
+
+    local edit = CreateFrame("EditBox", nil, frame)
+    edit:SetSize(58, 20)
+    edit:SetPoint("TOPRIGHT", frame, "TOPRIGHT", 0, -19)
+    edit:SetAutoFocus(false)
+    edit:SetFont(STANDARD_FONT, 12, "")
+    edit:SetJustifyH("CENTER")
+    edit:SetTextColor(T.text[1], T.text[2], T.text[3], 1)
+    edit.bg = Tex(edit, "BACKGROUND", T.panelHi)
+    edit.bg:SetAllPoints(edit)
+    AddBorder(edit, T.border, 1)
+
+    local function UpdateFill(value)
+        local width = slider:GetWidth() or 0
+        local fraction = (value - minValue) / math.max(0.0001, maxValue - minValue)
+        trackFill:SetWidth(math.max(1, width * math.max(0, math.min(1, fraction))))
+    end
+
+    local function Clamp(value)
+        value = math.floor(value / step + 0.5) * step
+        return math.max(minValue, math.min(maxValue, value))
+    end
+
+    slider:SetScript("OnValueChanged", function(self, value)
+        if frame.updating then return end
+        value = Clamp(value)
+        set(value)
+        edit:SetText(Format(value))
+        UpdateFill(value)
+    end)
+    slider:SetScript("OnSizeChanged", function()
+        UpdateFill(Clamp(tonumber(get()) or minValue))
+    end)
+    edit:SetScript("OnEnterPressed", function(self)
+        local typed = tonumber(self:GetText())
+        if typed then
+            typed = Clamp(typed)
+            frame.updating = true
+            slider:SetValue(typed)
+            frame.updating = false
+            set(typed)
+            UpdateFill(typed)
+            self:SetText(Format(typed))
+        else
+            self:SetText(Format(Clamp(tonumber(get()) or minValue)))
+        end
+        self:ClearFocus()
+    end)
+    edit:SetScript("OnEscapePressed", function(self)
+        self:SetText(Format(Clamp(tonumber(get()) or minValue)))
+        self:ClearFocus()
+    end)
+
+    frame.Refresh = function(self)
+        local value = Clamp(tonumber(get()) or minValue)
+        self.updating = true
+        slider:SetValue(value)
+        self.updating = false
+        edit:SetText(Format(value))
+        UpdateFill(value)
+    end
+    frame:Refresh()
+    return frame
+end
+
+local function Dropdown(parent, label, getItems, get, set)
+    local frame = CreateFrame("Frame", nil, parent)
+    frame:SetHeight(46)
+    frame.label = Text(frame, 12, T.text, "LEFT")
+    frame.label:SetPoint("TOPLEFT", frame, "TOPLEFT", 0, 0)
+    frame.label:SetText(label)
+
+    local button = Button(frame, "", 100, 24, nil)
+    button:SetPoint("TOPLEFT", frame, "TOPLEFT", 0, -18)
+    button:SetPoint("TOPRIGHT", frame, "TOPRIGHT", 0, -18)
+    button.label:ClearAllPoints()
+    button.label:SetPoint("LEFT", button, "LEFT", 8, 0)
+    button.label:SetPoint("RIGHT", button, "RIGHT", -20, 0)
+    button.label:SetJustifyH("LEFT")
+    button.label:SetWordWrap(false)
+    button.arrow = Text(button, 11, T.muted, "RIGHT")
+    button.arrow:SetPoint("RIGHT", button, "RIGHT", -8, 0)
+    button.arrow:SetText("v")
+
+    frame.Refresh = function(self)
+        local items = getItems()
+        local value = get()
+        local shown = items[1] and items[1].text or ""
+        local fontPath
+        for _, item in ipairs(items) do
+            if item.value == value then
+                shown = item.text
+                fontPath = item.font
+                break
             end
-            if ColorPickerFrame then
-                if ColorPickerFrame.SetupColorPickerAndShow then
-                    ColorPickerFrame:SetupColorPickerAndShow({
-                        r = current.r, g = current.g, b = current.b,
-                        hasOpacity = false,
-                        swatchFunc = function()
-                            local r, g, b = ColorPickerFrame:GetColorRGB()
-                            ApplyColor(r, g, b)
-                        end,
-                        cancelFunc = function()
-                            local previous = ColorPickerFrame.previousValues
-                            if previous then ApplyColor(previous.r or current.r, previous.g or current.g, previous.b or current.b) end
-                        end,
-                    })
-                else
-                    ColorPickerFrame.hasOpacity = false
-                    ColorPickerFrame.previousValues = { current.r, current.g, current.b }
-                    ColorPickerFrame.func = function()
-                        local r, g, b = ColorPickerFrame:GetColorRGB()
-                        ApplyColor(r, g, b)
-                    end
-                    ColorPickerFrame.cancelFunc = function(previous)
-                        if previous then
-                            local r, g, b = previous.r or previous[1], previous.g or previous[2], previous.b or previous[3]
-                            if r and g and b then ApplyColor(r, g, b) end
-                        end
-                    end
-                    if ColorPickerFrame.SetColorRGB then ColorPickerFrame:SetColorRGB(current.r, current.g, current.b) end
-                    ColorPickerFrame:Show()
-                end
-            end
+        end
+        button.label:SetText(shown)
+        if fontPath then
+            button.label:SetFont(fontPath, 12 + fontDelta, "OUTLINE")
+        else
+            button.label:SetFont(STANDARD_FONT, 12 + fontDelta, "")
+        end
+    end
+    button:SetScript("OnClick", function()
+        OpenMenu(button, getItems(), get(), function(item)
+            set(item.value)
+            frame:Refresh()
         end)
-        xpColorSwatch = CreateUITexture(xpColorButton, "ARTWORK", { 0.639, 0.208, 0.933, 1 })
-        xpColorSwatch:SetSize(18, 18)
-        xpColorSwatch:SetPoint("RIGHT", xpColorButton, "RIGHT", -8, 0)
-        xpColorSwatch:SetVertexColor(initialColor.r, initialColor.g, initialColor.b, 1)
+    end)
+    frame:Refresh()
+    return frame
+end
 
-        local xpDirectionLabel = CreateUILabel(xpCard, "", "GameFontHighlightSmall",
-            "TOPLEFT", xpCard, "TOPLEFT", 14, -130, UI_COLORS.text)
-        local xpDirectionButton = MakeSettingsButton(xpCard, "Switch direction", 184, 14, -150, function()
-            settings.xpDirection = settings.xpDirection == "UP" and "DOWN" or "UP"
-            xpDirectionLabel:SetText("Scroll: " .. (settings.xpDirection == "UP" and "Up" or "Down"))
+local function OpenColorPicker(r, g, b, a, hasAlpha, onChange)
+    if not ColorPickerFrame then return end
+    pcall(function() ColorPickerFrame:SetFrameStrata("FULLSCREEN_DIALOG") end)
+    local function Apply()
+        local nr, ng, nb = ColorPickerFrame:GetColorRGB()
+        local na = a
+        if hasAlpha then
+            if ColorPickerFrame.GetColorAlpha then
+                na = ColorPickerFrame:GetColorAlpha()
+            elseif OpacitySliderFrame then
+                na = 1 - OpacitySliderFrame:GetValue()
+            end
+        end
+        onChange(nr, ng, nb, na)
+    end
+    if ColorPickerFrame.SetupColorPickerAndShow then
+        ColorPickerFrame:SetupColorPickerAndShow({
+            r = r, g = g, b = b, opacity = a, hasOpacity = hasAlpha and true or false,
+            swatchFunc = Apply, opacityFunc = Apply,
+            cancelFunc = function() onChange(r, g, b, a) end,
+        })
+    else
+        ColorPickerFrame.hasOpacity = hasAlpha and true or false
+        ColorPickerFrame.opacity = 1 - (a or 1)
+        ColorPickerFrame.previousValues = { r, g, b, a }
+        ColorPickerFrame.func = Apply
+        ColorPickerFrame.opacityFunc = Apply
+        ColorPickerFrame.cancelFunc = function() onChange(r, g, b, a) end
+        if ColorPickerFrame.SetColorRGB then ColorPickerFrame:SetColorRGB(r, g, b) end
+        ColorPickerFrame:Hide()
+        ColorPickerFrame:Show()
+    end
+end
+
+local function Swatch(parent, label, get, set, hasAlpha)
+    local row = CreateFrame("Button", nil, parent)
+    row:SetHeight(24)
+    row.box = CreateFrame("Frame", nil, row)
+    row.box:SetSize(30, 16)
+    row.box:SetPoint("LEFT", row, "LEFT", 0, 0)
+    row.box.bg = Tex(row.box, "BACKGROUND", T.panelHi)
+    row.box.bg:SetAllPoints(row.box)
+    AddBorder(row.box, T.border, 1)
+    row.color = Tex(row.box, "ARTWORK", { 1, 1, 1, 1 })
+    row.color:SetPoint("TOPLEFT", row.box, "TOPLEFT", 2, -2)
+    row.color:SetPoint("BOTTOMRIGHT", row.box, "BOTTOMRIGHT", -2, 2)
+    row.text = Text(row, 12, T.text, "LEFT")
+    row.text:SetPoint("LEFT", row.box, "RIGHT", 8, 0)
+    row.text:SetText(label)
+    row.Refresh = function(self)
+        local r, g, b, a = get()
+        self.color:SetVertexColor(r, g, b, 1)
+    end
+    row.OnEnterExtra = function(self)
+        self.box:SetBorderColor(T.accent[1], T.accent[2], T.accent[3], 1)
+    end
+    row.OnLeaveExtra = function(self)
+        self.box:SetBorderColor(T.border[1], T.border[2], T.border[3], 1)
+    end
+    Tip(row)
+    row:SetScript("OnClick", function(self)
+        local r, g, b, a = get()
+        OpenColorPicker(r, g, b, a or 1, hasAlpha, function(nr, ng, nb, na)
+            set(nr, ng, nb, na)
+            self:Refresh()
         end)
-        local xpDurationLabel = CreateUILabel(xpCard, "", "GameFontHighlightSmall",
-            "TOPLEFT", xpCard, "TOPLEFT", 236, -130, UI_COLORS.text)
-        local xpDurationMinus = MakeSettingsButton(xpCard, "−", 38, 236, -150, function()
-            settings.xpDuration = math.max(1, (settings.xpDuration or 3) - 1)
-            xpDurationLabel:SetText("Visible: " .. settings.xpDuration .. " sec")
+    end)
+    row:Refresh()
+    return row
+end
+
+local function Header(parent, label)
+    local frame = CreateFrame("Frame", nil, parent)
+    frame:SetHeight(26)
+    frame.text = Text(frame, 13, T.accent, "LEFT")
+    frame.text:SetPoint("TOPLEFT", frame, "TOPLEFT", 0, -2)
+    frame.text:SetText(string.upper(label))
+    OnAccent(function(r, g, b) frame.text:SetTextColor(r, g, b, 1) end)
+    frame.line = Tex(frame, "ARTWORK", T.line)
+    frame.line:SetPoint("BOTTOMLEFT", frame, "BOTTOMLEFT", 0, 2)
+    frame.line:SetPoint("BOTTOMRIGHT", frame, "BOTTOMRIGHT", 0, 2)
+    frame.line:SetHeight(1)
+    return frame
+end
+
+local function Note(parent, label)
+    local frame = CreateFrame("Frame", nil, parent)
+    frame.text = Text(frame, 11, T.muted, "LEFT")
+    frame.text:SetPoint("TOPLEFT", frame, "TOPLEFT", 0, 0)
+    frame.text:SetPoint("TOPRIGHT", frame, "TOPRIGHT", 0, 0)
+    frame.text:SetText(label)
+    frame:SetHeight(30)
+    return frame
+end
+
+-- ---------------------------------------------------------
+-- Vertical layout helper for settings panels
+-- ---------------------------------------------------------
+
+local function NewPanel(parent)
+    local area = ScrollArea(parent)
+    area.scroll:SetPoint("TOPLEFT", parent, "TOPLEFT", 0, 0)
+    area.scroll:SetPoint("BOTTOMRIGHT", parent, "BOTTOMRIGHT", 0, 0)
+    local L = { area = area, content = area.content, y = -6, widgets = {} }
+
+    function L:Add(widget, height, gap)
+        widget:SetPoint("TOPLEFT", self.content, "TOPLEFT", 4, self.y)
+        widget:SetPoint("TOPRIGHT", self.content, "TOPRIGHT", -4, self.y)
+        local h = height or widget:GetHeight() or 24
+        widget:SetHeight(h)
+        self.y = self.y - h - (gap or 8)
+        self.widgets[#self.widgets + 1] = widget
+        return widget
+    end
+
+    function L:Row(makeLeft, makeRight, height)
+        local row = CreateFrame("Frame", nil, self.content)
+        local left = makeLeft(row)
+        left:SetPoint("TOPLEFT", row, "TOPLEFT", 0, 0)
+        left:SetPoint("TOPRIGHT", row, "TOP", -8, 0)
+        local right
+        if makeRight then
+            right = makeRight(row)
+            right:SetPoint("TOPLEFT", row, "TOP", 8, 0)
+            right:SetPoint("TOPRIGHT", row, "TOPRIGHT", 0, 0)
+        end
+        local h = height or math.max(left:GetHeight() or 24, right and right:GetHeight() or 0)
+        self:Add(row, h)
+        self.widgets[#self.widgets] = nil
+        self.widgets[#self.widgets + 1] = left
+        if right then self.widgets[#self.widgets + 1] = right end
+        return left, right
+    end
+
+    function L:Finish()
+        self.content:SetHeight(-self.y + 8)
+        self.area.Update()
+    end
+
+    function L:Refresh()
+        for _, widget in ipairs(self.widgets) do
+            if widget.Refresh then widget:Refresh() end
+        end
+    end
+
+    return L
+end
+
+-- ---------------------------------------------------------
+-- Prestige-specific helpers
+-- ---------------------------------------------------------
+
+local function FontItems()
+    local items = {}
+    for index, font in ipairs(XP_FONTS) do
+        items[#items + 1] = { value = index, text = font.name, font = font.path }
+    end
+    return items
+end
+
+local function ColorItems()
+    local items = {}
+    for index, color in ipairs(XP_COLORS) do
+        items[#items + 1] = { value = index, text = color.name }
+    end
+    return items
+end
+
+local function SoundItems()
+    local items = {}
+    for _, option in ipairs(BuildAchievementSoundOptions()) do
+        items[#items + 1] = { value = option.key, text = option.label }
+    end
+    if #items == 0 then items[1] = { value = "ACHIEVEMENT", text = "Achievement unlocked" } end
+    return items
+end
+
+local function MoveToggleButton(parent, widgetKey, xKey, yKey, onAfter)
+    local function Widget() return PRESTIGE_HUD[widgetKey] end
+    local button
+    button = Button(parent, "Move", 100, 24, function()
+        CreatePrestigeHUD()
+        local widget = Widget()
+        if not widget then return end
+        if widget.moveMode then
+            SavePrestigeHUDPosition(widget, xKey, yKey)
+        else
+            SetPrestigeHUDMoveMode(widget, true)
+            widget:Show()
+        end
+        if onAfter then onAfter() end
+        button:Refresh()
+    end)
+    button.Refresh = function(self)
+        local widget = Widget()
+        self:SetLabel((widget and widget.moveMode) and "Lock position" or "Move")
+        self.selected = widget and widget.moveMode
+        if self.selected then
+            self:SetBorderColor(T.accent[1], T.accent[2], T.accent[3], 1)
+        else
+            self:SetBorderColor(T.border[1], T.border[2], T.border[3], 1)
+        end
+    end
+    button:Refresh()
+    return button
+end
+
+-- Toast mover (drag the preview, then lock).
+local function ToggleToastMover()
+    local settings = S()
+    local preview = _G.ForeverPrestigePositionPreview
+    if not preview then
+        preview = CreateFrame("Frame", nil, UIParent)
+        _G.ForeverPrestigePositionPreview = preview
+        preview:SetFrameStrata("FULLSCREEN_DIALOG")
+        preview:SetSize(360, 92)
+        preview:SetClampedToScreen(true)
+        preview:SetMovable(true)
+        preview:EnableMouse(true)
+        preview:RegisterForDrag("LeftButton")
+        preview.bg = Tex(preview, "BACKGROUND", { 0.04, 0.042, 0.05, 0.96 })
+        preview.bg:SetAllPoints(preview)
+        AddBorder(preview, T.accent, 1)
+        preview.icon = preview:CreateTexture(nil, "ARTWORK")
+        preview.icon:SetTexture("Interface\\Icons\\Achievement_Quests_Completed_08")
+        preview.icon:SetSize(54, 54)
+        preview.icon:SetPoint("LEFT", preview, "LEFT", 14, 0)
+        preview.icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
+        preview.title = Text(preview, 13, T.accent, "LEFT")
+        preview.title:SetPoint("TOPLEFT", preview.icon, "TOPRIGHT", 12, -4)
+        preview.title:SetText("ACHIEVEMENT UNLOCKED")
+        preview.name = Text(preview, 15, T.text, "LEFT")
+        preview.name:SetPoint("TOPLEFT", preview.title, "BOTTOMLEFT", 0, -8)
+        preview.name:SetText("Drag this window to move it")
+        preview.lock = Button(preview, "Lock position", 112, 22, function()
+            local x, y = preview:GetCenter()
+            local parentX, parentY = UIParent:GetCenter()
+            if x and y and parentX and parentY then
+                local scale = preview:GetScale() or 1
+                S().toastX = x * scale - parentX
+                S().toastY = y * scale - parentY
+            end
+            preview:StopMovingOrSizing()
+            preview:Hide()
         end)
-        local xpDurationPlus = MakeSettingsButton(xpCard, "+", 38, 282, -150, function()
-            settings.xpDuration = math.min(10, (settings.xpDuration or 3) + 1)
-            xpDurationLabel:SetText("Visible: " .. settings.xpDuration .. " sec")
+        preview.lock:SetPoint("BOTTOMRIGHT", preview, "BOTTOMRIGHT", -8, 8)
+        preview:SetScript("OnDragStart", function(self) self:StartMoving() end)
+        preview:SetScript("OnDragStop", function(self) self:StopMovingOrSizing() end)
+    end
+    if preview:IsShown() then
+        preview:Hide()
+        return
+    end
+    preview:SetScale(math.max(0.75, math.min(1.5, settings.toastScale or 1)))
+    preview:ClearAllPoints()
+    preview:SetPoint("CENTER", UIParent, "CENTER", (settings.toastX or 0) / preview:GetScale(), (settings.toastY or 80) / preview:GetScale())
+    preview:Show()
+end
+
+-- ---------------------------------------------------------
+-- Settings panels
+-- ---------------------------------------------------------
+
+local function BuildGeneralPanel(parent)
+    local L = NewPanel(parent)
+    L:Add(Header(L.content, "Window"))
+    L:Add(Slider(L.content, "UI scale", 0.70, 1.40, 0.05,
+        function() return Opt("uiScale", 1) end,
+        function(value)
+            S().uiScale = value
+            if uiFrame then uiFrame:SetScale(value) end
+        end,
+        function(value) return math.floor(value * 100 + 0.5) .. "%" end))
+    L:Add(Slider(L.content, "Window opacity", 0.50, 1.00, 0.05,
+        function() return Opt("uiAlpha", 0.97) end,
+        function(value)
+            S().uiAlpha = value
+            windowAlpha = value
+            if uiFrame and uiFrame.bg then uiFrame.bg:SetAlpha(value) end
+        end,
+        function(value) return math.floor(value * 100 + 0.5) .. "%" end))
+    L:Add(Slider(L.content, "Interface font size", -2, 4, 1,
+        function() return Opt("uiFontDelta", 0) end,
+        function(value)
+            S().uiFontDelta = value
+            ApplyFontDelta(value)
+        end,
+        function(value) return (value >= 0 and "+" or "") .. math.floor(value + 0.5) end))
+    L:Add(Swatch(L.content, "Accent color",
+        function() return T.accent[1], T.accent[2], T.accent[3], 1 end,
+        function(r, g, b)
+            S().uiAccentR, S().uiAccentG, S().uiAccentB = r, g, b
+            ApplyAccent(r, g, b)
+        end))
+    L:Row(function(p)
+        return Button(p, "Reset window", 140, 24, function()
+            local settings = S()
+            settings.uiScale, settings.uiAlpha, settings.uiFontDelta = nil, nil, nil
+            settings.uiAccentR, settings.uiAccentG, settings.uiAccentB = nil, nil, nil
+            settings.windowW, settings.windowH, settings.windowPoint = nil, nil, nil
+            if uiFrame then
+                uiFrame:SetScale(1)
+                uiFrame:SetSize(700, 560)
+                uiFrame:ClearAllPoints()
+                uiFrame:SetPoint("CENTER", UIParent, "CENTER", 0, 0)
+                uiFrame.bg:SetAlpha(0.97)
+            end
+            ApplyFontDelta(0)
+            ApplyAccent(0.96, 0.73, 0.26)
+            L:Refresh()
         end)
-        local xpPreviewButton = MakeSettingsButton(xpCard, "Preview XP notification", 184, 14, -184, function()
-            -- Preview must work even when normal floating XP notifications are disabled.
+    end, nil, 24)
+
+    L:Add(Header(L.content, "Notifications"))
+    L:Add(Check(L.content, "Achievement toast",
+        function() return S().showAchievementToast end,
+        function(value) S().showAchievementToast = value end,
+        "Show the celebration popup when an achievement unlocks."))
+    L:Add(Check(L.content, "Floating XP text",
+        function() return S().showFloatingXP end,
+        function(value) S().showFloatingXP = value end,
+        "Show +XP text in the world after earning Prestige XP."))
+    L:Add(Check(L.content, "Achievement sound",
+        function() return S().playAchievementSound end,
+        function(value) S().playAchievementSound = value end))
+    L:Add(Note(L.content, "Tip: type /prestige config to open these settings directly."))
+    L:Finish()
+    return L
+end
+
+local function BuildBarPanel(parent)
+    local L = NewPanel(parent)
+    L:Add(Header(L.content, "Prestige XP bar"))
+    L:Row(function(p)
+        return Check(p, "Show XP bar",
+            function() return S().showPrestigeXPBar end,
+            function(value) S().showPrestigeXPBar = value; UpdatePrestigeHUD() end)
+    end, function(p)
+        return MoveToggleButton(p, "bar", "prestigeBarX", "prestigeBarY")
+    end, 24)
+    L:Add(Header(L.content, "Size"))
+    L:Row(function(p)
+        return Slider(p, "Width", 220, 600, 10,
+            function() return S().prestigeBarWidth end,
+            function(value) S().prestigeBarWidth = value; UpdatePrestigeHUD() end,
+            function(value) return math.floor(value + 0.5) .. " px" end)
+    end, function(p)
+        return Slider(p, "Height", 18, 36, 1,
+            function() return S().prestigeBarHeight end,
+            function(value) S().prestigeBarHeight = value; UpdatePrestigeHUD() end,
+            function(value) return math.floor(value + 0.5) .. " px" end)
+    end)
+    L:Add(Slider(L.content, "Scale", 0.65, 1.80, 0.05,
+        function() return S().prestigeBarScale end,
+        function(value) S().prestigeBarScale = value; UpdatePrestigeHUD() end,
+        function(value) return math.floor(value * 100 + 0.5) .. "%" end))
+    L:Add(Header(L.content, "Appearance"))
+    L:Row(function(p)
+        return Dropdown(p, "Font", FontItems,
+            function() return S().prestigeBarFont end,
+            function(value) S().prestigeBarFont = value; UpdatePrestigeHUD() end)
+    end, function(p)
+        return Dropdown(p, "Bar color", ColorItems,
+            function() return S().prestigeBarColor end,
+            function(value) S().prestigeBarColor = value; UpdatePrestigeHUD() end)
+    end)
+    L:Finish()
+    return L
+end
+
+local function BuildLevelPanel(parent)
+    local L = NewPanel(parent)
+    L:Add(Header(L.content, "Prestige level badge"))
+    L:Row(function(p)
+        return Check(p, "Show level badge",
+            function() return S().showPrestigeLevelHUD end,
+            function(value) S().showPrestigeLevelHUD = value; UpdatePrestigeHUD() end)
+    end, function(p)
+        return MoveToggleButton(p, "level", "prestigeLevelX", "prestigeLevelY", function()
+            if UI.levelPanel then UI.levelPanel:Refresh() end
+        end)
+    end, 24)
+    L:Add(Check(L.content, "Attach to the player frame",
+        function() return S().prestigeLevelAttachToPlayerFrame end,
+        function(value) S().prestigeLevelAttachToPlayerFrame = value; CreatePrestigeHUD() end,
+        "Keeps the badge under the player portrait. Moving the badge detaches it."))
+    L:Add(Header(L.content, "Appearance"))
+    L:Add(Slider(L.content, "Scale", 0.65, 1.80, 0.05,
+        function() return S().prestigeLevelScale end,
+        function(value) S().prestigeLevelScale = value; UpdatePrestigeHUD() end,
+        function(value) return math.floor(value * 100 + 0.5) .. "%" end))
+    L:Add(Dropdown(L.content, "Number font", FontItems,
+        function() return S().prestigeLevelFont end,
+        function(value) S().prestigeLevelFont = value; UpdatePrestigeHUD() end))
+    L:Add(Note(L.content, "The frame art changes automatically at levels 1, 10, 50, 100, 500, 1000, 2500 and 5000."))
+    L:Finish()
+    return L
+end
+
+local function BuildFloatingPanel(parent)
+    local L = NewPanel(parent)
+    L:Add(Header(L.content, "Floating XP text"))
+    L:Row(function(p)
+        return Check(p, "Show floating XP",
+            function() return S().showFloatingXP end,
+            function(value) S().showFloatingXP = value end)
+    end, function(p)
+        return Button(p, "Preview", 100, 24, function()
+            local settings = S()
             local wasEnabled = settings.showFloatingXP
             settings.showFloatingXP = true
             ShowFloatingPrestigeXP(100, "Defias Pillager")
             settings.showFloatingXP = wasEnabled
         end)
-        local xpStackModeLabel = CreateUILabel(xpCard, "", "GameFontHighlightSmall",
-            "TOPLEFT", xpCard, "TOPLEFT", 236, -164, UI_COLORS.text)
-        local xpStackModeButton = MakeSettingsButton(xpCard, "Switch layout", 184, 236, -184, function()
-            settings.xpStackMode = settings.xpStackMode == "STACK" and "OVERLAP" or "STACK"
-            xpStackModeLabel:SetText("Layout: " .. (settings.xpStackMode == "STACK" and "No overlap" or "Original overlap"))
+    end, 24)
+    L:Row(function(p)
+        return Dropdown(p, "Font", FontItems,
+            function() return S().xpFont end,
+            function(value) S().xpFont = value end)
+    end, function(p)
+        return Dropdown(p, "Direction",
+            function() return { { value = "UP", text = "Up" }, { value = "DOWN", text = "Down" } } end,
+            function() return S().xpDirection end,
+            function(value) S().xpDirection = value end)
+    end)
+    L:Row(function(p)
+        return Dropdown(p, "Layout",
+            function() return { { value = "STACK", text = "No overlap" }, { value = "OVERLAP", text = "Overlap" } } end,
+            function() return S().xpStackMode end,
+            function(value) S().xpStackMode = value end)
+    end, function(p)
+        return Slider(p, "Visible time", 1, 10, 1,
+            function() return S().xpDuration end,
+            function(value) S().xpDuration = value end,
+            function(value) return math.floor(value + 0.5) .. " s" end)
+    end)
+    L:Add(Swatch(L.content, "Text color",
+        function() local c = GetXPColor(S()); return c.r, c.g, c.b, 1 end,
+        function(r, g, b) S().xpColorR, S().xpColorG, S().xpColorB = r, g, b end))
+    L:Finish()
+    return L
+end
 
-            hudBarToggle.label:SetText("XP BAR: " .. (settings.showPrestigeXPBar and "ON" or "OFF"))
-            hudLevelToggle.label:SetText("LEVEL: " .. (settings.showPrestigeLevelHUD and "ON" or "OFF"))
-            hudBarFont.RefreshFontLabel()
-            hudLevelFont.RefreshFontLabel()
-            xpFontButton.RefreshFontLabel()
-            hudBarColor.label:SetText("Bar: " .. (XP_COLORS[settings.prestigeBarColor] or XP_COLORS[2]).name)
-            hudLevelColor.label:SetText("Text: " .. (XP_COLORS[settings.prestigeTextColor] or XP_COLORS[2]).name)
-            UpdatePrestigeHUD()
+local function BuildToastPanel(parent)
+    local L = NewPanel(parent)
+    L:Add(Header(L.content, "Achievement toast"))
+    L:Add(Check(L.content, "Show achievement toast",
+        function() return S().showAchievementToast end,
+        function(value) S().showAchievementToast = value end))
+    L:Add(Slider(L.content, "Size", 0.75, 1.50, 0.05,
+        function() return S().toastScale end,
+        function(value)
+            S().toastScale = value
+            local preview = _G.ForeverPrestigePositionPreview
+            if preview then preview:SetScale(value) end
+        end,
+        function(value) return math.floor(value * 100 + 0.5) .. "%" end))
+    L:Row(function(p)
+        return Button(p, "Move / lock position", 160, 24, ToggleToastMover)
+    end, function(p)
+        return Button(p, "Preview", 100, 24, function()
+            local settings = S()
+            local wasEnabled = settings.showAchievementToast
+            settings.showAchievementToast = true
+            ShowAchievementCelebration(ACHIEVEMENTS[1])
+            settings.showAchievementToast = wasEnabled
         end)
+    end, 24)
+    L:Finish()
+    return L
+end
 
-        local function RefreshSettingsLabels()
-            achievementToggle.label:SetText("Achievement toast: " .. (settings.showAchievementToast and "ON" or "OFF"))
-            xpToggle.label:SetText("Floating XP: " .. (settings.showFloatingXP and "ON" or "OFF"))
-            hudBarToggle.label:SetText("XP BAR: " .. (settings.showPrestigeXPBar and "ON" or "OFF"))
-            hudLevelToggle.label:SetText("LEVEL: " .. (settings.showPrestigeLevelHUD and "ON" or "OFF"))
-            hudBarColor.label:SetText("Bar: " .. (XP_COLORS[settings.prestigeBarColor] or XP_COLORS[2]).name)
-            hudLevelColor.label:SetText("Text: " .. (XP_COLORS[settings.prestigeTextColor] or XP_COLORS[2]).name)
-            hudBarFont.RefreshFontLabel()
-            hudLevelFont.RefreshFontLabel()
-            xpFontButton.RefreshFontLabel()
-            soundToggle.label:SetText("Achievement sound: " .. (settings.playAchievementSound and "ON" or "OFF"))
-            soundVolumeLabel:SetText("Volume is controlled by WoW sound settings.")
-            barWidthLabel:SetText("Width: " .. settings.prestigeBarWidth .. " px")
-            barHeightLabel:SetText("Height: " .. settings.prestigeBarHeight .. " px")
-            positionLabel:SetText((settings.toastX ~= nil and settings.toastY ~= nil) and "Position saved" or "Position: default")
-            scaleLabel:SetText("Size: " .. math.floor((settings.toastScale or 1) * 100) .. "%")
-            xpFontLabel:SetText("Font: " .. (XP_FONTS[settings.xpFont] or XP_FONTS[1]).name)
-            xpDirectionLabel:SetText("Direction: " .. (settings.xpDirection == "UP" and "Up" or "Down"))
-            xpDurationLabel:SetText("Duration: " .. settings.xpDuration .. " sec")
-            xpStackModeLabel:SetText("Layout: " .. (settings.xpStackMode == "STACK" and "No overlap" or "Original overlap"))
-            local color = GetXPColor(settings)
-            xpColorSwatch:SetVertexColor(color.r, color.g, color.b, 1)
-            xpLiveText:SetTextColor(color.r, color.g, color.b)
-        end
+local function BuildSoundPanel(parent)
+    local L = NewPanel(parent)
+    L:Add(Header(L.content, "Achievement sound"))
+    L:Add(Check(L.content, "Play a sound on unlock",
+        function() return S().playAchievementSound end,
+        function(value) S().playAchievementSound = value end))
+    L:Row(function(p)
+        return Dropdown(p, "Sound", SoundItems,
+            function() return S().achievementSound or "ACHIEVEMENT" end,
+            function(value) S().achievementSound = value; PlayAchievementSound(true) end)
+    end, function(p)
+        return Button(p, "Play preview", 110, 24, function() PlayAchievementSound(true) end)
+    end)
+    L:Add(Note(L.content, "Volume follows the WoW sound settings."))
+    L:Finish()
+    return L
+end
 
-        achievementToggle:SetScript("OnClick", function()
-            settings.showAchievementToast = not settings.showAchievementToast
-            RefreshSettingsLabels()
-        end)
-        xpToggle:SetScript("OnClick", function()
-            settings.showFloatingXP = not settings.showFloatingXP
-            RefreshSettingsLabels()
-        end)
-        soundToggle:SetScript("OnClick", function()
-            settings.playAchievementSound = not settings.playAchievementSound
-            RefreshSettingsLabels()
-        end)
-        RefreshSettingsLabels()
+local SETTINGS_TREE = {
+    { group = "GENERAL" },
+    { key = "general", label = "Window & notifications", build = BuildGeneralPanel },
+    { group = "PRESTIGE HUD" },
+    { key = "bar", label = "XP bar", build = BuildBarPanel },
+    { key = "level", label = "Level badge", build = BuildLevelPanel },
+    { group = "REWARDS" },
+    { key = "floating", label = "Floating XP", build = BuildFloatingPanel },
+    { key = "toast", label = "Achievement toast", build = BuildToastPanel },
+    { key = "sound", label = "Sound", build = BuildSoundPanel },
+}
 
-        -- ElvUI-inspired category navigation: compact categories above a
-        -- focused settings canvas instead of one endless wall of options.
-        local settingsCategories = {
-            { key = "general", label = "GENERAL", cards = { notificationCard, celebrationCard, soundCard } },
-            { key = "hud", label = "PRESTIGE HUD", cards = { hudCard } },
-            { key = "floating", label = "FLOATING XP", cards = { xpCard } },
-        }
-        local activeSettingsCategory = "general"
-        local settingsCategoryButtons = {}
-        local function ShowSettingsCategory(key)
-            activeSettingsCategory = key
-            local category
-            for _, item in ipairs(settingsCategories) do
-                if item.key == key then category = item end
+local function BuildSettingsPage(page)
+    local tree = CreateFrame("Frame", nil, page)
+    tree:SetWidth(176)
+    tree:SetPoint("TOPLEFT", page, "TOPLEFT", 0, 0)
+    tree:SetPoint("BOTTOMLEFT", page, "BOTTOMLEFT", 0, 0)
+    tree.bg = Tex(tree, "BACKGROUND", T.panel)
+    tree.bg:SetAllPoints(tree)
+
+    local canvas = CreateFrame("Frame", nil, page)
+    canvas:SetPoint("TOPLEFT", tree, "TOPRIGHT", 14, 0)
+    canvas:SetPoint("BOTTOMRIGHT", page, "BOTTOMRIGHT", 0, 0)
+
+    local items = {}
+    local panels = {}
+    local active
+
+    local function Show(key)
+        active = key
+        CloseMenu()
+        for _, item in ipairs(items) do
+            local selected = item.key == key
+            SetShown(item.selectedBar, selected)
+            if selected then
+                item.bg:SetAlpha(1)
+                item.label:SetTextColor(T.accent[1], T.accent[2], T.accent[3], 1)
+            else
+                item.bg:SetAlpha(0)
+                item.label:SetTextColor(T.text[1], T.text[2], T.text[3], 1)
             end
-            if not category then return end
-            local y = -6
-            local totalHeight = 12
-            for _, item in ipairs(settingsCategories) do
-                for _, card in ipairs(item.cards) do
-                    if item.key == key then
-                        card:ClearAllPoints()
-                        card:SetPoint("TOPLEFT", settingsContent, "TOPLEFT", 4, y)
-                        card:SetPoint("TOPRIGHT", settingsContent, "TOPRIGHT", -4, y)
-                        card:Show()
-                        y = y - card:GetHeight() - 12
-                        totalHeight = totalHeight + card:GetHeight() + 12
-                    else
-                        card:Hide()
-                    end
+        end
+        for panelKey, panel in pairs(panels) do
+            SetShown(panel.area.scroll, panelKey == key)
+        end
+        if not panels[key] then
+            for _, entry in ipairs(SETTINGS_TREE) do
+                if entry.key == key then
+                    local host = CreateFrame("Frame", nil, canvas)
+                    host:SetAllPoints(canvas)
+                    local panel = entry.build(host)
+                    panels[key] = panel
+                    if key == "level" then UI.levelPanel = panel end
                 end
             end
-            settingsContent:SetHeight(math.max(100, totalHeight))
-            settingsScroll:SetVerticalScroll(0)
-            for buttonKey, button in pairs(settingsCategoryButtons) do
-                if button then
-                    button.selected = buttonKey == key
-                    if button.selected then
-                        button.background:SetVertexColor(0.28, 0.20, 0.10, 1)
-                        button.label:SetTextColor(UI_COLORS.gold[1], UI_COLORS.gold[2], UI_COLORS.gold[3])
-                    else
-                        button.background:SetVertexColor(0.12, 0.105, 0.088, 1)
-                        button.label:SetTextColor(UI_COLORS.muted[1], UI_COLORS.muted[2], UI_COLORS.muted[3])
-                    end
-                end
-            end
         end
-        local categoryX = 0
-        for _, item in ipairs(settingsCategories) do
-            local categoryKey = item.key
-            local button = CreateUIButton(settingsPage, item.label, 145, 28,
-                "TOPLEFT", settingsPage, "TOPLEFT", categoryX, -2,
-                function() ShowSettingsCategory(categoryKey) end, true)
-            settingsCategoryButtons[categoryKey] = button
-            categoryX = categoryX + 151
+        if panels[key] then
+            panels[key]:Refresh()
+            panels[key].area.Reset()
         end
-        ShowSettingsCategory("general")
-        CreatePrestigeHUD()
-        -- OVERVIEW PAGE
-        local overview = pages.overview
-        CreateUILabel(overview, "YOUR PRESTIGE", "GameFontHighlightSmall", "TOP", overview, "TOP", 0, -5, UI_COLORS.muted)
-        local levelText = CreateUILabel(overview, "0", "GameFontNormalHuge", "TOP", overview, "TOP", 0, -28, UI_COLORS.gold)
-        local xpText = CreateUILabel(overview, "0 / 0 XP", "GameFontHighlight", "TOPLEFT", overview, "TOPLEFT", 4, -91, UI_COLORS.text)
-        local progressText = CreateUILabel(overview, "0%", "GameFontHighlight", "TOPRIGHT", overview, "TOPRIGHT", -4, -91, UI_COLORS.gold)
-
-        local xpBar = CreateFrame("StatusBar", nil, overview)
-        xpBar:SetPoint("TOPLEFT", overview, "TOPLEFT", 4, -113)
-        xpBar:SetSize(418, 18)
-        xpBar:SetStatusBarTexture("Interface\\TargetingFrame\\UI-StatusBar")
-        xpBar:SetStatusBarColor(0.78, 0.54, 0.18, 1)
-        xpBar:SetMinMaxValues(0, 1)
-        xpBar:SetValue(0)
-        local xpBarBG = CreateUITexture(xpBar, "BACKGROUND", { 0.13, 0.12, 0.10, 1 })
-        xpBarBG:SetAllPoints(xpBar)
-
-        CreateUILabel(overview, "CHARACTER PROGRESS", "GameFontNormal", "TOPLEFT", overview, "TOPLEFT", 4, -151, UI_COLORS.gold)
-        local questCard = CreateStatCard(overview, "QUESTS COMPLETED", "0", 4, -174, 130)
-        local killCard = CreateStatCard(overview, "ENEMIES DEFEATED", "0", 144, -174, 130)
-        local achievementCard = CreateStatCard(overview, "ACHIEVEMENTS", "0 / 0", 284, -174, 130)
-        CreateUILabel(overview, "Keep exploring. Every quest, kill and milestone moves your legacy forward.", "GameFontHighlightSmall", "BOTTOM", overview, "BOTTOM", 0, 5, UI_COLORS.muted)
-
-        -- ACHIEVEMENTS PAGE
-        local achievementPage = pages.achievements
-        local achievementFilter = "All"
-        local achievementPageNumber = 1
-        local achievementRows = {}
-
-        CreateUILabel(achievementPage, "MILESTONES & FEATS", "GameFontNormal", "TOPLEFT", achievementPage, "TOPLEFT", 2, -2, UI_COLORS.gold)
-        local achievementCount = CreateUILabel(achievementPage, "", "GameFontHighlightSmall", "TOPRIGHT", achievementPage, "TOPRIGHT", -2, -3, UI_COLORS.muted)
-
-        local filterButtons = {}
-        local function SetAchievementFilter(filter)
-            achievementFilter = filter
-            achievementPageNumber = 1
-            for key, button in pairs(filterButtons) do
-                SetTabSelected(button, key == filter)
-            end
-            if prestigeUI and prestigeUI.RefreshAchievements then
-                prestigeUI.RefreshAchievements()
-            end
-        end
-
-        filterButtons.All = CreateUIButton(achievementPage, "ALL", 58, 25, "TOPLEFT", achievementPage, "TOPLEFT", 2, -27, function() SetAchievementFilter("All") end, true)
-        filterButtons.Questing = CreateUIButton(achievementPage, "QUESTING", 82, 25, "LEFT", filterButtons.All, "RIGHT", 4, 0, function() SetAchievementFilter("Questing") end, true)
-        filterButtons.Prestige = CreateUIButton(achievementPage, "PRESTIGE", 82, 25, "LEFT", filterButtons.Questing, "RIGHT", 4, 0, function() SetAchievementFilter("Prestige") end, true)
-        filterButtons.Combat = CreateUIButton(achievementPage, "COMBAT", 72, 25, "LEFT", filterButtons.Prestige, "RIGHT", 4, 0, function() SetAchievementFilter("Combat") end, true)
-
-        filterButtons.Dungeons = CreateUIButton(achievementPage, "DUNGEONS", 88, 25, "TOPLEFT", achievementPage, "TOPLEFT", 2, -55, function() SetAchievementFilter("Dungeons & Raids") end, true)
-        filterButtons.Exploration = CreateUIButton(achievementPage, "EXPLORE", 78, 25, "LEFT", filterButtons.Dungeons, "RIGHT", 4, 0, function() SetAchievementFilter("Exploration") end, true)
-        filterButtons.Legacy = CreateUIButton(achievementPage, "LEGACY", 72, 25, "LEFT", filterButtons.Exploration, "RIGHT", 4, 0, function() SetAchievementFilter("Legacy") end, true)
-
-        for i = 1, 16 do
-            local row = CreateFrame("Frame", nil, achievementPage)
-            row:SetSize(418, 44)
-            row:SetPoint("TOPLEFT", achievementPage, "TOPLEFT", 2, -88 - ((i - 1) * 48))
-            row.bg = CreateUITexture(row, "BACKGROUND", i % 2 == 0 and UI_COLORS.rowAlt or UI_COLORS.row)
-            row.bg:SetAllPoints(row)
-            row.icon = row:CreateTexture(nil, "ARTWORK")
-            row.icon:SetSize(34, 34)
-            row.icon:SetPoint("LEFT", row, "LEFT", 6, 0)
-            row.icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
-            row.name = CreateUILabel(row, "", "GameFontHighlight", "TOPLEFT", row, "TOPLEFT", 48, -7, UI_COLORS.text)
-            row.name:SetWidth(245)
-            row.name:SetJustifyH("LEFT")
-            row.description = CreateUILabel(row, "", "GameFontHighlightSmall", "BOTTOMLEFT", row, "BOTTOMLEFT", 48, 7, UI_COLORS.muted)
-            row.description:SetWidth(245)
-            row.description:SetJustifyH("LEFT")
-            row.progress = CreateUILabel(row, "", "GameFontHighlightSmall", "RIGHT", row, "RIGHT", -10, 0, UI_COLORS.gold)
-            achievementRows[i] = row
-        end
-
-        local achievementPageLabel = CreateUILabel(achievementPage, "Page 1", "GameFontHighlightSmall", "BOTTOM", achievementPage, "BOTTOM", 0, 7, UI_COLORS.muted)
-        local achievementPrev = CreateUIButton(achievementPage, "‹", 30, 23, "BOTTOMLEFT", achievementPage, "BOTTOMLEFT", 2, 4, function()
-            achievementPageNumber = math.max(1, achievementPageNumber - 1)
-            if prestigeUI and prestigeUI.RefreshAchievements then prestigeUI.RefreshAchievements() end
-        end)
-        local achievementNext = CreateUIButton(achievementPage, "›", 30, 23, "BOTTOMRIGHT", achievementPage, "BOTTOMRIGHT", -2, 4, function()
-            achievementPageNumber = achievementPageNumber + 1
-            if prestigeUI and prestigeUI.RefreshAchievements then prestigeUI.RefreshAchievements() end
-        end)
-
-        -- XP HISTORY PAGE
-        local historyPage = pages.history
-        CreateUILabel(historyPage, "RECENT XP ACTIVITY", "GameFontNormal", "TOPLEFT", historyPage, "TOPLEFT", 2, -2, UI_COLORS.gold)
-        local historyRows = {}
-        for i = 1, 8 do
-            local row = CreateFrame("Frame", nil, historyPage)
-            row:SetSize(418, 29)
-            row:SetPoint("TOPLEFT", historyPage, "TOPLEFT", 2, -30 - ((i - 1) * 32))
-            row.bg = CreateUITexture(row, "BACKGROUND", i % 2 == 0 and UI_COLORS.rowAlt or UI_COLORS.row)
-            row.bg:SetAllPoints(row)
-            row.source = CreateUILabel(row, "", "GameFontHighlight", "LEFT", row, "LEFT", 9, 0, UI_COLORS.text)
-            row.amount = CreateUILabel(row, "", "GameFontHighlight", "RIGHT", row, "RIGHT", -9, 0, UI_COLORS.green)
-            historyRows[i] = row
-        end
-        local historyEmpty = CreateUILabel(historyPage, "No Prestige XP earned yet.", "GameFontHighlight", "CENTER", historyPage, "CENTER", 0, 0, UI_COLORS.muted)
-
-        -- STATISTICS PAGE
-        local statistics = pages.statistics
-        CreateUILabel(statistics, "YOUR ADVENTURING RECORD", "GameFontNormal", "TOPLEFT", statistics, "TOPLEFT", 2, -2, UI_COLORS.gold)
-        local statQuests = CreateStatCard(statistics, "UNIQUE QUESTS", "0", 2, -34, 202)
-        local statKills = CreateStatCard(statistics, "TOTAL KILLS", "0", 214, -34, 202)
-        local statNormal = CreateStatCard(statistics, "NORMAL KILLS", "0", 2, -114, 202)
-        local statElite = CreateStatCard(statistics, "ELITE KILLS", "0", 214, -114, 202)
-        local statRare = CreateStatCard(statistics, "RARE KILLS", "0", 2, -194, 202)
-        local statRareElite = CreateStatCard(statistics, "RARE ELITE KILLS", "0", 214, -194, 202)
-        local statBoss = CreateStatCard(statistics, "WORLD BOSS KILLS", "0", 2, -274, 414)
-
-        prestigeUI = {
-            frame = frame,
-            pages = pages,
-            resizeGrip = resizeGrip,
-            overview = overview,
-            xpBar = xpBar,
-            historyPage = historyPage,
-            statisticsPage = statistics,
-            levelText = levelText,
-            xpText = xpText,
-            progressText = progressText,
-            xpBar = xpBar,
-            questCard = questCard,
-            killCard = killCard,
-            achievementCard = achievementCard,
-            achievementCount = achievementCount,
-            achievementRows = achievementRows,
-            achievementPageLabel = achievementPageLabel,
-            achievementPrev = achievementPrev,
-            achievementNext = achievementNext,
-            achievementFilter = function() return achievementFilter end,
-            achievementPageNumber = function() return achievementPageNumber end,
-            historyRows = historyRows,
-            historyEmpty = historyEmpty,
-            statQuests = statQuests,
-            statKills = statKills,
-            statNormal = statNormal,
-            statElite = statElite,
-            statRare = statRare,
-            statRareElite = statRareElite,
-            statBoss = statBoss,
-            ShowTab = ShowTab,
-        }
-
-        prestigeUI.RefreshAchievements = function()
-            local profile = ForeverPrestigeDB
-            local filtered = {}
-            local filter = achievementFilter
-            for _, achievement in ipairs(ACHIEVEMENTS) do
-                if filter == "All" or achievement.category == filter then
-                    table.insert(filtered, achievement)
-                end
-            end
-
-            local visibleRows = math.max(1, math.min(#achievementRows, math.floor((achievementPage:GetHeight() - 126) / 48)))
-            local totalPages = math.max(1, math.ceil(#filtered / visibleRows))
-            achievementPageNumber = math.min(achievementPageNumber, totalPages)
-            local first = (achievementPageNumber - 1) * visibleRows + 1
-
-            local unlocked = 0
-            for _, achievement in ipairs(filtered) do
-                if profile.achievements[achievement.id] then unlocked = unlocked + 1 end
-            end
-            achievementCount:SetText(unlocked .. " / " .. #filtered .. " completed")
-
-            for i, row in ipairs(achievementRows) do
-                local achievement = i <= visibleRows and filtered[first + i - 1] or nil
-                if achievement then
-                    local progress = GetAchievementProgress(profile, achievement)
-                    local done = profile.achievements[achievement.id]
-                    local achievementIcon = achievement.icon
-                    if type(achievementIcon) == "string" and achievementIcon == "" then
-                        achievementIcon = nil
-                    end
-                    -- Achievement artwork is not consistently available in the Forever client.
-                    -- Category fallbacks use classic inventory/ability textures with valid Lua paths.
-                    local categoryIcons = {
-                        Questing = "Interface\\Icons\\INV_Misc_Note_01",
-                        Prestige = "Interface\\Icons\\INV_Misc_Gem_Diamond_01",
-                        Combat = "Interface\\Icons\\Ability_MeleeDamage",
-                        Exploration = "Interface\\Icons\\INV_Misc_Map_01",
-                        Legacy = "Interface\\Icons\\INV_Misc_Book_09",
-                        ["Dungeons & Raids"] = "Interface\\Icons\\INV_Misc_Key_03",
-                    }
-                    if type(achievementIcon) == "string"
-                        and achievementIcon:find("Interface\\Icons\\Achievement_", 1, true) then
-                        achievementIcon = nil
-                    end
-                    row.icon:SetTexture(achievementIcon or categoryIcons[achievement.category]
-                        or "Interface\\Icons\\INV_Misc_Note_01")
-                    row.name:SetText((done and "|cff70d080✓|r " or "") .. achievement.name)
-                    row.description:SetText(achievement.description)
-                    if done then
-                        row.progress:SetText("COMPLETE")
-                        SetRegionColor(row.progress, UI_COLORS.green)
-                    else
-                        row.progress:SetText(FormatNumber(math.min(progress, achievement.target)) .. " / " .. FormatNumber(achievement.target))
-                        SetRegionColor(row.progress, UI_COLORS.gold)
-                    end
-                    row:Show()
-                else
-                    row:Hide()
-                end
-            end
-
-            achievementPageLabel:SetText("Page " .. achievementPageNumber .. " / " .. totalPages)
-            if achievementPageNumber <= 1 then achievementPrev:Disable() else achievementPrev:Enable() end
-            if achievementPageNumber >= totalPages then achievementNext:Disable() else achievementNext:Enable() end
-        end
-
-        -- Responsive layout: pages are anchored to the window and their
-        -- contents are resized/repositioned when the user changes its size.
-        local function UpdateResponsiveLayout()
-            local overviewWidth = overview:GetWidth()
-            local overviewCardWidth = math.max(130, (overviewWidth - 20) / 3)
-            local overviewCards = { questCard, killCard, achievementCard }
-            for i, value in ipairs(overviewCards) do
-                local card = value.ownerFrame
-                card:SetWidth(overviewCardWidth)
-                card:ClearAllPoints()
-                card:SetPoint("TOPLEFT", overview, "TOPLEFT",
-                    4 + (i - 1) * (overviewCardWidth + 6), -174)
-            end
-            xpBar:SetWidth(math.max(418, overviewWidth - 8))
-
-            local statsWidth = statistics:GetWidth()
-            local statsCardWidth = math.max(202, (statsWidth - 14) / 2)
-            local statsCards = {
-                { statQuests, 2, -34 },
-                { statKills, 2 + statsCardWidth + 10, -34 },
-                { statNormal, 2, -114 },
-                { statElite, 2 + statsCardWidth + 10, -114 },
-                { statRare, 2, -194 },
-                { statRareElite, 2 + statsCardWidth + 10, -194 },
-            }
-            for _, item in ipairs(statsCards) do
-                local card = item[1].ownerFrame
-                card:SetWidth(statsCardWidth)
-                card:ClearAllPoints()
-                card:SetPoint("TOPLEFT", statistics, "TOPLEFT", item[2], item[3])
-            end
-            statBoss.ownerFrame:SetWidth(math.max(414, statsWidth - 4))
-            statBoss.ownerFrame:ClearAllPoints()
-            statBoss.ownerFrame:SetPoint("TOPLEFT", statistics, "TOPLEFT", 2, -274)
-
-            local achievementWidth = math.max(418, achievementPage:GetWidth() - 4)
-            local visibleRows = math.max(1, math.min(#achievementRows, math.floor((achievementPage:GetHeight() - 126) / 48)))
-            for index, row in ipairs(achievementRows) do
-                row:ClearAllPoints()
-                row:SetPoint("TOPLEFT", achievementPage, "TOPLEFT", 2, -88 - ((index - 1) * 48))
-                row:SetWidth(achievementWidth)
-                row.name:SetWidth(achievementWidth - 185)
-                row.description:SetWidth(achievementWidth - 185)
-                if index > visibleRows then row:Hide() end
-            end
-
-            local historyWidth = math.max(418, historyPage:GetWidth() - 4)
-            for _, row in ipairs(historyRows) do
-                row:SetWidth(historyWidth)
-            end
-            if prestigeUI and prestigeUI.RefreshAchievements then
-                prestigeUI.RefreshAchievements()
-            end
-        end
-
-        local applyingSizeLimits = false
-        frame:SetScript("OnSizeChanged", function(self, width, height)
-            if applyingSizeLimits then return end
-            local limitedWidth = math.max(520, math.min(1100, width))
-            local limitedHeight = math.max(520, math.min(900, height))
-            if limitedWidth ~= width or limitedHeight ~= height then
-                applyingSizeLimits = true
-                self:SetSize(limitedWidth, limitedHeight)
-                applyingSizeLimits = false
-            end
-            if prestigeUI and prestigeUI.frame == frame then
-                UpdateResponsiveLayout()
-            end
-        end)
-        UpdateResponsiveLayout()
-
-        ShowTab("overview")
     end
 
-    RefreshPrestigeUI()
-    prestigeUI.frame:Show()
+    local y = -8
+    for _, entry in ipairs(SETTINGS_TREE) do
+        if entry.group then
+            local heading = Text(tree, 10, T.muted, "LEFT")
+            heading:SetPoint("TOPLEFT", tree, "TOPLEFT", 12, y - 6)
+            heading:SetText(entry.group)
+            y = y - 26
+        else
+            local item = CreateFrame("Button", nil, tree)
+            item:SetHeight(26)
+            item:SetPoint("TOPLEFT", tree, "TOPLEFT", 0, y)
+            item:SetPoint("TOPRIGHT", tree, "TOPRIGHT", 0, y)
+            item.key = entry.key
+            item.bg = Tex(item, "BACKGROUND", T.panelHi)
+            item.bg:SetAllPoints(item)
+            item.bg:SetAlpha(0)
+            item.selectedBar = Tex(item, "ARTWORK", T.accent)
+            item.selectedBar:SetPoint("TOPLEFT", item, "TOPLEFT", 0, 0)
+            item.selectedBar:SetPoint("BOTTOMLEFT", item, "BOTTOMLEFT", 0, 0)
+            item.selectedBar:SetWidth(3)
+            OnAccent(function(r, g, b) item.selectedBar:SetVertexColor(r, g, b, 1) end)
+            item.label = Text(item, 12, T.text, "LEFT")
+            item.label:SetPoint("LEFT", item, "LEFT", 14, 0)
+            item.label:SetText(entry.label)
+            item:SetScript("OnEnter", function(self)
+                if self.key ~= active then self.bg:SetAlpha(0.6) end
+            end)
+            item:SetScript("OnLeave", function(self)
+                if self.key ~= active then self.bg:SetAlpha(0) end
+            end)
+            item:SetScript("OnClick", function() Show(entry.key) end)
+            items[#items + 1] = item
+            y = y - 26
+        end
+    end
+
+    page.ShowCategory = Show
+    page.RefreshAll = function()
+        for _, panel in pairs(panels) do panel:Refresh() end
+    end
+    refreshers.settings = page.RefreshAll
+    page:SetScript("OnHide", CloseMenu)
+    Show("general")
+end
+
+-- ---------------------------------------------------------
+-- Cards and grids
+-- ---------------------------------------------------------
+
+local function Card(parent, height)
+    local card = CreateFrame("Frame", nil, parent)
+    card:SetHeight(height or 70)
+    card.bg = Tex(card, "BACKGROUND", T.panel)
+    card.bg:SetAllPoints(card)
+    AddBorder(card, T.border, 1)
+    return card
+end
+
+local function StatCard(parent, title)
+    local card = Card(parent, 66)
+    card.accentLine = Tex(card, "ARTWORK", T.accent)
+    card.accentLine:SetPoint("TOPLEFT", card, "TOPLEFT", 0, 0)
+    card.accentLine:SetPoint("BOTTOMLEFT", card, "BOTTOMLEFT", 0, 0)
+    card.accentLine:SetWidth(3)
+    OnAccent(function(r, g, b) card.accentLine:SetVertexColor(r, g, b, 1) end)
+    card.title = Text(card, 10, T.muted, "LEFT")
+    card.title:SetPoint("TOPLEFT", card, "TOPLEFT", 14, -12)
+    card.title:SetText(string.upper(title))
+    card.value = Text(card, 20, T.text, "LEFT")
+    card.value:SetPoint("BOTTOMLEFT", card, "BOTTOMLEFT", 14, 11)
+    card.value:SetText("0")
+    return card
+end
+
+-- Place `cards` in `columns` columns inside `container`, resizing on every size change.
+local function Grid(container, cards, columns, topOffset, gap, rowHeight)
+    gap = gap or 8
+    local function Layout()
+        local width = container:GetWidth() or 0
+        if width < 20 then return end
+        local cardWidth = (width - gap * (columns - 1)) / columns
+        for index, card in ipairs(cards) do
+            local column = (index - 1) % columns
+            local row = math.floor((index - 1) / columns)
+            card:ClearAllPoints()
+            card:SetPoint("TOPLEFT", container, "TOPLEFT", column * (cardWidth + gap), topOffset - row * (rowHeight + gap))
+            card:SetWidth(cardWidth)
+        end
+    end
+    if container.HookScript then container:HookScript("OnSizeChanged", Layout) end
+    relayouts[#relayouts + 1] = Layout
+    Layout()
+    return Layout
+end
+
+-- ---------------------------------------------------------
+-- Main window
+-- ---------------------------------------------------------
+
+local function RegisterForEscape(frameName)
+    if type(UISpecialFrames) ~= "table" then UISpecialFrames = {} end
+    for _, registered in ipairs(UISpecialFrames) do
+        if registered == frameName then return end
+    end
+    table.insert(UISpecialFrames, frameName)
+end
+
+local pagesByKey = {}
+local tabButtons = {}
+local activeTab = "overview"
+
+local CATEGORY_ICONS = {
+    Questing = "Interface\\Icons\\INV_Misc_Note_01",
+    Prestige = "Interface\\Icons\\INV_Misc_Gem_Diamond_01",
+    Combat = "Interface\\Icons\\Ability_MeleeDamage",
+    Exploration = "Interface\\Icons\\INV_Misc_Map_01",
+    Legacy = "Interface\\Icons\\INV_Misc_Book_09",
+    ["Dungeons & Raids"] = "Interface\\Icons\\INV_Misc_Key_03",
+}
+
+local function ShowTab(name)
+    if not pagesByKey[name] then return end
+    activeTab = name
+    CloseMenu()
+    for key, page in pairs(pagesByKey) do
+        if key == name then page:Show() else page:Hide() end
+    end
+    for key, tab in pairs(tabButtons) do
+        tab.selected = key == name
+        SetShown(tab.underline, key == name)
+        if key == name then
+            tab.label:SetTextColor(T.accent[1], T.accent[2], T.accent[3], 1)
+        else
+            tab.label:SetTextColor(T.muted[1], T.muted[2], T.muted[3], 1)
+        end
+    end
+    for _, relayout in ipairs(relayouts) do relayout() end
+    if refreshers[name] then refreshers[name]() end
+end
+
+local function BuildOverviewPage(page)
+    local hero = Card(page, 150)
+    hero:SetPoint("TOPLEFT", page, "TOPLEFT", 0, 0)
+    hero:SetPoint("TOPRIGHT", page, "TOPRIGHT", 0, 0)
+
+    local badge = CreateFrame("Frame", nil, hero)
+    badge:SetSize(130, 130)
+    badge:SetPoint("LEFT", hero, "LEFT", 14, 0)
+    badge.disc = badge:CreateTexture(nil, "BACKGROUND")
+    badge.disc:SetTexture("Interface\\Minimap\\UI-Minimap-Background")
+    badge.disc:SetVertexColor(0.015, 0.015, 0.018, 1)
+    badge.disc:SetSize(PRESTIGE_DISC_SIZE * 1.15, PRESTIGE_DISC_SIZE * 1.15)
+    badge.disc:SetPoint("CENTER", badge, "CENTER", 0, 0)
+    badge.ring = badge:CreateTexture(nil, "ARTWORK")
+    badge.ring:SetTexture(PRESTIGE_FRAME_PATH .. "1")
+    badge.ring:SetSize(PRESTIGE_FRAME_SIZE * 1.15, PRESTIGE_FRAME_SIZE * 1.15)
+    badge.ring:SetPoint("CENTER", badge, "CENTER", 0, 0)
+    badge.number = Text(badge, 26, T.text, "CENTER")
+    badge.number:SetPoint("CENTER", badge, "CENTER", 0, 0)
+
+    hero.caption = Text(hero, 10, T.muted, "LEFT")
+    hero.caption:SetPoint("TOPLEFT", hero, "TOPLEFT", 160, -20)
+    hero.caption:SetText("PRESTIGE RANK")
+    hero.rank = Text(hero, 22, T.accent, "LEFT")
+    hero.rank:SetPoint("TOPLEFT", hero.caption, "BOTTOMLEFT", 0, -4)
+    hero.next = Text(hero, 11, T.muted, "LEFT")
+    hero.next:SetPoint("TOPLEFT", hero.rank, "BOTTOMLEFT", 0, -4)
+    hero.xp = Text(hero, 12, T.text, "LEFT")
+    hero.xp:SetPoint("BOTTOMLEFT", hero, "BOTTOMLEFT", 160, 40)
+    hero.percent = Text(hero, 12, T.accent, "RIGHT")
+    hero.percent:SetPoint("BOTTOMRIGHT", hero, "BOTTOMRIGHT", -16, 40)
+
+    local bar = CreateFrame("StatusBar", nil, hero)
+    bar:SetHeight(14)
+    bar:SetPoint("BOTTOMLEFT", hero, "BOTTOMLEFT", 160, 18)
+    bar:SetPoint("BOTTOMRIGHT", hero, "BOTTOMRIGHT", -16, 18)
+    bar:SetStatusBarTexture(WHITE)
+    bar:SetMinMaxValues(0, 1)
+    bar:SetValue(0)
+    bar.bg = Tex(bar, "BACKGROUND", T.panelHi)
+    bar.bg:SetAllPoints(bar)
+    AddBorder(bar, T.border, 1)
+    OnAccent(function(r, g, b) bar:SetStatusBarColor(r, g, b, 1) end)
+
+    local title = Text(page, 13, T.accent, "LEFT")
+    title:SetPoint("TOPLEFT", page, "TOPLEFT", 2, -170)
+    title:SetText("CHARACTER PROGRESS")
+    OnAccent(function(r, g, b) title:SetTextColor(r, g, b, 1) end)
+
+    local quests = StatCard(page, "Quests completed")
+    local kills = StatCard(page, "Enemies defeated")
+    local achievements = StatCard(page, "Achievements")
+    Grid(page, { quests, kills, achievements }, 3, -196, 8, 66)
+
+    local footer = Text(page, 11, T.muted, "CENTER")
+    footer:SetPoint("BOTTOM", page, "BOTTOM", 0, 4)
+    footer:SetText("Every quest, kill and milestone moves your legacy forward.")
+
+    refreshers.overview = function()
+        local profile = ForeverPrestigeDB
+        local level = tonumber(profile.prestigeLevel) or 0
+        local current = tonumber(profile.currentXP) or 0
+        local required = math.max(1, GetRequiredXP(level + 1))
+        local progress = math.min(current / required, 1)
+        local tier = GetPrestigeHUDTier(level)
+        badge.ring:SetTexture(PRESTIGE_FRAME_PATH .. tostring(tier.frame or 1))
+        if badge.ring.SetDesaturated then badge.ring:SetDesaturated(tier.locked and true or false) end
+        badge.number:SetText(FormatNumber(level))
+        hero.rank:SetText(tier.name)
+        hero.rank:SetTextColor(tier.r, tier.g, tier.b, 1)
+        local nextTier
+        for _, candidate in ipairs(PRESTIGE_HUD_TIERS) do
+            if candidate.level > level then nextTier = candidate break end
+        end
+        if nextTier then
+            hero.next:SetText("Next rank: " .. nextTier.name .. " at level " .. FormatNumber(nextTier.level))
+        else
+            hero.next:SetText("Highest rank reached")
+        end
+        hero.xp:SetText(FormatNumber(current) .. " / " .. FormatNumber(required) .. " XP")
+        hero.percent:SetText(math.floor(progress * 100) .. "%")
+        bar:SetMinMaxValues(0, required)
+        bar:SetValue(math.min(current, required))
+
+        local unlocked = 0
+        for _, achievement in ipairs(ACHIEVEMENTS) do
+            if profile.achievements[achievement.id] then unlocked = unlocked + 1 end
+        end
+        quests.value:SetText(FormatNumber(profile.completedQuests))
+        kills.value:SetText(FormatNumber(profile.stats.kills or 0))
+        achievements.value:SetText(unlocked .. " / " .. #ACHIEVEMENTS)
+    end
+end
+
+local function BuildAchievementsPage(page)
+    local filterKey = "All"
+    local pageNumber = 1
+    local FILTERS = {
+        { key = "All", label = "All" },
+        { key = "Questing", label = "Questing" },
+        { key = "Prestige", label = "Prestige" },
+        { key = "Combat", label = "Combat" },
+        { key = "Dungeons & Raids", label = "Dungeons" },
+        { key = "Exploration", label = "Explore" },
+        { key = "Legacy", label = "Legacy" },
+    }
+    local ROW_STEP = 50
+    local MAX_ROWS = 30
+
+    local title = Text(page, 13, T.accent, "LEFT")
+    title:SetPoint("TOPLEFT", page, "TOPLEFT", 2, -2)
+    title:SetText("MILESTONES & FEATS")
+    OnAccent(function(r, g, b) title:SetTextColor(r, g, b, 1) end)
+    local count = Text(page, 11, T.muted, "RIGHT")
+    count:SetPoint("TOPRIGHT", page, "TOPRIGHT", -2, -3)
+
+    local chips = {}
+    local previous
+    for _, filter in ipairs(FILTERS) do
+        local chip = Button(page, filter.label, 70, 22, nil)
+        chip.filter = filter.key
+        chip:SetWidth(math.max(54, (chip.label:GetStringWidth() or 40) + 22))
+        if previous then
+            chip:SetPoint("LEFT", previous, "RIGHT", 4, 0)
+        else
+            chip:SetPoint("TOPLEFT", page, "TOPLEFT", 0, -26)
+        end
+        previous = chip
+        chips[#chips + 1] = chip
+    end
+
+    local rows = {}
+    for index = 1, MAX_ROWS do
+        local row = Card(page, 44)
+        row:SetPoint("TOPLEFT", page, "TOPLEFT", 0, -58 - (index - 1) * ROW_STEP)
+        row:SetPoint("TOPRIGHT", page, "TOPRIGHT", 0, -58 - (index - 1) * ROW_STEP)
+        row.bg:SetVertexColor(index % 2 == 0 and T.panel[1] or T.panelHi[1] * 0.8,
+            index % 2 == 0 and T.panel[2] or T.panelHi[2] * 0.8,
+            index % 2 == 0 and T.panel[3] or T.panelHi[3] * 0.8, 1)
+        row.icon = row:CreateTexture(nil, "ARTWORK")
+        row.icon:SetSize(32, 32)
+        row.icon:SetPoint("LEFT", row, "LEFT", 8, 0)
+        row.icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
+        row.name = Text(row, 12, T.text, "LEFT")
+        row.name:SetPoint("TOPLEFT", row, "TOPLEFT", 50, -8)
+        row.name:SetPoint("RIGHT", row, "RIGHT", -130, 0)
+        row.name:SetWordWrap(false)
+        row.description = Text(row, 10, T.muted, "LEFT")
+        row.description:SetPoint("BOTTOMLEFT", row, "BOTTOMLEFT", 50, 8)
+        row.description:SetPoint("RIGHT", row, "RIGHT", -130, 0)
+        row.description:SetWordWrap(false)
+        row.progress = Text(row, 11, T.accent, "RIGHT")
+        row.progress:SetPoint("RIGHT", row, "RIGHT", -10, 0)
+        rows[index] = row
+    end
+
+    local label = Text(page, 11, T.muted, "CENTER")
+    label:SetPoint("BOTTOM", page, "BOTTOM", 0, 6)
+    local prev = Button(page, "<", 30, 22, function()
+        pageNumber = math.max(1, pageNumber - 1)
+        refreshers.achievements()
+    end)
+    prev:SetPoint("BOTTOMLEFT", page, "BOTTOMLEFT", 0, 0)
+    local nextButton = Button(page, ">", 30, 22, function()
+        pageNumber = pageNumber + 1
+        refreshers.achievements()
+    end)
+    nextButton:SetPoint("BOTTOMRIGHT", page, "BOTTOMRIGHT", 0, 0)
+
+    local function VisibleRows()
+        return math.max(1, math.min(MAX_ROWS, math.floor(((page:GetHeight() or 400) - 58 - 30) / ROW_STEP)))
+    end
+
+    refreshers.achievements = function()
+        local profile = ForeverPrestigeDB
+        for _, chip in ipairs(chips) do
+            chip.selected = chip.filter == filterKey
+            if chip.selected then
+                chip:SetBorderColor(T.accent[1], T.accent[2], T.accent[3], 1)
+                chip.label:SetTextColor(T.accent[1], T.accent[2], T.accent[3], 1)
+            else
+                chip:SetBorderColor(T.border[1], T.border[2], T.border[3], 1)
+                chip.label:SetTextColor(T.text[1], T.text[2], T.text[3], 1)
+            end
+        end
+        local filtered = {}
+        for _, achievement in ipairs(ACHIEVEMENTS) do
+            if filterKey == "All" or achievement.category == filterKey then
+                filtered[#filtered + 1] = achievement
+            end
+        end
+        local visible = VisibleRows()
+        local totalPages = math.max(1, math.ceil(#filtered / visible))
+        pageNumber = math.min(pageNumber, totalPages)
+        local first = (pageNumber - 1) * visible + 1
+        local unlocked = 0
+        for _, achievement in ipairs(filtered) do
+            if profile.achievements[achievement.id] then unlocked = unlocked + 1 end
+        end
+        count:SetText(unlocked .. " / " .. #filtered .. " completed")
+        for index, row in ipairs(rows) do
+            local achievement = index <= visible and filtered[first + index - 1] or nil
+            if achievement then
+                local progress = GetAchievementProgress(profile, achievement)
+                local done = profile.achievements[achievement.id]
+                local icon = achievement.icon
+                if type(icon) ~= "string" or icon == "" or icon:find("Interface\\Icons\\Achievement_", 1, true) then
+                    icon = nil
+                end
+                row.icon:SetTexture(icon or CATEGORY_ICONS[achievement.category] or "Interface\\Icons\\INV_Misc_Note_01")
+                row.name:SetText((done and "|cff70d080+|r " or "") .. achievement.name)
+                row.description:SetText(achievement.description)
+                if done then
+                    row.progress:SetText("COMPLETE")
+                    row.progress:SetTextColor(T.green[1], T.green[2], T.green[3], 1)
+                else
+                    row.progress:SetText(FormatNumber(math.min(progress, achievement.target)) .. " / " .. FormatNumber(achievement.target))
+                    row.progress:SetTextColor(T.accent[1], T.accent[2], T.accent[3], 1)
+                end
+                row:Show()
+            else
+                row:Hide()
+            end
+        end
+        label:SetText("Page " .. pageNumber .. " / " .. totalPages)
+        if pageNumber <= 1 then prev:Disable() else prev:Enable() end
+        if pageNumber >= totalPages then nextButton:Disable() else nextButton:Enable() end
+    end
+
+    for _, chip in ipairs(chips) do
+        chip:SetScript("OnClick", function(self)
+            filterKey = self.filter
+            pageNumber = 1
+            refreshers.achievements()
+        end)
+    end
+    page:SetScript("OnSizeChanged", function()
+        if page:IsShown() then refreshers.achievements() end
+    end)
+end
+
+local function BuildHistoryPage(page)
+    local MAX_ROWS = 30
+    local ROW_STEP = 32
+    local title = Text(page, 13, T.accent, "LEFT")
+    title:SetPoint("TOPLEFT", page, "TOPLEFT", 2, -2)
+    title:SetText("RECENT XP ACTIVITY")
+    OnAccent(function(r, g, b) title:SetTextColor(r, g, b, 1) end)
+    local rows = {}
+    for index = 1, MAX_ROWS do
+        local row = Card(page, 28)
+        row:SetPoint("TOPLEFT", page, "TOPLEFT", 0, -28 - (index - 1) * ROW_STEP)
+        row:SetPoint("TOPRIGHT", page, "TOPRIGHT", 0, -28 - (index - 1) * ROW_STEP)
+        row.source = Text(row, 12, T.text, "LEFT")
+        row.source:SetPoint("LEFT", row, "LEFT", 10, 0)
+        row.source:SetPoint("RIGHT", row, "RIGHT", -120, 0)
+        row.source:SetWordWrap(false)
+        row.amount = Text(row, 12, T.green, "RIGHT")
+        row.amount:SetPoint("RIGHT", row, "RIGHT", -10, 0)
+        rows[index] = row
+    end
+    local empty = Text(page, 12, T.muted, "CENTER")
+    empty:SetPoint("CENTER", page, "CENTER", 0, 0)
+    empty:SetText("No Prestige XP earned yet.")
+
+    refreshers.history = function()
+        local profile = ForeverPrestigeDB
+        local visible = math.max(1, math.min(MAX_ROWS, math.floor(((page:GetHeight() or 300) - 28) / ROW_STEP)))
+        for index, row in ipairs(rows) do
+            local entry = index <= visible and profile.history[index] or nil
+            if entry then
+                local source = entry.source or "Unknown"
+                if entry.targetName and entry.targetName ~= "" then
+                    source = source .. " |cffd4a84b- " .. entry.targetName .. "|r"
+                end
+                row.source:SetText(source .. "  |cff777777" .. (entry.time or "") .. "|r")
+                row.amount:SetText("+" .. FormatNumber(entry.amount) .. " XP")
+                row:Show()
+            else
+                row:Hide()
+            end
+        end
+        if #profile.history == 0 then empty:Show() else empty:Hide() end
+    end
+    page:SetScript("OnSizeChanged", function()
+        if page:IsShown() then refreshers.history() end
+    end)
+end
+
+local function BuildStatisticsPage(page)
+    local title = Text(page, 13, T.accent, "LEFT")
+    title:SetPoint("TOPLEFT", page, "TOPLEFT", 2, -2)
+    title:SetText("YOUR ADVENTURING RECORD")
+    OnAccent(function(r, g, b) title:SetTextColor(r, g, b, 1) end)
+
+    local defs = {
+        { "Unique quests", function(p) return p.completedQuests end },
+        { "Total kills", function(p) return p.stats.kills end },
+        { "Normal kills", function(p) return p.stats.normalKills end },
+        { "Elite kills", function(p) return p.stats.eliteKills end },
+        { "Rare kills", function(p) return p.stats.rareKills end },
+        { "Rare elite kills", function(p) return p.stats.rareEliteKills end },
+        { "World boss kills", function(p) return p.stats.worldBossKills end },
+        { "Zones visited", function(p) return p.stats.visitedZones end },
+    }
+    local cards = {}
+    for index, def in ipairs(defs) do
+        cards[index] = StatCard(page, def[1])
+    end
+    Grid(page, cards, 2, -30, 8, 66)
+    refreshers.statistics = function()
+        local profile = ForeverPrestigeDB
+        for index, def in ipairs(defs) do
+            cards[index].value:SetText(FormatNumber(def[2](profile) or 0))
+        end
+    end
+end
+
+local function BuildWindow()
+    local settings = S()
+    local frame = CreateFrame("Frame", "ForeverPrestigeMainWindow", UIParent)
+    uiFrame = frame
+    RegisterForEscape("ForeverPrestigeMainWindow")
+    frame:SetSize(tonumber(settings.windowW) or 700, tonumber(settings.windowH) or 560)
+    frame:SetScale(Opt("uiScale", 1))
+    local point = settings.windowPoint
+    if type(point) == "table" and point[1] then
+        frame:SetPoint(point[1], UIParent, point[2] or point[1], point[3] or 0, point[4] or 0)
+    else
+        frame:SetPoint("CENTER", UIParent, "CENTER", 0, 0)
+    end
+    frame:SetFrameStrata("DIALOG")
+    frame:SetClampedToScreen(true)
+    frame:SetResizable(true)
+    frame:SetMovable(true)
+    frame:EnableMouse(true)
+    frame:RegisterForDrag("LeftButton")
+    if frame.SetResizeBounds then
+        frame:SetResizeBounds(640, 460, 1200, 900)
+    elseif frame.SetMinResize then
+        frame:SetMinResize(640, 460)
+        if frame.SetMaxResize then frame:SetMaxResize(1200, 900) end
+    end
+
+    frame.bg = Tex(frame, "BACKGROUND", T.bg)
+    frame.bg:SetAllPoints(frame)
+    frame.bg:SetAlpha(windowAlpha)
+    AddBorder(frame, T.border, 1)
+    frame:SetBorderColor(0, 0, 0, 1)
+
+    -- Header
+    local header = Tex(frame, "BORDER", T.panel)
+    header:SetPoint("TOPLEFT", frame, "TOPLEFT", 1, -1)
+    header:SetPoint("TOPRIGHT", frame, "TOPRIGHT", -1, -1)
+    header:SetHeight(44)
+    local accentLine = Tex(frame, "ARTWORK", T.accent)
+    accentLine:SetPoint("TOPLEFT", frame, "TOPLEFT", 1, -1)
+    accentLine:SetPoint("TOPRIGHT", frame, "TOPRIGHT", -1, -1)
+    accentLine:SetHeight(2)
+    OnAccent(function(r, g, b) accentLine:SetVertexColor(r, g, b, 1) end)
+
+    local title = Text(frame, 16, T.accent, "LEFT")
+    title:SetPoint("TOPLEFT", frame, "TOPLEFT", 16, -14)
+    title:SetText("FOREVER PRESTIGE")
+    OnAccent(function(r, g, b) title:SetTextColor(r, g, b, 1) end)
+    local version = Text(frame, 10, T.muted, "LEFT")
+    version:SetPoint("LEFT", title, "RIGHT", 10, -2)
+    local versionText = (_G.GetAddOnMetadata and GetAddOnMetadata("ForeverPrestige", "Version"))
+        or (C_AddOns and C_AddOns.GetAddOnMetadata and C_AddOns.GetAddOnMetadata("ForeverPrestige", "Version"))
+    version:SetText(versionText and ("v" .. versionText) or "")
+
+    local close = CreateFrame("Button", nil, frame)
+    close:SetSize(28, 28)
+    close:SetPoint("TOPRIGHT", frame, "TOPRIGHT", -8, -8)
+    close.label = Text(close, 18, T.muted, "CENTER")
+    close.label:SetPoint("CENTER", close, "CENTER", 0, 1)
+    close.label:SetText("x")
+    close:SetScript("OnEnter", function(self) self.label:SetTextColor(1, 0.35, 0.35, 1) end)
+    close:SetScript("OnLeave", function(self) self.label:SetTextColor(T.muted[1], T.muted[2], T.muted[3], 1) end)
+    close:SetScript("OnClick", function() frame:Hide() end)
+
+    frame:SetScript("OnDragStart", function(self) self:StartMoving() end)
+    frame:SetScript("OnDragStop", function(self)
+        self:StopMovingOrSizing()
+        local p1, _, p2, x, y = self:GetPoint()
+        S().windowPoint = { p1, p2, x, y }
+    end)
+
+    -- Tabs
+    local tabBar = CreateFrame("Frame", nil, frame)
+    tabBar:SetPoint("TOPLEFT", frame, "TOPLEFT", 1, -45)
+    tabBar:SetPoint("TOPRIGHT", frame, "TOPRIGHT", -1, -45)
+    tabBar:SetHeight(30)
+    tabBar.bg = Tex(tabBar, "BACKGROUND", { 0.065, 0.068, 0.080, 1 })
+    tabBar.bg:SetAllPoints(tabBar)
+    tabBar.line = Tex(tabBar, "BORDER", T.line)
+    tabBar.line:SetPoint("BOTTOMLEFT", tabBar, "BOTTOMLEFT", 0, 0)
+    tabBar.line:SetPoint("BOTTOMRIGHT", tabBar, "BOTTOMRIGHT", 0, 0)
+    tabBar.line:SetHeight(1)
+
+    local TABS = {
+        { key = "overview", label = "Overview" },
+        { key = "achievements", label = "Achievements" },
+        { key = "history", label = "XP History" },
+        { key = "statistics", label = "Statistics" },
+        { key = "settings", label = "Settings" },
+    }
+    local previousTab
+    for _, info in ipairs(TABS) do
+        local tab = CreateFrame("Button", nil, tabBar)
+        tab:SetHeight(30)
+        tab.label = Text(tab, 12, T.muted, "CENTER")
+        tab.label:SetPoint("CENTER", tab, "CENTER", 0, 0)
+        tab.label:SetText(info.label)
+        tab:SetWidth((tab.label:GetStringWidth() or 60) + 32)
+        if previousTab then
+            tab:SetPoint("LEFT", previousTab, "RIGHT", 0, 0)
+        else
+            tab:SetPoint("LEFT", tabBar, "LEFT", 8, 0)
+        end
+        tab.underline = Tex(tab, "ARTWORK", T.accent)
+        tab.underline:SetPoint("BOTTOMLEFT", tab, "BOTTOMLEFT", 0, 0)
+        tab.underline:SetPoint("BOTTOMRIGHT", tab, "BOTTOMRIGHT", 0, 0)
+        tab.underline:SetHeight(2)
+        tab.underline:Hide()
+        OnAccent(function(r, g, b) tab.underline:SetVertexColor(r, g, b, 1) end)
+        tab:SetScript("OnEnter", function(self)
+            if not self.selected then self.label:SetTextColor(T.text[1], T.text[2], T.text[3], 1) end
+        end)
+        tab:SetScript("OnLeave", function(self)
+            if not self.selected then self.label:SetTextColor(T.muted[1], T.muted[2], T.muted[3], 1) end
+        end)
+        tab:SetScript("OnClick", function() ShowTab(info.key) end)
+        tabButtons[info.key] = tab
+        previousTab = tab
+    end
+
+    -- Pages
+    for _, info in ipairs(TABS) do
+        local page = CreateFrame("Frame", nil, frame)
+        page:SetPoint("TOPLEFT", frame, "TOPLEFT", 16, -88)
+        page:SetPoint("BOTTOMRIGHT", frame, "BOTTOMRIGHT", -16, 16)
+        page:Hide()
+        pagesByKey[info.key] = page
+    end
+    BuildOverviewPage(pagesByKey.overview)
+    BuildAchievementsPage(pagesByKey.achievements)
+    BuildHistoryPage(pagesByKey.history)
+    BuildStatisticsPage(pagesByKey.statistics)
+    BuildSettingsPage(pagesByKey.settings)
+
+    -- Resize grip
+    local grip = CreateFrame("Button", nil, frame)
+    grip:SetSize(16, 16)
+    grip:SetPoint("BOTTOMRIGHT", frame, "BOTTOMRIGHT", -2, 2)
+    grip:SetNormalTexture("Interface\\ChatFrame\\UI-ChatIM-SizeGrabber-Up")
+    grip:SetHighlightTexture("Interface\\ChatFrame\\UI-ChatIM-SizeGrabber-Highlight")
+    grip:SetPushedTexture("Interface\\ChatFrame\\UI-ChatIM-SizeGrabber-Down")
+    grip:SetFrameLevel(frame:GetFrameLevel() + 20)
+    grip:SetScript("OnMouseDown", function() frame:StartSizing("BOTTOMRIGHT") end)
+    grip:SetScript("OnMouseUp", function()
+        frame:StopMovingOrSizing()
+        S().windowW, S().windowH = frame:GetWidth(), frame:GetHeight()
+    end)
+
+    frame:SetScript("OnHide", CloseMenu)
+    ShowTab("overview")
+    return frame
+end
+
+local function RefreshActive()
+    if refreshers[activeTab] then refreshers[activeTab]() end
+end
+
+OpenPrestigeUI = function(tab, toggle)
+    if not uiFrame then
+        local settings = S()
+        windowAlpha = Opt("uiAlpha", 0.97)
+        fontDelta = Opt("uiFontDelta", 0)
+        if settings.uiAccentR and settings.uiAccentG and settings.uiAccentB then
+            T.accent[1], T.accent[2], T.accent[3] = settings.uiAccentR, settings.uiAccentG, settings.uiAccentB
+        end
+        BuildWindow()
+        CreatePrestigeHUD()
+    elseif toggle and uiFrame:IsShown() and not tab then
+        uiFrame:Hide()
+        return
+    end
+    uiFrame:Show()
+    if tab then
+        ShowTab(tab)
+    end
+    RefreshActive()
 end
 
 RefreshPrestigeUI = function()
-    if not prestigeUI then return end
-
-    local profile = ForeverPrestigeDB
-    InitializeProfile(profile)
-
-    local required = GetRequiredXP(profile.prestigeLevel + 1)
-    local currentXP = tonumber(profile.currentXP) or 0
-    local progress = math.min(currentXP / math.max(required, 1), 1)
-    local unlocked = 0
-
-    for _, achievement in ipairs(ACHIEVEMENTS) do
-        if profile.achievements[achievement.id] then unlocked = unlocked + 1 end
-    end
-
-    prestigeUI.levelText:SetText(FormatNumber(profile.prestigeLevel))
-    prestigeUI.xpText:SetText(FormatNumber(currentXP) .. " / " .. FormatNumber(required) .. " XP")
-    prestigeUI.progressText:SetText(math.floor(progress * 100) .. "%")
-    prestigeUI.xpBar:SetMinMaxValues(0, math.max(required, 1))
-    prestigeUI.xpBar:SetValue(math.min(currentXP, required))
-
-    prestigeUI.questCard:SetText(FormatNumber(profile.completedQuests))
-    prestigeUI.killCard:SetText(FormatNumber(profile.stats.kills or 0))
-    prestigeUI.achievementCard:SetText(unlocked .. " / " .. #ACHIEVEMENTS)
-
-    prestigeUI.statQuests:SetText(FormatNumber(profile.completedQuests))
-    prestigeUI.statKills:SetText(FormatNumber(profile.stats.kills or 0))
-    prestigeUI.statNormal:SetText(FormatNumber(profile.stats.normalKills or 0))
-    prestigeUI.statElite:SetText(FormatNumber(profile.stats.eliteKills or 0))
-    prestigeUI.statRare:SetText(FormatNumber(profile.stats.rareKills or 0))
-    prestigeUI.statRareElite:SetText(FormatNumber(profile.stats.rareEliteKills or 0))
-    prestigeUI.statBoss:SetText(FormatNumber(profile.stats.worldBossKills or 0))
-
-    for i, row in ipairs(prestigeUI.historyRows) do
-        local entry = profile.history[i]
-        if entry then
-            local sourceText = entry.source or "Unknown"
-            if entry.targetName and entry.targetName ~= "" then
-                sourceText = sourceText .. " |cffd4a84b— " .. entry.targetName .. "|r"
-            end
-            row.source:SetText(sourceText .. "  |cff777777· " .. (entry.time or "") .. "|r")
-            row.amount:SetText("+" .. FormatNumber(entry.amount) .. " XP")
-            row:Show()
-        else
-            row:Hide()
-        end
-    end
-    if #profile.history == 0 then
-        prestigeUI.historyEmpty:Show()
-    else
-        prestigeUI.historyEmpty:Hide()
-    end
-
-    prestigeUI.RefreshAchievements()
+    if uiFrame and uiFrame:IsShown() then RefreshActive() end
     UpdatePrestigeHUD()
 end
+
+end -- do (user interface)
+
 
 -- =========================================================
 -- FUTURE ACTIVITY TRACKING
@@ -3915,7 +4381,8 @@ SlashCmdList["FOREVERPRESTIGE"] = function(message)
 
     if command == "" then
         Print("Commands:")
-        Print("/prestige ui")
+        Print("/prestige ui  (toggle window)")
+        Print("/prestige config  (open settings)")
         Print("/prestige status")
         Print("/prestige achievements")
         Print("/prestige history")
@@ -3927,7 +4394,14 @@ SlashCmdList["FOREVERPRESTIGE"] = function(message)
     end
 
     if command == "ui" then
-        local success, errorMessage = pcall(OpenPrestigeUI)
+        local success, errorMessage = pcall(OpenPrestigeUI, nil, true)
+
+        if not success then
+            Print("UI error: " .. tostring(errorMessage))
+        end
+
+    elseif command == "config" or command == "settings" or command == "options" then
+        local success, errorMessage = pcall(OpenPrestigeUI, "settings")
 
         if not success then
             Print("UI error: " .. tostring(errorMessage))
