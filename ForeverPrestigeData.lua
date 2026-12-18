@@ -450,7 +450,7 @@ frame:SetScript("OnEvent", function(_, event, ...)
         if unit == "player" then
             spellID = ValidID(spellID)
             if not spellID and type(GetSpellInfo) == "function" and spell then
-                local ok, _, _, _, _, _, resolvedID = pcall(GetSpellInfo, spell)
+                local ok, _, _, _, _, _, _, resolvedID = pcall(GetSpellInfo, spell)
                 if ok then spellID = ValidID(resolvedID) end
             end
             if spellID then API.RecordID("spells", spellID) end
