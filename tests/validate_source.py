@@ -143,4 +143,5 @@ require(
     and 'OptionSlider(p, "Opacity", "prestigeBarAlpha"' in source,
     "XP bar opacity is both exposed in settings and applied to the live bar",
 )
-\nprint("All ForeverPrestige static regression checks passed.")
+
+print("All ForeverPrestige static regression checks passed.")
