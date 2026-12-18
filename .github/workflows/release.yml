@@ -95,7 +95,7 @@ jobs:
           fi
 
           mkdir -p dist/ForeverPrestige
-          cp ForeverPrestige.lua ForeverPrestige_Forever.toc dist/ForeverPrestige/
+          cp ForeverPrestige.lua ForeverPrestigeData.lua ForeverPrestige_Forever.toc dist/ForeverPrestige/
           if [[ -d Textures ]]; then cp -R Textures dist/ForeverPrestige/; fi
           (cd dist && zip -r "../$ZIP" ForeverPrestige)
           unzip -t "$ZIP"
