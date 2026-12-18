@@ -1203,7 +1203,8 @@ local function EnsureAchievementIcons()
         else
             icon = nil
         end
-        if not icon or icon:sub(1, 16) ~= "Interface\\Icons\\" then
+        if not icon or icon:sub(1, 16) ~= "Interface\\Icons\\"
+            or icon:find("Interface\\Icons\\Achievement_", 1, true) then
             icon = ACHIEVEMENT_ICON_FALLBACKS[achievement.category]
                 or ACHIEVEMENT_ICON_FALLBACKS.Questing
         end
@@ -5413,7 +5414,8 @@ local function BuildAchievementsPage(page)
                 local progress = GetAchievementProgress(profile, achievement)
                 local done = profile.achievements[achievement.id]
                 local icon = achievement.icon
-                if type(icon) ~= "string" or icon == "" then
+                if type(icon) ~= "string" or icon == ""
+                    or icon:find("Interface\\Icons\\Achievement_", 1, true) then
                     icon = ACHIEVEMENT_ICON_FALLBACKS[achievement.category]
                         or CATEGORY_ICONS[achievement.category]
                         or ACHIEVEMENT_ICON_FALLBACKS.Questing
