@@ -1530,9 +1530,14 @@ local function CaptureQuestRewardXP()
     local idOK, questID = pcall(GetQuestID)
     if not idOK or type(questID) ~= "number" or questID <= 0 then return end
 
-    local xpOK, rewardXP = pcall(GetQuestLogRewardXP)
-    rewardXP = xpOK and tonumber(rewardXP) or 0
-    if rewardXP and rewardXP > 0 then
+    -- The API returns totalXP first and unmodified baseXP second.
+    local xpOK, totalXP, baseXP = pcall(GetQuestLogRewardXP, questID)
+    if not xpOK then return end
+
+    baseXP = tonumber(baseXP) or 0
+    totalXP = tonumber(totalXP) or 0
+    local rewardXP = baseXP > 0 and baseXP or totalXP
+    if rewardXP > 0 then
         QUEST_REWARD_XP_CACHE[questID] = math.floor(rewardXP)
     end
 end
