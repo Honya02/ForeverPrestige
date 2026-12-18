@@ -1192,6 +1192,7 @@ local ACHIEVEMENT_ICON_FALLBACKS = {
     Combat = "Interface\\Icons\\Ability_MeleeDamage",
     Exploration = "Interface\\Icons\\INV_Misc_Map_01",
     Legacy = "Interface\\Icons\\INV_Misc_Book_09",
+    Collection = "Interface\\Icons\\INV_Misc_Book_09",
     ["Dungeons & Raids"] = "Interface\\Icons\\INV_Misc_Key_03",
 }
 
@@ -2356,6 +2357,34 @@ local function RecordRecentAchievement(profile, achievement)
     })
     while #profile.recentAchievements > 20 do
         table.remove(profile.recentAchievements)
+    end
+end
+
+-- Older addon versions already recorded achievement reward XP in the XP
+-- history. Reuse those timestamps once so the new panel is useful immediately.
+local function BackfillRecentAchievementHistory(profile)
+    profile.recentAchievements = profile.recentAchievements or {}
+    if #profile.recentAchievements > 0 then return end
+
+    local byName = {}
+    for _, achievement in ipairs(ACHIEVEMENTS) do
+        byName[achievement.name] = achievement
+    end
+
+    for _, historyEntry in ipairs(profile.history or {}) do
+        local earnedName = type(historyEntry.source) == "string"
+            and historyEntry.source:match("^Achievement:%s*(.+)$")
+        local achievement = earnedName and byName[earnedName]
+        if achievement then
+            table.insert(profile.recentAchievements, {
+                id = achievement.id,
+                name = achievement.name,
+                category = achievement.category,
+                icon = achievement.icon,
+                time = historyEntry.time,
+            })
+            if #profile.recentAchievements >= 20 then break end
+        end
     end
 end
 
@@ -5209,8 +5238,9 @@ local function BuildOverviewPage(page)
     -- Compact, persistent recent-unlocks panel; intentionally independent of
     -- the existing Overview hero and statistic cards.
     local recent = Card(page, 174)
-    recent:SetPoint("TOPLEFT", page, "TOPLEFT", 0, -278)
-    recent:SetPoint("TOPRIGHT", page, "TOPRIGHT", 0, -278)
+    recent:SetHeight(170)
+    recent:SetPoint("TOPLEFT", page, "TOPLEFT", 0, -270)
+    recent:SetPoint("TOPRIGHT", page, "TOPRIGHT", 0, -270)
     local recentTitle = Text(recent, 11, T.accent, "LEFT")
     recentTitle:SetPoint("TOPLEFT", recent, "TOPLEFT", 12, -10)
     recentTitle:SetText("RECENT ACHIEVEMENTS")
@@ -5280,6 +5310,7 @@ local function BuildOverviewPage(page)
         achievements.value:SetText(unlocked .. " / " .. #ACHIEVEMENTS)
 
         EnsureAchievementIcons()
+        BackfillRecentAchievementHistory(profile)
         local recentList = profile.recentAchievements or {}
         recentEmpty:SetShown(#recentList == 0)
         for index, row in ipairs(recentRows) do
