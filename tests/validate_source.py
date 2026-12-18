@@ -191,3 +191,11 @@ require(
         < source.index("local x, y = widget:GetCenter()", source.index("local function SavePrestigeHUDPosition")),
     "locking a moved HUD widget stops dragging, saves its final center and normalizes its UIParent anchor",
 )
+
+require(
+    "local parentScale = UIParent:GetEffectiveScale() or 1" in source
+    and "(x - parentX) / parentScale" in source
+    and "(y - parentY) / parentScale" in source
+    and "UIParent:GetEffectiveScale()" in source,
+    "Prestige HUD move and lock convert screen-space centers into UIParent-scaled anchor offsets",
+)

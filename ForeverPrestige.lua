@@ -1598,8 +1598,15 @@ local function SetPrestigeHUDMoveMode(widget, enabled)
         local settings = GetNotificationSettings()
         if widget == PRESTIGE_HUD.level and settings.prestigeLevelAttachToPlayerFrame then
             local x, y = widget:GetCenter()
+            local parentX, parentY = UIParent:GetCenter()
+            local parentScale = UIParent:GetEffectiveScale() or 1
             widget:ClearAllPoints()
-            if x and y then widget:SetPoint("CENTER", UIParent, "BOTTOMLEFT", x, y) end
+            if x and y and parentX and parentY then
+                -- GetCenter() is in screen coordinates; SetPoint offsets are
+                -- in UIParent coordinates. Convert before detaching.
+                widget:SetPoint("CENTER", UIParent, "CENTER",
+                    (x - parentX) / parentScale, (y - parentY) / parentScale)
+            end
             settings.prestigeLevelAttachToPlayerFrame = false
         end
         -- Lift the widget above the main Prestige window so it can be dragged.
@@ -1622,7 +1629,10 @@ local function SavePrestigeHUDPosition(widget, keyX, keyY)
     local x, y = widget:GetCenter()
     local parentX, parentY = UIParent:GetCenter()
     if x and y and parentX and parentY then
-        local offsetX, offsetY = x - parentX, y - parentY
+        -- GetCenter() returns screen-space coordinates, while SetPoint()
+        -- offsets are expressed in UIParent's scaled coordinate space.
+        local parentScale = UIParent:GetEffectiveScale() or 1
+        local offsetX, offsetY = (x - parentX) / parentScale, (y - parentY) / parentScale
         local settings = GetNotificationSettings()
         settings[keyX], settings[keyY] = offsetX, offsetY
         if widget == PRESTIGE_HUD.level then settings.prestigeLevelAttachToPlayerFrame = false end
