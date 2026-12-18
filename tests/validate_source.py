@@ -184,18 +184,16 @@ require(
 )
 
 require(
-    "widget:StopMovingOrSizing()" in source
-    and "local offsetX, offsetY = (x - parentX) / parentScale, (y - parentY) / parentScale" in source
-    and 'widget:SetPoint("CENTER", UIParent, "CENTER", offsetX, offsetY)' in source
-    and source.index("widget:StopMovingOrSizing()", source.index("local function SavePrestigeHUDPosition"))
-        < source.index("local x, y = widget:GetCenter()", source.index("local function SavePrestigeHUDPosition")),
-    "locking a moved HUD widget stops dragging, saves its final center and normalizes its UIParent anchor",
+    "local point, relativeTo, relativePoint, offsetX, offsetY = widget:GetPoint(1)" in source
+    and "settings.prestigeLevelAttachX = offsetX" in source
+    and "settings.prestigeLevelAttachY = offsetY" in source
+    and "settings.prestigeLevelPoint = point" in source
+    and "settings.prestigeBarPoint = point" in source
+    and "widget:SetPoint(point, UIParent, relativePoint, offsetX, offsetY)" in source,
+    "Prestige HUD move and lock persist native anchor points without screen-coordinate conversion",
 )
-
 require(
-    "local parentScale = UIParent:GetEffectiveScale() or 1" in source
-    and "(x - parentX) / parentScale" in source
-    and "(y - parentY) / parentScale" in source
-    and "UIParent:GetEffectiveScale()" in source,
-    "Prestige HUD move and lock convert screen-space centers into UIParent-scaled anchor offsets",
+    "Keep the existing anchor (including PlayerFrame attachment) intact." in source
+    and "widget:GetCenter()" not in source[source.index("local function SavePrestigeHUDPosition"):source.index("local function ReconcilePrestigeProgress")],
+    "Prestige HUD move mode does not detach or reposition widgets using GetCenter",
 )

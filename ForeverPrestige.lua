@@ -1579,12 +1579,20 @@ local function CreatePrestigeHUD()
         settings.prestigeLevelX, settings.prestigeLevelY = 0, -305
     end
     PRESTIGE_HUD.bar:ClearAllPoints()
-    PRESTIGE_HUD.bar:SetPoint("CENTER", UIParent, "CENTER", settings.prestigeBarX, settings.prestigeBarY)
+    PRESTIGE_HUD.bar:SetPoint(
+        settings.prestigeBarPoint or "CENTER", UIParent, settings.prestigeBarRelativePoint or "CENTER",
+        settings.prestigeBarX, settings.prestigeBarY)
     PRESTIGE_HUD.level:ClearAllPoints()
     if settings.prestigeLevelAttachToPlayerFrame and _G.PlayerFrame then
-        PRESTIGE_HUD.level:SetPoint("TOPLEFT", _G.PlayerFrame, "BOTTOMLEFT", 0, -7)
+        PRESTIGE_HUD.level:SetPoint(
+            settings.prestigeLevelAttachPoint or "TOPLEFT", _G.PlayerFrame,
+            settings.prestigeLevelAttachRelativePoint or "BOTTOMLEFT",
+            settings.prestigeLevelAttachX or 0, settings.prestigeLevelAttachY or -7)
     else
-        PRESTIGE_HUD.level:SetPoint("CENTER", UIParent, "CENTER", settings.prestigeLevelX, settings.prestigeLevelY)
+        PRESTIGE_HUD.level:SetPoint(
+            settings.prestigeLevelPoint or "CENTER", UIParent,
+            settings.prestigeLevelRelativePoint or "CENTER",
+            settings.prestigeLevelX, settings.prestigeLevelY)
     end
     UpdatePrestigeHUD()
 end
@@ -1595,21 +1603,9 @@ local function SetPrestigeHUDMoveMode(widget, enabled)
     widget:EnableMouse(widget.moveMode)
     if widget.moveMode then
         widget:SetMovable(true)
-        local settings = GetNotificationSettings()
-        if widget == PRESTIGE_HUD.level and settings.prestigeLevelAttachToPlayerFrame then
-            local x, y = widget:GetCenter()
-            local parentX, parentY = UIParent:GetCenter()
-            local parentScale = UIParent:GetEffectiveScale() or 1
-            widget:ClearAllPoints()
-            if x and y and parentX and parentY then
-                -- GetCenter() is in screen coordinates; SetPoint offsets are
-                -- in UIParent coordinates. Convert before detaching.
-                widget:SetPoint("CENTER", UIParent, "CENTER",
-                    (x - parentX) / parentScale, (y - parentY) / parentScale)
-            end
-            settings.prestigeLevelAttachToPlayerFrame = false
-        end
-        -- Lift the widget above the main Prestige window so it can be dragged.
+        -- Keep the existing anchor (including PlayerFrame attachment) intact.
+        -- StartMoving handles the drag; converting GetCenter() here caused
+        -- scale-dependent offsets and sent the HUD to the screen corner.
         widget:SetFrameStrata("FULLSCREEN_DIALOG")
         widget:SetFrameLevel(100)
         widget:SetAlpha(0.9)
@@ -1623,26 +1619,37 @@ end
 local function SavePrestigeHUDPosition(widget, keyX, keyY)
     if not widget then return end
 
-    -- Stop first: while StartMoving is active, the frame can still carry a
-    -- transient drag anchor. Read its final center only after movement ends.
     widget:StopMovingOrSizing()
-    local x, y = widget:GetCenter()
-    local parentX, parentY = UIParent:GetCenter()
-    if x and y and parentX and parentY then
-        -- GetCenter() returns screen-space coordinates, while SetPoint()
-        -- offsets are expressed in UIParent's scaled coordinate space.
-        local parentScale = UIParent:GetEffectiveScale() or 1
-        local offsetX, offsetY = (x - parentX) / parentScale, (y - parentY) / parentScale
-        local settings = GetNotificationSettings()
-        settings[keyX], settings[keyY] = offsetX, offsetY
-        if widget == PRESTIGE_HUD.level then settings.prestigeLevelAttachToPlayerFrame = false end
-
-        -- Normalize every moved widget to one stable UIParent-relative anchor.
-        -- This prevents WoW's temporary drag points from being reused on lock,
-        -- scale changes, or the next HUD rebuild.
-        widget:ClearAllPoints()
-        widget:SetPoint("CENTER", UIParent, "CENTER", offsetX, offsetY)
+    local point, relativeTo, relativePoint, offsetX, offsetY = widget:GetPoint(1)
+    if not point or not relativePoint or offsetX == nil or offsetY == nil then
+        SetPrestigeHUDMoveMode(widget, false)
+        UpdatePrestigeHUD()
+        return
     end
+
+    local settings = GetNotificationSettings()
+    if widget == PRESTIGE_HUD.level and relativeTo == _G.PlayerFrame then
+        settings.prestigeLevelAttachToPlayerFrame = true
+        settings.prestigeLevelAttachPoint = point
+        settings.prestigeLevelAttachRelativePoint = relativePoint
+        settings.prestigeLevelAttachX = offsetX
+        settings.prestigeLevelAttachY = offsetY
+    else
+        settings[keyX], settings[keyY] = offsetX, offsetY
+        if widget == PRESTIGE_HUD.level then
+            settings.prestigeLevelAttachToPlayerFrame = false
+            settings.prestigeLevelPoint = point
+            settings.prestigeLevelRelativePoint = relativePoint
+        elseif widget == PRESTIGE_HUD.bar then
+            settings.prestigeBarPoint = point
+            settings.prestigeBarRelativePoint = relativePoint
+        end
+        -- Preserve the exact anchor returned by WoW. No screen-coordinate
+        -- math or assumptions about effective scale are involved.
+        widget:ClearAllPoints()
+        widget:SetPoint(point, UIParent, relativePoint, offsetX, offsetY)
+    end
+
     SetPrestigeHUDMoveMode(widget, false)
     UpdatePrestigeHUD()
 end
