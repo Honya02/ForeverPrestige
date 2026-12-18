@@ -8,6 +8,9 @@
 local ADDON_NAME = "ForeverPrestige"
 local DATA_VERSION = 1
 
+ForeverPrestigeData = ForeverPrestigeData or {}
+local API = ForeverPrestigeData
+
 -- NorgannonDB is an optional, community-maintained WoW Forever database.
 -- The addon remains fully functional when it is not installed.
 local DATABASE_KIND = {
@@ -76,13 +79,10 @@ function API.IsDatabaseAvailable()
 end
 
 function API.GetDatabaseRecord(domain, id)
-    local validID = ValidID(id)
-    if not validID then return nil end
+    local validID = tonumber(id)
+    if not validID or validID <= 0 or validID ~= math.floor(validID) then return nil end
     return GetDatabaseRecord(domain, validID)
 end
-
-ForeverPrestigeData = ForeverPrestigeData or {}
-local API = ForeverPrestigeData
 
 -- The registry is intentionally domain-neutral so future systems can add
 -- achievements without changing the SavedVariables schema.
