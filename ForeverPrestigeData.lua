@@ -300,6 +300,68 @@ local function RecordCurrentZone()
     end
 end
 
+-- Recover spell IDs already known by the character. Cast events alone cannot
+-- reconstruct spells learned or used before this tracker was installed.
+local function SpellIDFromBookSlot(slot)
+    if type(GetSpellBookItemInfo) == "function" then
+        local ok, _, spellID = pcall(GetSpellBookItemInfo, slot, BOOKTYPE_SPELL or "spell")
+        if ok then
+            spellID = ValidID(spellID)
+            if spellID then return spellID end
+        end
+    end
+
+    if type(GetSpellLink) == "function" then
+        local ok, link = pcall(GetSpellLink, slot, BOOKTYPE_SPELL or "spell")
+        if ok and type(link) == "string" then
+            return ValidID(link:match("|Hspell:(%d+)"))
+        end
+    end
+    return nil
+end
+
+local function RecordKnownSpells()
+    local seen = {}
+    local scanned = 0
+
+    local function scanSlot(slot)
+        slot = tonumber(slot)
+        if not slot or slot < 1 or slot ~= math.floor(slot) or seen[slot] then return end
+        seen[slot] = true
+        local spellID = SpellIDFromBookSlot(slot)
+        if spellID and API.RecordID("spells", spellID) then
+            scanned = scanned + 1
+        end
+    end
+
+    if type(GetNumSpellTabs) == "function" and type(GetSpellTabInfo) == "function" then
+        local ok, tabCount = pcall(GetNumSpellTabs)
+        if ok then
+            for tab = 1, tonumber(tabCount) or 0 do
+                local tabOK, _, _, offset, numSpells = pcall(GetSpellTabInfo, tab)
+                if tabOK then
+                    offset = tonumber(offset) or 0
+                    numSpells = tonumber(numSpells) or 0
+                    for slot = offset + 1, offset + numSpells do
+                        scanSlot(slot)
+                    end
+                end
+            end
+        end
+    end
+
+    -- Some client builds expose the flat spellbook count even when tab
+    -- metadata is incomplete; scanning it as a fallback also catches gaps.
+    if type(GetNumSpellBookItems) == "function" then
+        local ok, count = pcall(GetNumSpellBookItems)
+        if ok then
+            for slot = 1, tonumber(count) or 0 do scanSlot(slot) end
+        end
+    end
+
+    return scanned
+end
+
 local frame = CreateFrame("Frame")
 local registered = false
 
@@ -318,6 +380,7 @@ local function RegisterTrackingEvents()
         "ZONE_CHANGED_NEW_AREA",
         "CHAT_MSG_LOOT",
         "UNIT_SPELLCAST_SUCCEEDED",
+        "SPELLS_CHANGED",
         "BAG_UPDATE",
         "PLAYER_EQUIPMENT_CHANGED",
         "PLAYER_ENTERING_WORLD",
@@ -339,9 +402,13 @@ frame:SetScript("OnEvent", function(_, event, ...)
         if loaded == ADDON_NAME then
             RegisterTrackingEvents()
             if C_Timer and type(C_Timer.After) == "function" then
-                C_Timer.After(1, GetStore)
+                C_Timer.After(1, function()
+                    GetStore()
+                    RecordKnownSpells()
+                end)
             else
                 GetStore()
+                RecordKnownSpells()
             end
         end
         return
@@ -379,16 +446,24 @@ frame:SetScript("OnEvent", function(_, event, ...)
         if itemID then API.RecordID("items", itemID) end
 
     elseif event == "UNIT_SPELLCAST_SUCCEEDED" then
-        local unit, second, third, fourth, fifth = ...
+        local unit, spell, rank, lineID, spellID = ...
         if unit == "player" then
-            local spellID = ValidID(fifth) or ValidID(third) or ValidID(second)
+            spellID = ValidID(spellID)
+            if not spellID and type(GetSpellInfo) == "function" and spell then
+                local ok, _, _, _, _, _, resolvedID = pcall(GetSpellInfo, spell)
+                if ok then spellID = ValidID(resolvedID) end
+            end
             if spellID then API.RecordID("spells", spellID) end
         end
+
+    elseif event == "SPELLS_CHANGED" then
+        RecordKnownSpells()
 
     elseif event == "BAG_UPDATE" or event == "PLAYER_EQUIPMENT_CHANGED"
         or event == "PLAYER_ENTERING_WORLD" then
         RecordInventory()
         RecordCurrentZone()
+        if event == "PLAYER_ENTERING_WORLD" then RecordKnownSpells() end
 
     elseif event == "ZONE_CHANGED" or event == "ZONE_CHANGED_NEW_AREA" then
         RecordCurrentZone()
