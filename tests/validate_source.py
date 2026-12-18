@@ -44,9 +44,10 @@ require(
 kill_fn = source.split("local function GetKillClassification", 1)[1].split(
     "local function AreGroupMembersDead", 1
 )[0]
+kill_code = "\\n".join(line.split("--", 1)[0] for line in kill_fn.splitlines())
 require(
-    kill_fn.index("UnitIsBossMob") < kill_fn.index("UnitClassification")
-    and "KNOWN_BOSS_NAMES[normalizedName]" in kill_fn,
+    kill_code.index("if unitToken and type(UnitIsBossMob)") < kill_code.index("if unitToken and type(UnitClassification)")
+    and "KNOWN_BOSS_NAMES[normalizedName]" in kill_code,
     "boss flags and known boss names are checked before elite classification",
 )
 
