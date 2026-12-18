@@ -3987,6 +3987,8 @@ eventFrame:SetScript("OnEvent", function(self, event, ...)
     if not addonInitialized then return end
 
     if event == "PLAYER_ENTERING_WORLD" then
+        -- Reapply the persistent HUD after the player frame and world UI settle.
+        CreatePrestigeHUD()
         SyncCompletedQuests()
         return
     elseif event == "QUEST_QUERY_COMPLETE" then
