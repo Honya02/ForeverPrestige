@@ -379,3 +379,11 @@ require(
     and "function API.GetDatabaseRecord(domain, id)" in data_source,
     "NorgannonDB schema-compatible metadata enrichment is optional and never blocks addon startup",
 )
+
+
+api_init = data_source.split("function API.IsDatabaseAvailable()", 1)[0]
+require(
+    api_init.index("ForeverPrestigeData = ForeverPrestigeData or {}") < api_init.index("function API.IsDatabaseAvailable()")
+    and "local validID = tonumber(id)" in data_source,
+    "the data module initializes its public API before defining methods and validates database lookups",
+)
