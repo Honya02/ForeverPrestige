@@ -3607,7 +3607,7 @@ end
 
 local BAR_KEYS = {
     "showPrestigeXPBar", "prestigeBarX", "prestigeBarY", "prestigeBarWidth", "prestigeBarHeight", "prestigeBarScale",
-    "prestigeBarColor", "prestigeBarFillR", "prestigeBarFillG", "prestigeBarFillB", "prestigeBarBgR", "prestigeBarBgG",
+    "prestigeBarColor", "prestigeBarFillR", "prestigeBarFillG", "prestigeBarFillB", "prestigeBarFillA", "prestigeBarBgR", "prestigeBarBgG",
     "prestigeBarBgB", "prestigeBarBgA", "prestigeBarBorderR", "prestigeBarBorderG", "prestigeBarBorderB",
     "prestigeBarBorderA", "prestigeBarBorderSize", "prestigeBarHighlight", "prestigeBarAlpha", "prestigeBarFont",
     "prestigeBarFontSize", "prestigeBarOutline", "prestigeBarTextR", "prestigeBarTextG", "prestigeBarTextB",
@@ -3969,7 +3969,7 @@ end
 local PROFILE_KEYS = {
     "uiScale", "uiAlpha", "uiFontDelta", "uiAccentR", "uiAccentG", "uiAccentB", "windowW", "windowH",
     "showPrestigeXPBar", "prestigeBarX", "prestigeBarY", "prestigeBarWidth", "prestigeBarHeight", "prestigeBarScale",
-    "prestigeBarColor", "prestigeBarFillR", "prestigeBarFillG", "prestigeBarFillB", "prestigeBarBgR", "prestigeBarBgG",
+    "prestigeBarColor", "prestigeBarFillR", "prestigeBarFillG", "prestigeBarFillB", "prestigeBarFillA", "prestigeBarBgR", "prestigeBarBgG",
     "prestigeBarBgB", "prestigeBarBgA", "prestigeBarBorderR", "prestigeBarBorderG", "prestigeBarBorderB",
     "prestigeBarBorderA", "prestigeBarBorderSize", "prestigeBarHighlight", "prestigeBarAlpha", "prestigeBarFont",
     "prestigeBarFontSize", "prestigeBarOutline", "prestigeBarTextR", "prestigeBarTextG", "prestigeBarTextB",
@@ -4017,6 +4017,7 @@ local function ImportUISettings(payload)
             elseif key == "xpStackMode" and (value == "STACK" or value == "OVERLAP") then S()[key] = value; count = count + 1
             elseif key == "achievementSound" and value:match("^[%w_]+$") then S()[key] = value; count = count + 1
             elseif key == "toastPosition" and (value == "TOP" or value == "CENTER" or value == "BOTTOM") then S()[key] = value; count = count + 1
+            end
         end
     end
     return count > 0, count
