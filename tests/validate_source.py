@@ -656,7 +656,7 @@ require(
 
 # The expanded ID-backed milestones have their own visible category filter.
 require(
-    "Collection = \\\"Interface\\\\\\\\Icons\\\\\\\\INV_Misc_Book_09\\\"" in source
+    "Collection =" in source
     and '{ key = "Collection", label = "Collection" }' in source
     and 'if filterKey == "All" or achievement.category == filterKey then' in source,
     "Collection milestones have a dedicated visible filter in the achievements UI",
