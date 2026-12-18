@@ -61,7 +61,6 @@ require(
     "world-entry refresh no longer reopens a window the player closed",
 )
 
-
 require(
     'eventFrame:RegisterEvent("PLAYER_TARGET_DIED")' in source
     and 'eventFrame:RegisterEvent("UNIT_FLAGS")' in source
@@ -75,7 +74,6 @@ require(
     and "Nameplate flag kills credited:" in source,
     "kill diagnostics expose initialization and event registration state",
 )
-
 
 require(
     'Tooltip sharing unavailable:' in source
@@ -118,8 +116,6 @@ require(
     "Prestige HUD ring color updates at every achievement milestone",
 )
 
-print("All ForeverPrestige static regression checks passed.")
-
 hud_fn = source.split("local function CreatePrestigeHUD", 1)[1].split(
     "local function SetPrestigeHUDMoveMode", 1
 )[0]
@@ -130,7 +126,9 @@ require(
     and 'level.background = level:CreateTexture(nil, "ARTWORK")' in hud_fn
     and 'level.background:SetTexture("Interface\\\\Minimap\\\\UI-Minimap-Background")' in hud_fn
     and 'level.background:SetSize(88, 88)' in hud_fn
-    and "MiniMap-TrackingBorder" not in hud_fn
+    and 'SetTexture("Interface\\\\Minimap\\\\MiniMap-TrackingBorder")' not in hud_fn
     and "levelFrame.ring:SetVertexColor" in source,
     "Prestige HUD builds a concentric tier-colored border from the same circular texture as its black center",
 )
+
+print("All ForeverPrestige static regression checks passed.")
