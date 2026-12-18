@@ -209,3 +209,30 @@ require(
     "Move/Lock never rebuilds an existing HUD widget and overwrite its live dragged position",
 )
 
+
+
+# Questing achievements intentionally use only the unique completed Quest ID set.
+quest_defs = source.split("-- QUESTING", 1)[1].split("-- PRESTIGE", 1)[0]
+quest_targets = [1, 10, 25, 50, 100, 250, 500, 750, 1000, 1500, 2000, 3000, 3500, 4000, 5000, 6000]
+import re
+actual_targets = [int(value) for value in re.findall(r'target = (\\d+),', quest_defs)]
+require(
+    sorted(actual_targets) == sorted(quest_targets),
+    "Questing milestone achievements have one non-overlapping set of 16 unique-quest thresholds",
+)
+require(
+    all('stat = "completedQuests"' in block for block in re.findall(r'\\{\\s*id = "QUEST_[^}]+\\}', quest_defs, re.S)),
+    "every Questing milestone uses the unique completed-quest counter",
+)
+register_quest_fn = source.split("local function RegisterQuest", 1)[1].split("-- KILL XP SYSTEM", 1)[0]
+require(
+    "questID = tonumber(questID)" in register_quest_fn
+    and "questID ~= math.floor(questID)" in register_quest_fn,
+    "quest turn-in tracking rejects missing, non-numeric, non-positive and fractional Quest IDs",
+)
+import_quests_fn = source.split("local function ImportCompletedQuests", 1)[1].split("local function SyncCompletedQuests", 1)[0]
+require(
+    'type(questID) == "number"' in import_quests_fn
+    and "questID == math.floor(questID)" in import_quests_fn,
+    "historical quest synchronization accepts only positive integer Quest IDs returned by the client",
+)

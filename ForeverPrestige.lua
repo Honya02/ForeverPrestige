@@ -115,6 +115,86 @@ local ACHIEVEMENTS = {
         reward = 1000000,
     },
 
+    -- Additional Questing milestones. Progress is based exclusively on the
+    -- unique numeric Quest IDs reported by WoW Forever's quest APIs/events.
+    {
+        id = "QUEST_10",
+        icon = "Interface\\\\Icons\\\\INV_Scroll_02",
+        category = "Questing",
+        name = "A Helping Hand",
+        description = "Complete 10 unique quests.",
+        type = "stat",
+        stat = "completedQuests",
+        target = 10,
+        reward = 15000,
+    },
+    {
+        id = "QUEST_25",
+        icon = "Interface\\\\Icons\\\\INV_Misc_Map_01",
+        category = "Questing",
+        name = "Local Hero",
+        description = "Complete 25 unique quests.",
+        type = "stat",
+        stat = "completedQuests",
+        target = 25,
+        reward = 20000,
+    },
+    {
+        id = "QUEST_50",
+        icon = "Interface\\\\Icons\\\\INV_Misc_Book_09",
+        category = "Questing",
+        name = "Quest Apprentice",
+        description = "Complete 50 unique quests.",
+        type = "stat",
+        stat = "completedQuests",
+        target = 50,
+        reward = 25000,
+    },
+    {
+        id = "QUEST_750",
+        icon = "Interface\\\\Icons\\\\Achievement_Quests_Completed_08",
+        category = "Questing",
+        name = "Veteran Questmaster",
+        description = "Complete 750 unique quests.",
+        type = "stat",
+        stat = "completedQuests",
+        target = 750,
+        reward = 150000,
+    },
+    {
+        id = "QUEST_1500",
+        icon = "Interface\\\\Icons\\\\Achievement_Quests_Completed_07",
+        category = "Questing",
+        name = "Hero of Azeroth",
+        description = "Complete 1,500 unique quests.",
+        type = "stat",
+        stat = "completedQuests",
+        target = 1500,
+        reward = 250000,
+    },
+    {
+        id = "QUEST_3000",
+        icon = "Interface\\\\Icons\\\\INV_Misc_Book_07",
+        category = "Questing",
+        name = "Legendary Adventurer",
+        description = "Complete 3,000 unique quests.",
+        type = "stat",
+        stat = "completedQuests",
+        target = 3000,
+        reward = 500000,
+    },
+    {
+        id = "QUEST_4000",
+        icon = "Interface\\\\Icons\\\\INV_Misc_Book_11",
+        category = "Questing",
+        name = "Eternal Wanderer",
+        description = "Complete 4,000 unique quests.",
+        type = "stat",
+        stat = "completedQuests",
+        target = 4000,
+        reward = 650000,
+    },
+
     -- PRESTIGE
     {
         id = "PRESTIGE_1",
@@ -2091,7 +2171,8 @@ local function ImportCompletedQuests(profile, completedIDs)
             questID = tonumber(value)
         end
 
-        if questID and questID > 0 then
+        if type(questID) == "number" and questID > 0
+            and questID == math.floor(questID) then
             local questKey = tostring(questID)
             if not profile.completedQuestIDs[questKey] then
                 profile.completedQuestIDs[questKey] = true
@@ -2151,7 +2232,10 @@ local function SyncCompletedQuests()
 end
 
 local function RegisterQuest(profile, questID, questXP)
-    if not questID then
+    -- Only real, positive integer Quest IDs from the Forever client are valid.
+    -- Never create progress from names, nil values, fractions, or placeholders.
+    questID = tonumber(questID)
+    if not questID or questID <= 0 or questID ~= math.floor(questID) then
         return false
     end
 
