@@ -36,6 +36,62 @@ local function ValidID(value)
     return id
 end
 
+local STAT_BY_DOMAIN = {
+    creatures = "dataUniqueCreatures",
+    bosses = "dataUniqueBosses",
+    items = "dataUniqueItems",
+    spells = "dataUniqueSpells",
+    zones = "dataUniqueZones",
+    instances = "dataUniqueInstances",
+}
+
+local ACHIEVEMENT_MILESTONES = {
+    { domain = "creatures", targets = { 25, 100, 250, 500, 1000 } },
+    { domain = "bosses", targets = { 1, 5, 10, 25, 50 } },
+    { domain = "items", targets = { 10, 50, 100, 250, 500 } },
+    { domain = "spells", targets = { 10, 50, 100, 250 } },
+    { domain = "zones", targets = { 5, 10, 25, 50 } },
+    { domain = "instances", targets = { 1, 5, 10, 25 } },
+}
+
+local function SyncStats(store)
+    if type(ForeverPrestigeDB) ~= "table" then return end
+    ForeverPrestigeDB.stats = ForeverPrestigeDB.stats or {}
+    for domain, stat in pairs(STAT_BY_DOMAIN) do
+        ForeverPrestigeDB.stats[stat] = tonumber(store.counts[domain]) or 0
+    end
+end
+
+function API.AttachAchievements(achievementList)
+    if type(achievementList) ~= "table" then return 0 end
+    local added = 0
+    for _, group in ipairs(ACHIEVEMENT_MILESTONES) do
+        local stat = STAT_BY_DOMAIN[group.domain]
+        for _, target in ipairs(group.targets) do
+            local id = "DATA_" .. string.upper(group.domain) .. "_" .. target
+            local exists = false
+            for _, current in ipairs(achievementList) do
+                if current.id == id then exists = true break end
+            end
+            if not exists then
+                achievementList[#achievementList + 1] = {
+                    id = id,
+                    icon = "Interface\\\\Icons\\\\Achievement_General",
+                    category = "Collection",
+                    name = "Cataloguer: " .. string.upper(group.domain) .. " " .. target,
+                    description = "Discover " .. target .. " unique " .. group.domain .. " IDs.",
+                    type = "stat",
+                    stat = stat,
+                    target = target,
+                    reward = math.max(1000, target * 100),
+                }
+                added = added + 1
+            end
+        end
+    end
+    return added
+end
+
 local function GetStore()
     if type(ForeverPrestigeDB) ~= "table" then return nil end
     ForeverPrestigeDB.dataTracking = ForeverPrestigeDB.dataTracking or {}
@@ -50,6 +106,7 @@ local function GetStore()
         store.ids[domain] = store.ids[domain] or {}
         store.counts[domain] = tonumber(store.counts[domain]) or 0
     end
+    SyncStats(store)
     return store
 end
 
@@ -78,6 +135,10 @@ function API.RecordID(domain, value, metadata)
         if next(safe) then store.metadata[domain .. ":" .. key] = safe end
     end
     store.lastUpdated = time and time() or 0
+    SyncStats(store)
+    if type(CheckAchievements) == "function" and type(ForeverPrestigeDB) == "table" then
+        pcall(CheckAchievements, ForeverPrestigeDB)
+    end
     return true
 end
 
