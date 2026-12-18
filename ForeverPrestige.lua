@@ -1517,126 +1517,181 @@ end
 -- QUEST TRACKING
 -- =========================================================
 
+local QUEST_REWARD_XP_CACHE = {}
+
+local function CaptureQuestRewardXP()
+    -- QUEST_COMPLETE fires while the reward dialog is still open. Capture the
+    -- unscaled base reward now; after QUEST_TURNED_IN the quest is no longer
+    -- selected and the reward API may return zero.
+    if type(GetQuestID) ~= "function" or type(GetQuestLogRewardXP) ~= "function" then
+        return
+    end
+
+    local idOK, questID = pcall(GetQuestID)
+    if not idOK or type(questID) ~= "number" or questID <= 0 then return end
+
+    -- The API returns totalXP first and unmodified baseXP second.
+    local xpOK, totalXP, baseXP = pcall(GetQuestLogRewardXP, questID)
+    if not xpOK then return end
+
+    baseXP = tonumber(baseXP) or 0
+    totalXP = tonumber(totalXP) or 0
+    local rewardXP = baseXP > 0 and baseXP or totalXP
+    if rewardXP > 0 then
+        QUEST_REWARD_XP_CACHE[questID] = math.floor(rewardXP)
+    end
+end
+
 local function GetQuestPrestigeXP(questID, eventXP)
+    local cachedXP = QUEST_REWARD_XP_CACHE[questID]
+    QUEST_REWARD_XP_CACHE[questID] = nil
+    if cachedXP and cachedXP > 0 then
+        return math.floor(cachedXP)
+    end
+
+    -- QUEST_TURNED_IN supplies the exact quest XP reward when the client
+    -- exposes it. Never guess or substitute a multiplied character XP value.
     local awardedXP = tonumber(eventXP) or 0
     if awardedXP > 0 then return math.floor(awardedXP) end
-
-    -- At level 60 the event's awarded XP is commonly zero. Ask the quest
-    -- reward API for its base reward as a fallback (second return value).
-    if GetQuestLogRewardXP then
-        local ok, totalXP, baseXP = pcall(GetQuestLogRewardXP, questID)
-        if ok then
-            baseXP = tonumber(baseXP) or 0
-            totalXP = tonumber(totalXP) or 0
-            if baseXP > 0 then return math.floor(baseXP) end
-            if totalXP > 0 then return math.floor(totalXP) end
-        end
-    end
     return 0
 end
 
 local LEGACY_DUNGEON_CRITERIA_LOOKUP = {}
 
-local function ImportNativeLegacyAchievements()
-    if not ForeverPrestigeAccountDB then return end
-    if type(GetCategoryList) ~= "function" or type(GetCategoryNumAchievements) ~= "function"
+local function AddNativeAchievementByID(achievementID, forceCompleted)
+    if type(achievementID) ~= "number" or achievementID <= 0
         or type(GetAchievementInfo) ~= "function" then
-        Print("Legacy import unavailable: native achievement API not exposed by this client.")
-        return
+        return false
     end
 
-    local ok, categories = pcall(GetCategoryList)
-    if not ok or type(categories) ~= "table" then
-        Print("Legacy import waiting for the native achievement list.")
-        return
+    -- WoW Forever exposes GetAchievementInfo(categoryID, index) as a
+    -- no-return overload. Metadata must be queried with the achievement ID.
+    local infoOK, nativeID, achievementName, points, completed,
+        month, day, year, description, flags, icon, rewardText,
+        isGuild, wasEarnedByMe, earnedBy, isStatistic =
+        pcall(GetAchievementInfo, achievementID)
+
+    if not infoOK or nativeID ~= achievementID then return false end
+
+    local key = tostring(achievementID)
+    local meta = ForeverPrestigeAccountDB.legacyAchievementMeta[key] or {}
+    meta.name = type(achievementName) == "string" and achievementName
+        or ("Legacy Challenge " .. key)
+    if type(icon) == "number" and icon > 0 then
+        meta.icon = icon
+    elseif type(icon) == "string" and icon ~= "" then
+        meta.icon = icon
     end
+    if type(meta.icon) ~= "number"
+        and (type(meta.icon) ~= "string" or meta.icon == "") then
+        meta.icon = "Interface\\Icons\\Achievement_General"
+    end
+    meta.description = type(description) == "string" and description
+        or "Complete this native WoW Forever Legacy challenge."
+    meta.category = "Legacy"
+
+    if type(GetAchievementCategory) == "function" then
+        local categoryOK, categoryID = pcall(GetAchievementCategory, achievementID)
+        if categoryOK and type(categoryID) == "number"
+            and type(GetCategoryInfo) == "function" then
+            local nameOK, categoryName = pcall(GetCategoryInfo, categoryID)
+            if nameOK and type(categoryName) == "string" and categoryName ~= "" then
+                meta.nativeCategory = categoryName
+            end
+        end
+    end
+
+    local earned = forceCompleted == true
+        or completed == true
+        or wasEarnedByMe == true
+        or meta.completed == true
+    meta.completed = earned
+    ForeverPrestigeAccountDB.legacyAchievementMeta[key] = meta
+
+    if earned then
+        ForeverPrestigeAccountDB.legacyAchievementIDs[key] = true
+    end
+
+    if earned and not isStatistic then
+        local definitionID = "LEGACY_NATIVE_" .. key
+        local exists = false
+        for _, definition in ipairs(ACHIEVEMENTS) do
+            if definition.id == definitionID then
+                exists = true
+                break
+            end
+        end
+        if not exists then
+            ACHIEVEMENTS[#ACHIEVEMENTS + 1] = {
+                id = definitionID,
+                icon = meta.icon,
+                category = "Legacy",
+                name = meta.name,
+                description = meta.description,
+                type = "accountFlag",
+                nativeAchievementID = achievementID,
+                target = 1,
+                reward = math.max(10000, math.min(50000,
+                    (tonumber(points) or 1) * 10000)),
+            }
+        end
+    end
+    return earned
+end
+
+local function ImportNativeLegacyAchievements(earnedAchievementID)
+    if not ForeverPrestigeAccountDB then return end
 
     local imported = 0
-    local seen = {}
-    for _, categoryID in ipairs(categories) do
-        local countOK, count = pcall(GetCategoryNumAchievements, categoryID, true)
-        if countOK and type(count) == "number" then
-            for index = 1, count do
-                local infoOK, achievementID, achievementName, points, completed,
-                    month, day, year, description, flags, icon, rewardText,
-                    isGuild, wasEarnedByMe, earnedBy, isStatistic =
-                    pcall(GetAchievementInfo, categoryID, index)
-                if infoOK and type(achievementID) == "number" and not seen[achievementID] then
-                    seen[achievementID] = true
-                    local key = tostring(achievementID)
-                    local meta = ForeverPrestigeAccountDB.legacyAchievementMeta[key] or {}
-                    meta.name = type(achievementName) == "string" and achievementName or ("Legacy Challenge " .. key)
-                            if type(icon) == "number" and icon > 0 then
-                        meta.icon = icon
-                    elseif type(icon) == "string" and icon ~= "" then
-                        meta.icon = icon
-                    end
-                    if type(meta.icon) ~= "number" and (type(meta.icon) ~= "string" or meta.icon == "") then
-                        meta.icon = "Interface\\Icons\\Achievement_General"
-                    end
-                    meta.description = type(description) == "string" and description or "Complete this native WoW Forever Legacy challenge."
-                    meta.category = "Legacy"
-                    if type(GetCategoryInfo) == "function" then
-                        local categoryOK, categoryName = pcall(GetCategoryInfo, categoryID)
-                        if categoryOK and type(categoryName) == "string" and categoryName ~= "" then
-                            meta.nativeCategory = categoryName
-                        end
-                    end
-                    meta.completed = meta.completed or completed == true
-                    ForeverPrestigeAccountDB.legacyAchievementMeta[key] = meta
+    if type(earnedAchievementID) == "number" then
+        if AddNativeAchievementByID(earnedAchievementID, true) then
+            imported = 1
+        end
+    end
 
-                    if completed and not ForeverPrestigeAccountDB.legacyAchievementIDs[key] then
-                        ForeverPrestigeAccountDB.legacyAchievementIDs[key] = true
-                        imported = imported + 1
-                    end
-
-                    if not isStatistic then
-                        local definitionID = "LEGACY_NATIVE_" .. key
-                        local exists = false
-                        for _, definition in ipairs(ACHIEVEMENTS) do
-                            if definition.id == definitionID then exists = true break end
-                        end
-                        if not exists then
-                            ACHIEVEMENTS[#ACHIEVEMENTS + 1] = {
-                                id = definitionID,
-                                icon = meta.icon or "Interface/Icons/Achievement_General",
-                                category = meta.category,
-                                name = meta.name,
-                                description = meta.description,
-                                type = "accountFlag",
-                                nativeAchievementID = achievementID,
-                                target = 1,
-                                reward = math.max(10000, math.min(50000, (tonumber(points) or 1) * 10000)),
-                            }
-                        end
-                    end
-                end
+    -- Rebuild definitions for native achievements already imported by an
+    -- earlier addon version. The current public API does not expose a way to
+    -- enumerate IDs through GetAchievementInfo(categoryID, index).
+    for key, earned in pairs(ForeverPrestigeAccountDB.legacyAchievementIDs) do
+        if earned then
+            local achievementID = tonumber(key)
+            if achievementID and achievementID ~= earnedAchievementID then
+                AddNativeAchievementByID(achievementID, true)
             end
         end
     end
 
     local total = 0
-    for _ in pairs(ForeverPrestigeAccountDB.legacyAchievementIDs) do total = total + 1 end
+    for _ in pairs(ForeverPrestigeAccountDB.legacyAchievementIDs) do
+        total = total + 1
+    end
     ForeverPrestigeAccountDB.legacyAchievements = total
 
     -- WoW Forever's three native Spelunker achievements expose each dungeon
-    -- wing as a criterion. Mirror those criteria as individual account-wide
-    -- achievements, so past clears are imported and future clears sync too.
+    -- wing as a criterion. Their IDs are known, so their criteria can be
+    -- imported directly without relying on the unsupported category/index
+    -- GetAchievementInfo overload.
     local spelunkerIDs = { 62031, 62032, 62033 }
     for _, achievementID in ipairs(spelunkerIDs) do
         local parentIcon
         if type(GetAchievementInfo) == "function" then
-            local parentOK, _, _, _, _, _, _, _, _, _, nativeIcon = pcall(GetAchievementInfo, achievementID)
+            local parentOK, parentID, parentName, parentPoints, parentCompleted,
+                parentMonth, parentDay, parentYear, parentDescription,
+                parentFlags, nativeIcon =
+                pcall(GetAchievementInfo, achievementID)
             if parentOK and (type(nativeIcon) == "string" or type(nativeIcon) == "number") then
                 parentIcon = nativeIcon
             end
         end
+
         if type(GetAchievementNumCriteria) == "function"
             and type(GetAchievementCriteriaInfo) == "function" then
             local criteriaOK, criteriaCount = pcall(GetAchievementNumCriteria, achievementID)
             if criteriaOK and type(criteriaCount) == "number" then
                 for index = 1, criteriaCount do
-                    local infoOK, criteriaName, _, completed, quantity, required, _, _, _, _, criteriaID =
+                    local infoOK, criteriaName, criteriaType, completed,
+                        quantity, required, charName, flags, assetID,
+                        quantityString, criteriaID =
                         pcall(GetAchievementCriteriaInfo, achievementID, index)
                     if infoOK and type(criteriaName) == "string" and criteriaName ~= "" then
                         local key = tostring(criteriaID or (achievementID .. "_" .. index))
@@ -1652,7 +1707,10 @@ local function ImportNativeLegacyAchievements()
                         local definitionID = "LEGACY_DUNGEON_" .. key
                         local exists = false
                         for _, definition in ipairs(ACHIEVEMENTS) do
-                            if definition.id == definitionID then exists = true break end
+                            if definition.id == definitionID then
+                                exists = true
+                                break
+                            end
                         end
                         if not exists then
                             ACHIEVEMENTS[#ACHIEVEMENTS + 1] = {
@@ -1660,7 +1718,8 @@ local function ImportNativeLegacyAchievements()
                                 icon = parentIcon or "Interface/Icons/Achievement_Dungeon",
                                 category = "Dungeons & Raids",
                                 name = criteriaName,
-                                description = "Complete " .. criteriaName .. " (native WoW Forever Legacy challenge).",
+                                description = "Complete " .. criteriaName
+                                    .. " (native WoW Forever Legacy challenge).",
                                 type = "accountFlag",
                                 criterionID = key,
                                 target = 1,
@@ -1680,10 +1739,8 @@ local function ImportNativeLegacyAchievements()
     ForeverPrestigeAccountDB.legacyDungeonCriteriaCount = dungeonCriteriaCount
 
     if imported > 0 then
-        Print("Imported " .. imported .. " previously completed native achievements.")
+        Print("Imported a newly earned native achievement.")
     end
-    -- Synchronize account-wide unlocks to this character without re-paying
-    -- achievements already claimed by another character.
     CheckAchievements(ForeverPrestigeDB)
 end
 
@@ -2009,26 +2066,44 @@ local function GetNameplateNameForGUID(targetGUID)
 end
 
 local function GetKillClassification(targetGUID)
-    -- A GUID may no longer resolve after death. Default to a normal mob so
-    -- the kill is still credited; use a live token only to refine the reward.
-    if type(UnitTokenFromGUID) == "function"
-        and type(UnitGUID) == "function"
-        and type(UnitClassification) == "function" then
-        local ok, classification, unitToken = pcall(function()
-            local token = UnitTokenFromGUID(targetGUID)
-            if not token or UnitGUID(token) ~= targetGUID then
-                return nil, nil
+    -- Resolve the live unit before asking for boss/classification metadata.
+    -- UnitClassification alone reports many dungeon bosses as ordinary elite.
+    local unitToken
+    if type(UnitTokenFromGUID) == "function" and type(UnitGUID) == "function" then
+        local tokenOK, token = pcall(UnitTokenFromGUID, targetGUID)
+        if tokenOK and type(token) == "string" then
+            local guidOK, resolvedGUID = pcall(UnitGUID, token)
+            if guidOK and not IsSecretValue(resolvedGUID)
+                and resolvedGUID == targetGUID then
+                unitToken = token
             end
-            return UnitClassification(token), token
-        end)
+        end
+    end
 
-        if ok and not IsSecretValue(classification)
+    local creatureName = GetReadableUnitName(unitToken)
+        or GetNameplateNameForGUID(targetGUID)
+    local normalizedName = NormalizeCreatureName(creatureName)
+    if IsActiveEncounterBoss(creatureName)
+        or (normalizedName and KNOWN_BOSS_NAMES[normalizedName]) then
+        return "worldboss", unitToken
+    end
+
+    if unitToken and type(UnitIsBossMob) == "function" then
+        local bossOK, isBoss = pcall(UnitIsBossMob, unitToken)
+        if bossOK and not IsSecretValue(isBoss) and isBoss == true then
+            return "worldboss", unitToken
+        end
+    end
+
+    if unitToken and type(UnitClassification) == "function" then
+        local classOK, classification = pcall(UnitClassification, unitToken)
+        if classOK and not IsSecretValue(classification)
             and type(classification) == "string" then
             return classification, unitToken
         end
     end
 
-    return "normal", nil
+    return "normal", unitToken
 end
 
 -- Returns true/false only when every current group member can be checked.
@@ -3982,6 +4057,7 @@ end
 local eventFrame = CreateFrame("Frame")
 eventFrame:RegisterEvent("PLAYER_LOGIN")
 eventFrame:RegisterEvent("PLAYER_ENTERING_WORLD")
+eventFrame:RegisterEvent("QUEST_COMPLETE")
 eventFrame:RegisterEvent("QUEST_TURNED_IN")
 eventFrame:RegisterEvent("PARTY_KILL")
 eventFrame:RegisterEvent("UNIT_DIED")
@@ -4071,7 +4147,6 @@ local function HandleWorldEntry()
     if addonInitialized then
         local ok, err = pcall(function()
             CreatePrestigeHUD()
-            OpenPrestigeUI()
             SyncCompletedQuests()
         end)
         if not ok then
@@ -4109,7 +4184,13 @@ eventFrame:SetScript("OnEvent", function(self, event, ...)
 
     if not addonInitialized then return end
 
-    if event == "RECEIVED_ACHIEVEMENT_LIST" or event == "ACHIEVEMENT_EARNED" then
+    if event == "ACHIEVEMENT_EARNED" then
+        local achievementID = ...
+        ImportNativeLegacyAchievements(achievementID)
+        return
+    elseif event == "RECEIVED_ACHIEVEMENT_LIST" then
+        -- The client event carries no achievement IDs. Refresh known imports
+        -- and the fixed Spelunker criteria; new IDs arrive via ACHIEVEMENT_EARNED.
         ImportNativeLegacyAchievements()
         return
     elseif event == "CRITERIA_COMPLETE" then
@@ -4186,6 +4267,12 @@ eventFrame:SetScript("OnEvent", function(self, event, ...)
             CacheNameplateName("mouseover")
             CacheNameplateName("focus")
         end
+
+    elseif event == "QUEST_COMPLETE" then
+        if UnitLevel("player") >= 60 then
+            CaptureQuestRewardXP()
+        end
+        return
 
     elseif event == "QUEST_TURNED_IN" then
         if UnitLevel("player") < 60 then
