@@ -3507,7 +3507,21 @@ local function OpenPrestigeUI()
                     if type(achievementIcon) == "string" and achievementIcon == "" then
                         achievementIcon = nil
                     end
-                    row.icon:SetTexture(achievementIcon or "Interface\\Icons\\Achievement_General")
+                    -- Achievement art paths are not consistently shipped by the Forever client.
+                    -- Use known Classic icon assets instead of leaving a blank square.
+                    if type(achievementIcon) == "string"
+                        and achievementIcon:find("Interface\\\\Icons\\\\Achievement_", 1, true) then
+                        local categoryIcons = {
+                            Questing = "Interface\\\\Icons\\\\INV_Misc_Note_01",
+                            Prestige = "Interface\\\\Icons\\\\INV_Misc_Coin_01",
+                            Combat = "Interface\\\\Icons\\\\Ability_MeleeDamage",
+                            Exploration = "Interface\\\\Icons\\\\INV_Misc_Map_01",
+                            Legacy = "Interface\\\\Icons\\\\INV_Misc_Book_09",
+                            ["Dungeons & Raids"] = "Interface\\\\Icons\\\\INV_Misc_Key_03",
+                        }
+                        achievementIcon = categoryIcons[achievement.category] or "Interface\\\\Icons\\\\INV_Misc_Note_01"
+                    end
+                    row.icon:SetTexture(achievementIcon or "Interface\\\\Icons\\\\INV_Misc_Note_01")
                     row.name:SetText((done and "|cff70d080✓|r " or "") .. achievement.name)
                     row.description:SetText(achievement.description)
                     if done then
