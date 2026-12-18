@@ -3,6 +3,7 @@ local ADDON_NAME = "ForeverPrestige"
 ForeverPrestigeDB = ForeverPrestigeDB or {}
 
 local PREFIX = "|cffd4a84bForeverPrestige|r "
+local MAX_PRESTIGE_LEVEL = 1500
 
 local function Print(message)
     DEFAULT_CHAT_FRAME:AddMessage(PREFIX .. tostring(message))
@@ -24,7 +25,7 @@ local ACHIEVEMENTS = {
         type = "stat",
         stat = "completedQuests",
         target = 1,
-        reward = 10000,
+        reward = 1000,
     },
     {
         id = "QUEST_100",
@@ -35,7 +36,7 @@ local ACHIEVEMENTS = {
         type = "stat",
         stat = "completedQuests",
         target = 100,
-        reward = 25000,
+        reward = 2500,
     },
     {
         id = "QUEST_250",
@@ -46,7 +47,7 @@ local ACHIEVEMENTS = {
         type = "stat",
         stat = "completedQuests",
         target = 250,
-        reward = 50000,
+        reward = 5000,
     },
     {
         id = "QUEST_500",
@@ -57,7 +58,7 @@ local ACHIEVEMENTS = {
         type = "stat",
         stat = "completedQuests",
         target = 500,
-        reward = 100000,
+        reward = 10000,
     },
     {
         id = "QUEST_1000",
@@ -68,7 +69,7 @@ local ACHIEVEMENTS = {
         type = "stat",
         stat = "completedQuests",
         target = 1000,
-        reward = 200000,
+        reward = 20000,
     },
     {
         id = "QUEST_2000",
@@ -79,7 +80,7 @@ local ACHIEVEMENTS = {
         type = "stat",
         stat = "completedQuests",
         target = 2000,
-        reward = 350000,
+        reward = 35000,
     },
     {
         id = "QUEST_3500",
@@ -90,7 +91,7 @@ local ACHIEVEMENTS = {
         type = "stat",
         stat = "completedQuests",
         target = 3500,
-        reward = 500000,
+        reward = 50000,
     },
     {
         id = "QUEST_5000",
@@ -101,7 +102,7 @@ local ACHIEVEMENTS = {
         type = "stat",
         stat = "completedQuests",
         target = 5000,
-        reward = 750000,
+        reward = 75000,
     },
     {
         id = "QUEST_6000",
@@ -112,9 +113,10 @@ local ACHIEVEMENTS = {
         type = "stat",
         stat = "completedQuests",
         target = 6000,
-        reward = 1000000,
+        reward = 100000,
     },
 
+    -- PRESTIGE
     -- PRESTIGE
     {
         id = "PRESTIGE_1",
@@ -124,7 +126,7 @@ local ACHIEVEMENTS = {
         description = "Reach Prestige 1.",
         type = "prestige",
         target = 1,
-        reward = 25000,
+        reward = 2500,
     },
     {
         id = "PRESTIGE_10",
@@ -134,7 +136,7 @@ local ACHIEVEMENTS = {
         description = "Reach Prestige 10.",
         type = "prestige",
         target = 10,
-        reward = 50000,
+        reward = 5000,
     },
     {
         id = "PRESTIGE_50",
@@ -144,7 +146,7 @@ local ACHIEVEMENTS = {
         description = "Reach Prestige 50.",
         type = "prestige",
         target = 50,
-        reward = 100000,
+        reward = 10000,
     },
     {
         id = "PRESTIGE_100",
@@ -154,47 +156,67 @@ local ACHIEVEMENTS = {
         description = "Reach Prestige 100.",
         type = "prestige",
         target = 100,
-        reward = 200000,
+        reward = 15000,
+    },
+    {
+        id = "PRESTIGE_250",
+        icon = "Interface\\Icons\\Achievement_Level_50",
+        category = "Prestige",
+        name = "Prestige Elite",
+        description = "Reach Prestige 250.",
+        type = "prestige",
+        target = 250,
+        reward = 25000,
     },
     {
         id = "PRESTIGE_500",
-        icon = "Interface\\Icons\\Achievement_Level_50",
+        icon = "Interface\\Icons\\Achievement_Level_60",
         category = "Prestige",
         name = "Prestige Master",
         description = "Reach Prestige 500.",
         type = "prestige",
         target = 500,
-        reward = 500000,
+        reward = 40000,
+    },
+    {
+        id = "PRESTIGE_750",
+        icon = "Interface\\Icons\\Achievement_Leader",
+        category = "Prestige",
+        name = "Prestige Grandmaster",
+        description = "Reach Prestige 750.",
+        type = "prestige",
+        target = 750,
+        reward = 50000,
     },
     {
         id = "PRESTIGE_1000",
-        icon = "Interface\\Icons\\Achievement_Level_60",
+        icon = "Interface\\Icons\\Achievement_Level_70",
         category = "Prestige",
         name = "Prestige Legend",
         description = "Reach Prestige 1,000.",
         type = "prestige",
         target = 1000,
-        reward = 1000000,
+        reward = 60000,
     },
     {
-        id = "PRESTIGE_2500",
-        icon = "Interface\\Icons\\Achievement_Level_70",
+        id = "PRESTIGE_1250",
+        icon = "Interface\\Icons\\Achievement_Arena_2v2_7",
         category = "Prestige",
-        name = "Eternal",
-        description = "Reach Prestige 2,500.",
+        name = "Prestige Mythic",
+        description = "Reach Prestige 1,250.",
         type = "prestige",
-        target = 2500,
-        reward = 2500000,
+        target = 1250,
+        reward = 70000,
     },
     {
-        id = "PRESTIGE_5000",
+        id = "PRESTIGE_1500",
         icon = "Interface\\Icons\\Achievement_Leader",
         category = "Prestige",
-        name = "Beyond Eternity",
-        description = "Reach Prestige 5,000.",
+        name = "Prestige Ascendant",
+        description = "Reach Prestige 1,500.",
         type = "prestige",
-        target = 5000,
-        reward = 5000000,
+        target = 1500,
+        reward = 80000,
     },
     {
         id = "KILLS_100",
@@ -205,7 +227,7 @@ local ACHIEVEMENTS = {
         type = "stat",
         stat = "kills",
         target = 100,
-        reward = 10000,
+        reward = 1000,
     },
     {
         id = "KILLS_500",
@@ -216,7 +238,7 @@ local ACHIEVEMENTS = {
         type = "stat",
         stat = "kills",
         target = 500,
-        reward = 25000,
+        reward = 2500,
     },
     {
         id = "KILLS_1000",
@@ -227,7 +249,7 @@ local ACHIEVEMENTS = {
         type = "stat",
         stat = "kills",
         target = 1000,
-        reward = 50000,
+        reward = 5000,
     },
     {
         id = "KILLS_2500",
@@ -238,7 +260,7 @@ local ACHIEVEMENTS = {
         type = "stat",
         stat = "kills",
         target = 2500,
-        reward = 100000,
+        reward = 10000,
     },
     {
         id = "KILLS_5000",
@@ -249,7 +271,7 @@ local ACHIEVEMENTS = {
         type = "stat",
         stat = "kills",
         target = 5000,
-        reward = 200000,
+        reward = 20000,
     },
     {
         id = "NORMALKILLS_100",
@@ -260,7 +282,7 @@ local ACHIEVEMENTS = {
         type = "stat",
         stat = "normalKills",
         target = 100,
-        reward = 10000,
+        reward = 1000,
     },
     {
         id = "NORMALKILLS_500",
@@ -271,7 +293,7 @@ local ACHIEVEMENTS = {
         type = "stat",
         stat = "normalKills",
         target = 500,
-        reward = 25000,
+        reward = 2500,
     },
     {
         id = "NORMALKILLS_1000",
@@ -282,7 +304,7 @@ local ACHIEVEMENTS = {
         type = "stat",
         stat = "normalKills",
         target = 1000,
-        reward = 50000,
+        reward = 5000,
     },
     {
         id = "ELITEKILLS_25",
@@ -293,7 +315,7 @@ local ACHIEVEMENTS = {
         type = "stat",
         stat = "eliteKills",
         target = 25,
-        reward = 15000,
+        reward = 1500,
     },
     {
         id = "ELITEKILLS_100",
@@ -304,7 +326,7 @@ local ACHIEVEMENTS = {
         type = "stat",
         stat = "eliteKills",
         target = 100,
-        reward = 40000,
+        reward = 4000,
     },
     {
         id = "ELITEKILLS_250",
@@ -315,7 +337,7 @@ local ACHIEVEMENTS = {
         type = "stat",
         stat = "eliteKills",
         target = 250,
-        reward = 90000,
+        reward = 9000,
     },
     {
         id = "RAREKILLS_10",
@@ -326,7 +348,7 @@ local ACHIEVEMENTS = {
         type = "stat",
         stat = "rareKills",
         target = 10,
-        reward = 20000,
+        reward = 2000,
     },
     {
         id = "RAREKILLS_50",
@@ -337,7 +359,7 @@ local ACHIEVEMENTS = {
         type = "stat",
         stat = "rareKills",
         target = 50,
-        reward = 60000,
+        reward = 6000,
     },
     {
         id = "RAREKILLS_100",
@@ -348,7 +370,7 @@ local ACHIEVEMENTS = {
         type = "stat",
         stat = "rareKills",
         target = 100,
-        reward = 125000,
+        reward = 12500,
     },
     {
         id = "RAREELITEKILLS_5",
@@ -359,7 +381,7 @@ local ACHIEVEMENTS = {
         type = "stat",
         stat = "rareEliteKills",
         target = 5,
-        reward = 25000,
+        reward = 2500,
     },
     {
         id = "RAREELITEKILLS_25",
@@ -370,7 +392,7 @@ local ACHIEVEMENTS = {
         type = "stat",
         stat = "rareEliteKills",
         target = 25,
-        reward = 75000,
+        reward = 7500,
     },
     {
         id = "RAREELITEKILLS_50",
@@ -381,7 +403,7 @@ local ACHIEVEMENTS = {
         type = "stat",
         stat = "rareEliteKills",
         target = 50,
-        reward = 150000,
+        reward = 15000,
     },
     {
         id = "WORLDBOSSKILLS_1",
@@ -392,7 +414,7 @@ local ACHIEVEMENTS = {
         type = "stat",
         stat = "worldBossKills",
         target = 1,
-        reward = 15000,
+        reward = 1500,
     },
     {
         id = "WORLDBOSSKILLS_10",
@@ -403,7 +425,7 @@ local ACHIEVEMENTS = {
         type = "stat",
         stat = "worldBossKills",
         target = 10,
-        reward = 50000,
+        reward = 5000,
     },
     {
         id = "WORLDBOSSKILLS_25",
@@ -414,7 +436,7 @@ local ACHIEVEMENTS = {
         type = "stat",
         stat = "worldBossKills",
         target = 25,
-        reward = 125000,
+        reward = 12500,
     },
     {
         id = "WORLDBOSSKILLS_50",
@@ -425,7 +447,7 @@ local ACHIEVEMENTS = {
         type = "stat",
         stat = "worldBossKills",
         target = 50,
-        reward = 250000,
+        reward = 25000,
     },
     {
         id = "ZONES_5",
@@ -436,7 +458,7 @@ local ACHIEVEMENTS = {
         type = "stat",
         stat = "visitedZones",
         target = 5,
-        reward = 10000,
+        reward = 1000,
     },
     {
         id = "ZONES_10",
@@ -447,7 +469,7 @@ local ACHIEVEMENTS = {
         type = "stat",
         stat = "visitedZones",
         target = 10,
-        reward = 20000,
+        reward = 2000,
     },
     {
         id = "ZONES_25",
@@ -460,7 +482,7 @@ local ACHIEVEMENTS = {
         type = "stat",
         stat = "visitedZones",
         target = 25,
-        reward = 50000,
+        reward = 5000,
     },
     {
         id = "ZONES_50",
@@ -471,7 +493,7 @@ local ACHIEVEMENTS = {
         type = "stat",
         stat = "visitedZones",
         target = 50,
-        reward = 100000,
+        reward = 10000,
     },
     {
         id = "ZONES_100",
@@ -482,7 +504,7 @@ local ACHIEVEMENTS = {
         type = "stat",
         stat = "visitedZones",
         target = 100,
-        reward = 200000,
+        reward = 20000,
     },
     {
         id = "LEGACY_1",
@@ -493,7 +515,7 @@ local ACHIEVEMENTS = {
         type = "accountStat",
         stat = "legacyAchievements",
         target = 1,
-        reward = 10000,
+        reward = 1000,
     },
     {
         id = "LEGACY_10",
@@ -504,7 +526,7 @@ local ACHIEVEMENTS = {
         type = "accountStat",
         stat = "legacyAchievements",
         target = 10,
-        reward = 25000,
+        reward = 2500,
     },
     {
         id = "LEGACY_25",
@@ -515,7 +537,7 @@ local ACHIEVEMENTS = {
         type = "accountStat",
         stat = "legacyAchievements",
         target = 25,
-        reward = 50000,
+        reward = 5000,
     },
     {
         id = "LEGACY_50",
@@ -526,7 +548,7 @@ local ACHIEVEMENTS = {
         type = "accountStat",
         stat = "legacyAchievements",
         target = 50,
-        reward = 100000,
+        reward = 10000,
     },
     {
         id = "LEGACY_100",
@@ -537,7 +559,7 @@ local ACHIEVEMENTS = {
         type = "accountStat",
         stat = "legacyAchievements",
         target = 100,
-        reward = 200000,
+        reward = 20000,
     },
     {
         id = "LEGACY_250",
@@ -548,7 +570,7 @@ local ACHIEVEMENTS = {
         type = "accountStat",
         stat = "legacyAchievements",
         target = 250,
-        reward = 400000,
+        reward = 40000,
     },
     {
         id = "LEGACY_500",
@@ -559,7 +581,7 @@ local ACHIEVEMENTS = {
         type = "accountStat",
         stat = "legacyAchievements",
         target = 500,
-        reward = 750000,
+        reward = 75000,
     },
     {
         id = "LEGACY_DUNGEONS_1",
@@ -570,7 +592,7 @@ local ACHIEVEMENTS = {
         type = "accountStat",
         stat = "legacyDungeonCriteriaCount",
         target = 1,
-        reward = 10000,
+        reward = 1000,
     },
     {
         id = "LEGACY_DUNGEONS_5",
@@ -581,7 +603,7 @@ local ACHIEVEMENTS = {
         type = "accountStat",
         stat = "legacyDungeonCriteriaCount",
         target = 5,
-        reward = 25000,
+        reward = 2500,
     },
     {
         id = "LEGACY_DUNGEONS_10",
@@ -592,7 +614,7 @@ local ACHIEVEMENTS = {
         type = "accountStat",
         stat = "legacyDungeonCriteriaCount",
         target = 10,
-        reward = 50000,
+        reward = 5000,
     },
     {
         id = "LEGACY_DUNGEONS_20",
@@ -603,7 +625,7 @@ local ACHIEVEMENTS = {
         type = "accountStat",
         stat = "legacyDungeonCriteriaCount",
         target = 20,
-        reward = 100000,
+        reward = 10000,
     },
     {
         id = "LEGACY_DUNGEONS_30",
@@ -614,7 +636,7 @@ local ACHIEVEMENTS = {
         type = "accountStat",
         stat = "legacyDungeonCriteriaCount",
         target = 30,
-        reward = 200000,
+        reward = 20000,
     },
     {
         id = "LEGACY_1000",
@@ -625,7 +647,7 @@ local ACHIEVEMENTS = {
         type = "accountStat",
         stat = "legacyAchievements",
         target = 1000,
-        reward = 1250000,
+        reward = 125000,
     },
 }
 
@@ -634,8 +656,9 @@ local ACHIEVEMENTS = {
 -- =========================================================
 
 local function InitializeProfile(profile)
-    profile.prestigeLevel = profile.prestigeLevel or 0
-    profile.currentXP = profile.currentXP or 0
+    profile.prestigeLevel = math.min(MAX_PRESTIGE_LEVEL,
+        math.max(0, tonumber(profile.prestigeLevel) or 0))
+    profile.currentXP = math.max(0, tonumber(profile.currentXP) or 0)
     profile.completedQuests = profile.completedQuests or 0
     profile.completedQuestIDs = profile.completedQuestIDs or {}
     profile.history = profile.history or {}
@@ -748,17 +771,36 @@ end
 -- PRESTIGE XP
 -- =========================================================
 
+-- XP required to reach each milestone level. Values between milestones are
+-- linearly interpolated, avoiding the old exponential runaway.
+local PRESTIGE_XP_MILESTONES = {
+    { level = 2, xp = 20000 },
+    { level = 11, xp = 50000 },
+    { level = 51, xp = 100000 },
+    { level = 101, xp = 150000 },
+    { level = 251, xp = 250000 },
+    { level = 501, xp = 400000 },
+    { level = 751, xp = 500000 },
+    { level = 1001, xp = 600000 },
+    { level = 1251, xp = 700000 },
+    { level = MAX_PRESTIGE_LEVEL, xp = 800000 },
+}
+
 local function GetRequiredXP(level)
     level = math.max(1, tonumber(level) or 1)
-    local baseLevel = math.min(level, 60)
-    local extraLevels = math.max(0, level - 60)
+    local first = PRESTIGE_XP_MILESTONES[1]
+    if level <= first.level then return first.xp end
 
-    -- x100 economy: 100x the former curve through Prestige 60.
-    -- Beyond 60, requirements continue growing exponentially by 8% per level.
-    local baseXP = 100000 * (1.20 ^ baseLevel)
-    local scaling = 1.08 ^ extraLevels
+    for index = 1, #PRESTIGE_XP_MILESTONES - 1 do
+        local lower = PRESTIGE_XP_MILESTONES[index]
+        local upper = PRESTIGE_XP_MILESTONES[index + 1]
+        if level <= upper.level then
+            local progress = (level - lower.level) / (upper.level - lower.level)
+            return math.floor(lower.xp + (upper.xp - lower.xp) * progress + 0.5)
+        end
+    end
 
-    return math.floor(baseXP * scaling * 0.5)
+    return PRESTIGE_XP_MILESTONES[#PRESTIGE_XP_MILESTONES].xp
 end
 
 local function AddHistory(profile, amount, source, targetName)
@@ -1226,10 +1268,12 @@ local PRESTIGE_HUD_TIERS = {
     { level = 10, name = "RISING STAR", r = 0.68, g = 0.77, b = 0.88, frame = 2 },
     { level = 50, name = "VETERAN", r = 1.00, g = 0.72, b = 0.25, frame = 3 },
     { level = 100, name = "CHAMPION", r = 0.24, g = 0.82, b = 0.55, frame = 4 },
-    { level = 500, name = "MASTER", r = 0.30, g = 0.58, b = 1.00, frame = 5 },
-    { level = 1000, name = "LEGEND", r = 0.72, g = 0.43, b = 1.00, frame = 6 },
-    { level = 2500, name = "ETERNAL", r = 1.00, g = 0.30, b = 0.38, frame = 7 },
-    { level = 5000, name = "ASCENDANT", r = 1.00, g = 0.86, b = 0.48, frame = 8 },
+    { level = 250, name = "ELITE", r = 0.30, g = 0.58, b = 1.00, frame = 5 },
+    { level = 500, name = "MASTER", r = 0.30, g = 0.58, b = 1.00, frame = 6 },
+    { level = 750, name = "GRANDMASTER", r = 0.48, g = 0.72, b = 1.00, frame = 6 },
+    { level = 1000, name = "LEGEND", r = 0.72, g = 0.43, b = 1.00, frame = 7 },
+    { level = 1250, name = "MYTHIC", r = 0.88, g = 0.58, b = 1.00, frame = 7 },
+    { level = 1500, name = "ASCENDANT", r = 1.00, g = 0.86, b = 0.48, frame = 8 },
 }
 
 local function GetPrestigeHUDTier(prestigeLevel)
@@ -1321,14 +1365,16 @@ local function UpdatePrestigeHUD()
     local settings = GetNotificationSettings()
     local level = tonumber(ForeverPrestigeDB.prestigeLevel) or 0
     local current = tonumber(ForeverPrestigeDB.currentXP) or 0
-    local required = math.max(1, GetRequiredXP(level + 1))
-    local progress = math.min(current / required, 1)
+    local atMaxLevel = level >= MAX_PRESTIGE_LEVEL
+    local required = atMaxLevel and 1 or math.max(1, GetRequiredXP(level + 1))
+    local progress = atMaxLevel and 1 or math.min(current / required, 1)
 
     local bar = PRESTIGE_HUD.bar
     bar:SetMinMaxValues(0, required)
     bar:SetValue(math.min(current, required))
-    bar.value:SetText(FormatNumber(current) .. " / " .. FormatNumber(required) .. " XP")
-    bar.percent:SetText(math.floor(progress * 100) .. "%")
+    bar.value:SetText(atMaxLevel and "MAX PRESTIGE REACHED"
+        or (FormatNumber(current) .. " / " .. FormatNumber(required) .. " XP"))
+    bar.percent:SetText(atMaxLevel and "MAX" or (math.floor(progress * 100) .. "%"))
 
     -- Bar fill: custom color if the player picked one, otherwise the preset.
     local preset = GetPrestigeHUDColor(settings.prestigeBarColor)
@@ -1571,7 +1617,8 @@ local function ReconcilePrestigeProgress(profile)
     profile.currentXP = math.max(0, tonumber(profile.currentXP) or 0)
     profile.prestigeLevel = math.max(0, tonumber(profile.prestigeLevel) or 0)
 
-    while profile.currentXP >= GetRequiredXP(profile.prestigeLevel + 1) do
+    while profile.prestigeLevel < MAX_PRESTIGE_LEVEL
+        and profile.currentXP >= GetRequiredXP(profile.prestigeLevel + 1) do
         profile.currentXP = profile.currentXP - GetRequiredXP(profile.prestigeLevel + 1)
         profile.prestigeLevel = profile.prestigeLevel + 1
         levelsGained = levelsGained + 1
@@ -1595,13 +1642,17 @@ local function AddXPToProfile(profile, amount, source, skipAchievements, targetN
     if not amount or amount <= 0 then
         return
     end
+    if (tonumber(profile.prestigeLevel) or 0) >= MAX_PRESTIGE_LEVEL then
+        return
+    end
 
     profile.currentXP = profile.currentXP + amount
     AddHistory(profile, amount, source or "Unknown", targetName)
 
     local levelsGained = 0
 
-    while profile.currentXP >= GetRequiredXP(profile.prestigeLevel + 1) do
+    while profile.prestigeLevel < MAX_PRESTIGE_LEVEL
+        and profile.currentXP >= GetRequiredXP(profile.prestigeLevel + 1) do
         profile.currentXP = profile.currentXP
             - GetRequiredXP(profile.prestigeLevel + 1)
 
@@ -1832,8 +1883,8 @@ local function AddNativeAchievementByID(achievementID, forceCompleted)
                 type = "accountFlag",
                 nativeAchievementID = achievementID,
                 target = 1,
-                reward = math.max(10000, math.min(50000,
-                    (tonumber(points) or 1) * 10000)),
+                reward = math.max(1000, math.min(5000,
+                    (tonumber(points) or 1) * 1000)),
             }
         end
     end
@@ -1924,7 +1975,7 @@ local function ImportNativeLegacyAchievements(earnedAchievementID)
                                 type = "accountFlag",
                                 criterionID = key,
                                 target = 1,
-                                reward = 7500,
+                                reward = 750,
                             }
                         end
                     end
@@ -2704,7 +2755,10 @@ local function ShowStatus(profile, label)
     profile.currentXP = tonumber(profile.currentXP) or 0
     profile.completedQuests = tonumber(profile.completedQuests) or 0
 
-    local required = GetRequiredXP(profile.prestigeLevel + 1)
+    local required
+    if profile.prestigeLevel < MAX_PRESTIGE_LEVEL then
+        required = GetRequiredXP(profile.prestigeLevel + 1)
+    end
 
     local unlocked = 0
 
@@ -2716,8 +2770,9 @@ local function ShowStatus(profile, label)
 
     Print("----- " .. label .. " -----")
     Print("Prestige Level: " .. profile.prestigeLevel)
-    Print("Prestige XP: " .. FormatNumber(profile.currentXP)
-        .. " / " .. FormatNumber(required))
+    Print("Prestige XP: " .. (required
+        and (FormatNumber(profile.currentXP) .. " / " .. FormatNumber(required))
+        or "MAX PRESTIGE REACHED"))
     Print("Completed unique quests: "
         .. FormatNumber(profile.completedQuests))
     Print("Kills: " .. FormatNumber(profile.stats.kills or 0))
@@ -4379,8 +4434,9 @@ local function BuildOverviewPage(page)
         local profile = ForeverPrestigeDB
         local level = tonumber(profile.prestigeLevel) or 0
         local current = tonumber(profile.currentXP) or 0
-        local required = math.max(1, GetRequiredXP(level + 1))
-        local progress = math.min(current / required, 1)
+        local atMaxLevel = level >= MAX_PRESTIGE_LEVEL
+        local required = atMaxLevel and 1 or math.max(1, GetRequiredXP(level + 1))
+        local progress = atMaxLevel and 1 or math.min(current / required, 1)
         local tier = GetPrestigeHUDTier(level)
         badge.ring:SetTexture(PRESTIGE_FRAME_PATH .. tostring(tier.frame or 1))
         if badge.ring.SetDesaturated then badge.ring:SetDesaturated(tier.locked and true or false) end
@@ -4396,8 +4452,9 @@ local function BuildOverviewPage(page)
         else
             hero.next:SetText("Highest rank reached")
         end
-        hero.xp:SetText(FormatNumber(current) .. " / " .. FormatNumber(required) .. " XP")
-        hero.percent:SetText(math.floor(progress * 100) .. "%")
+        hero.xp:SetText(atMaxLevel and "MAX PRESTIGE REACHED"
+            or (FormatNumber(current) .. " / " .. FormatNumber(required) .. " XP"))
+        hero.percent:SetText(atMaxLevel and "MAX" or (math.floor(progress * 100) .. "%"))
         bar:SetMinMaxValues(0, required)
         bar:SetValue(math.min(current, required))
 

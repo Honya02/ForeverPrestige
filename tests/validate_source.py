@@ -110,10 +110,10 @@ tier_fn = source.split("local PRESTIGE_HUD_TIERS", 1)[1].split(
     "local function GetPrestigeHUDTier", 1
 )[0]
 require(
-    all("{ level = " + str(level) + "," in tier_fn for level in (0, 1, 10, 50, 100, 500, 1000, 2500, 5000))
+    all("{ level = " + str(level) + "," in tier_fn for level in (0, 1, 10, 50, 100, 250, 500, 750, 1000, 1250, 1500))
     and "ApplyPrestigeHUDFrame(levelFrame, level)" in source
     and "levelFrame.ring:SetTexture(PRESTIGE_FRAME_PATH .. tostring(tier.frame or 1))" in source,
-    "Prestige HUD frame artwork updates at every achievement milestone",
+    "Prestige HUD frame artwork updates at every rebalance milestone",
 )
 
 hud_fn = source.split("local function CreatePrestigeHUD", 1)[1].split(
@@ -169,3 +169,33 @@ require(
 )
 
 print("All ForeverPrestige static regression checks passed.")
+
+prestige_xp_fn = source.split("local PRESTIGE_XP_MILESTONES = {", 1)[1].split(
+    "local function AddHistory", 1
+)[0]
+require(
+    "{ level = 11, xp = 50000 }" in prestige_xp_fn
+    and "{ level = MAX_PRESTIGE_LEVEL, xp = 800000 }" in prestige_xp_fn
+    and "1.20 ^" not in prestige_xp_fn
+    and "1.08 ^" not in prestige_xp_fn,
+    "Prestige XP uses interpolated milestone requirements with 50,000 XP at Prestige 10 to 11",
+)
+require(
+    "local MAX_PRESTIGE_LEVEL = 1500" in source
+    and "profile.prestigeLevel < MAX_PRESTIGE_LEVEL" in source
+    and "MAX PRESTIGE REACHED" in source,
+    "Prestige level is capped at 1,500 and the HUD reports the completed cap",
+)
+require(
+    all(('id = "PRESTIGE_' + str(level) + '"') in source for level in (1, 10, 50, 100, 250, 500, 750, 1000, 1250, 1500))
+    and 'id = "PRESTIGE_2500"' not in source
+    and 'id = "PRESTIGE_5000"' not in source,
+    "Prestige achievements match the new 1,500 cap and milestone ladder",
+)
+require(
+    "reward = 1000," in source
+    and "reward = 125000," in source
+    and "math.max(1000, math.min(5000," in source
+    and "reward = 750," in source,
+    "static and generated achievement XP rewards are reduced by approximately 90 percent",
+)
