@@ -319,3 +319,36 @@ require(
     and 'if UnitLevel("player") >= 60 then' in quest_event,
     "unique quest achievements track below level 60 while Prestige XP remains level-60-only",
 )
+
+
+# Extensible ID data registry regression checks.
+data_source = Path("ForeverPrestigeData.lua").read_text(encoding="utf-8")
+require(
+    "local DOMAINS = {" in data_source
+    and all(('    ' + domain + ' = true,') in data_source for domain in (
+        "quests", "creatures", "bosses", "items", "spells", "zones",
+        "instances", "factions", "achievements", "objects", "professions",
+        "mounts", "pets", "skills",
+    )),
+    "the extensible data registry defines all planned ID domains",
+)
+require(
+    "function API.RecordID(domain, value, metadata)" in data_source
+    and "function API.HasID(domain, value)" in data_source
+    and "function API.GetCount(domain)" in data_source
+    and "already recorded" in data_source
+    and "invalid ID" in data_source,
+    "the data registry validates IDs, deduplicates progress and exposes a stable public API",
+)
+require(
+    '"QUEST_TURNED_IN"' in data_source
+    and '"PARTY_KILL"' in data_source
+    and '"UNIT_DIED"' in data_source
+    and '"ENCOUNTER_END"' in data_source
+    and '"CHAT_MSG_LOOT"' in data_source,
+    "quest, creature, boss and looted-item IDs are captured from live game events",
+)
+require(
+    'ForeverPrestigeData.lua' in Path("ForeverPrestige_Forever.toc").read_text(encoding="utf-8"),
+    "the ID data layer is loaded by the WoW Forever addon package",
+)
