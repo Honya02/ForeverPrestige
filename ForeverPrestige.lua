@@ -1577,14 +1577,14 @@ local function ImportNativeLegacyAchievements()
                     local key = tostring(achievementID)
                     local meta = ForeverPrestigeAccountDB.legacyAchievementMeta[key] or {}
                     meta.name = type(achievementName) == "string" and achievementName or ("Legacy Challenge " .. key)
-                    if type(icon) == "number" and icon > 0 then
-                meta.icon = icon
-            elseif type(icon) == "string" and icon ~= "" then
-                meta.icon = icon
-            end
-            if type(meta.icon) ~= "number" and (type(meta.icon) ~= "string" or meta.icon == "") then
-                meta.icon = "Interface\\Icons\\Achievement_General"
-            end
+                            if type(icon) == "number" and icon > 0 then
+                        meta.icon = icon
+                    elseif type(icon) == "string" and icon ~= "" then
+                        meta.icon = icon
+                    end
+                    if type(meta.icon) ~= "number" and (type(meta.icon) ~= "string" or meta.icon == "") then
+                        meta.icon = "Interface\\Icons\\Achievement_General"
+                    end
                     meta.description = type(description) == "string" and description or "Complete this native WoW Forever Legacy challenge."
                     meta.category = "Legacy"
                     if type(GetCategoryInfo) == "function" then
@@ -1733,13 +1733,17 @@ local function ImportCompletedQuests(profile, completedIDs)
         end
     end
 
+    local total = 0
+    for _ in pairs(profile.completedQuestIDs) do total = total + 1 end
+    local countChanged = total ~= (tonumber(profile.completedQuests) or 0)
+    profile.completedQuests = total
+
     if imported > 0 then
-        local total = 0
-        for _ in pairs(profile.completedQuestIDs) do total = total + 1 end
-        profile.completedQuests = total
         Print("Imported " .. FormatNumber(imported)
             .. " previously completed quests (" .. FormatNumber(total)
             .. " unique quests total).")
+    end
+    if imported > 0 or countChanged then
         CheckAchievements(profile)
         if RefreshPrestigeUI then RefreshPrestigeUI() end
     end
@@ -3512,7 +3516,11 @@ local function OpenPrestigeUI()
                 if achievement then
                     local progress = GetAchievementProgress(profile, achievement)
                     local done = profile.achievements[achievement.id]
-                    row.icon:SetTexture(achievement.icon or "Interface\\Icons\\INV_Misc_Note_01")
+                    local achievementIcon = achievement.icon
+                    if type(achievementIcon) == "string" and achievementIcon == "" then
+                        achievementIcon = nil
+                    end
+                    row.icon:SetTexture(achievementIcon or "Interface\\Icons\\Achievement_General")
                     row.name:SetText((done and "|cff70d080✓|r " or "") .. achievement.name)
                     row.description:SetText(achievement.description)
                     if done then
