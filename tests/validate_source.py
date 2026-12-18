@@ -271,7 +271,7 @@ for achievement_id, stat in (
     ("QUEST_REPEATABLE_TURNINS_250", "repeatableQuestCompletions"),
     ("QUEST_REPEATABLE_TURNINS_500", "repeatableQuestCompletions"),
 ):
-    block = re.search(r'\\{\\s*id = "' + re.escape(achievement_id) + r'"[^}]*\\}', repeatable_defs, re.S)
+    block = re.search(r'\{\s*id = "' + re.escape(achievement_id) + r'"[^}]*\}', repeatable_defs, re.S)
     require(
         block is not None and ('stat = "' + stat + '"') in block.group(0),
         "repeatable Questing achievement " + achievement_id + " uses its dedicated counter",
