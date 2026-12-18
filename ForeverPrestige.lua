@@ -5950,6 +5950,12 @@ local function InitializeAddon()
     local success, errorMessage = pcall(function()
         InitializeDatabase()
 
+        stage = "data achievement registration"
+        if type(ForeverPrestigeData) == "table"
+            and type(ForeverPrestigeData.AttachAchievements) == "function" then
+            ForeverPrestigeData.AttachAchievements(ACHIEVEMENTS)
+        end
+
         stage = "Prestige HUD"
         CreatePrestigeHUD()
 
