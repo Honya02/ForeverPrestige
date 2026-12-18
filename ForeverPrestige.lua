@@ -1212,18 +1212,62 @@ local function ApplyPrestigeHUDFrame(levelFrame, prestigeLevel)
     end
 end
 
-local function ApplyPrestigeHUDFont(fontString, fontIndex, size)
+local function ApplyPrestigeHUDFont(fontString, fontIndex, size, outline)
     local font = XP_FONTS[tonumber(fontIndex) or 1] or XP_FONTS[1]
-    fontString:SetFont(font.path, size, "OUTLINE")
+    fontString:SetFont(font.path, size, outline == false and "" or "OUTLINE")
+end
+
+-- HUD appearance options added by the settings UI. Every key falls back to the
+-- original look, so existing characters keep their current HUD until changed.
+local function HUDOption(settings, key, default)
+    local value = settings[key]
+    if value == nil then return default end
+    return value
+end
+
+local function HUDColor(settings, key, r, g, b, a)
+    return HUDOption(settings, key .. "R", r), HUDOption(settings, key .. "G", g),
+        HUDOption(settings, key .. "B", b), HUDOption(settings, key .. "A", a or 1)
+end
+
+local function ApplyPrestigeBarBorder(bar, size, r, g, b, a)
+    if not bar.edges then return end
+    size = math.max(0, size)
+    for name, edge in pairs(bar.edges) do
+        if size <= 0 then
+            edge:Hide()
+        else
+            edge:ClearAllPoints()
+            edge:SetVertexColor(r, g, b, a)
+            if name == "top" then
+                edge:SetPoint("BOTTOMLEFT", bar, "TOPLEFT", -size, 0)
+                edge:SetPoint("BOTTOMRIGHT", bar, "TOPRIGHT", size, 0)
+                edge:SetHeight(size)
+            elseif name == "bottom" then
+                edge:SetPoint("TOPLEFT", bar, "BOTTOMLEFT", -size, 0)
+                edge:SetPoint("TOPRIGHT", bar, "BOTTOMRIGHT", size, 0)
+                edge:SetHeight(size)
+            elseif name == "left" then
+                edge:SetPoint("TOPRIGHT", bar, "TOPLEFT", 0, 0)
+                edge:SetPoint("BOTTOMRIGHT", bar, "BOTTOMLEFT", 0, 0)
+                edge:SetWidth(size)
+            else
+                edge:SetPoint("TOPLEFT", bar, "TOPRIGHT", 0, 0)
+                edge:SetPoint("BOTTOMLEFT", bar, "BOTTOMRIGHT", 0, 0)
+                edge:SetWidth(size)
+            end
+            edge:Show()
+        end
+    end
 end
 
 -- Keep the level number centered inside the black disc: shrink the font for long numbers.
-local function FitPrestigeLevelText(fontString, fontIndex, baseSize)
+local function FitPrestigeLevelText(fontString, fontIndex, baseSize, outline)
     local maxWidth = PRESTIGE_DISC_SIZE - 16
-    ApplyPrestigeHUDFont(fontString, fontIndex, baseSize)
+    ApplyPrestigeHUDFont(fontString, fontIndex, baseSize, outline)
     local width = fontString:GetStringWidth() or 0
     if width > maxWidth and width > 0 then
-        ApplyPrestigeHUDFont(fontString, fontIndex, math.max(9, math.floor(baseSize * maxWidth / width)))
+        ApplyPrestigeHUDFont(fontString, fontIndex, math.max(9, math.floor(baseSize * maxWidth / width)), outline)
     end
 end
 
@@ -1235,25 +1279,57 @@ local function UpdatePrestigeHUD()
     local required = math.max(1, GetRequiredXP(level + 1))
     local progress = math.min(current / required, 1)
 
-    PRESTIGE_HUD.bar:SetMinMaxValues(0, required)
-    PRESTIGE_HUD.bar:SetValue(math.min(current, required))
-    PRESTIGE_HUD.bar.value:SetText(FormatNumber(current) .. " / " .. FormatNumber(required) .. " XP")
-    PRESTIGE_HUD.bar.percent:SetText(math.floor(progress * 100) .. "%")
-    PRESTIGE_HUD.bar.value:SetTextColor(0.96, 0.91, 0.78)
-    PRESTIGE_HUD.bar.percent:SetTextColor(1, 0.82, 0.42)
-    PRESTIGE_HUD.bar:SetStatusBarColor(
-        GetPrestigeHUDColor(settings.prestigeBarColor).r,
-        GetPrestigeHUDColor(settings.prestigeBarColor).g,
-        GetPrestigeHUDColor(settings.prestigeBarColor).b,
-        1
-    )
-    ApplyPrestigeHUDFont(PRESTIGE_HUD.bar.value, settings.prestigeBarFont, 11)
-    ApplyPrestigeHUDFont(PRESTIGE_HUD.bar.percent, settings.prestigeBarFont, 11)
+    local bar = PRESTIGE_HUD.bar
+    bar:SetMinMaxValues(0, required)
+    bar:SetValue(math.min(current, required))
+    bar.value:SetText(FormatNumber(current) .. " / " .. FormatNumber(required) .. " XP")
+    bar.percent:SetText(math.floor(progress * 100) .. "%")
 
-    PRESTIGE_HUD.level.number:SetText(FormatNumber(level))
-    PRESTIGE_HUD.level.number:SetTextColor(1, 1, 1, 1)
-    FitPrestigeLevelText(PRESTIGE_HUD.level.number, settings.prestigeLevelFont, 25)
-    ApplyPrestigeHUDFrame(PRESTIGE_HUD.level, level)
+    -- Bar fill: custom color if the player picked one, otherwise the preset.
+    local preset = GetPrestigeHUDColor(settings.prestigeBarColor)
+    bar:SetStatusBarColor(
+        HUDOption(settings, "prestigeBarFillR", preset.r),
+        HUDOption(settings, "prestigeBarFillG", preset.g),
+        HUDOption(settings, "prestigeBarFillB", preset.b), 1)
+    bar.inset:SetVertexColor(HUDColor(settings, "prestigeBarBg", 0.045, 0.05, 0.062, 1))
+    ApplyPrestigeBarBorder(bar, HUDOption(settings, "prestigeBarBorderSize", 2),
+        HUDColor(settings, "prestigeBarBorder", 0.012, 0.016, 0.024, 0.94))
+    if HUDOption(settings, "prestigeBarHighlight", true) then bar.topLine:Show() else bar.topLine:Hide() end
+    bar:SetAlpha(HUDOption(settings, "prestigeBarAlpha", 1))
+
+    local textSize = HUDOption(settings, "prestigeBarFontSize", 11)
+    local outline = HUDOption(settings, "prestigeBarOutline", true)
+    local tr, tg, tb = HUDColor(settings, "prestigeBarText", 0.96, 0.91, 0.78, 1)
+    bar.value:SetTextColor(tr, tg, tb)
+    bar.percent:SetTextColor(HUDOption(settings, "prestigeBarPercentR", 1), HUDOption(settings, "prestigeBarPercentG", 0.82),
+        HUDOption(settings, "prestigeBarPercentB", 0.42))
+    ApplyPrestigeHUDFont(bar.value, settings.prestigeBarFont, textSize, outline)
+    ApplyPrestigeHUDFont(bar.percent, settings.prestigeBarFont, textSize, outline)
+    if HUDOption(settings, "prestigeBarShowValue", true) then bar.value:Show() else bar.value:Hide() end
+    if HUDOption(settings, "prestigeBarShowPercent", true) then bar.percent:Show() else bar.percent:Hide() end
+
+    local levelFrame = PRESTIGE_HUD.level
+    levelFrame.number:SetText(FormatNumber(level))
+    local tier = GetPrestigeHUDTier(level)
+    if HUDOption(settings, "prestigeLevelTextTier", false) then
+        levelFrame.number:SetTextColor(tier.r, tier.g, tier.b, 1)
+    else
+        local nr, ng, nb = HUDColor(settings, "prestigeLevelText", 1, 1, 1, 1)
+        levelFrame.number:SetTextColor(nr, ng, nb, 1)
+    end
+    FitPrestigeLevelText(levelFrame.number, settings.prestigeLevelFont,
+        HUDOption(settings, "prestigeLevelFontSize", 25), HUDOption(settings, "prestigeLevelOutline", true))
+    levelFrame.background:SetVertexColor(HUDColor(settings, "prestigeLevelBg", 0.015, 0.015, 0.018, 1))
+    ApplyPrestigeHUDFrame(levelFrame, level)
+    levelFrame.ring:SetAlpha(HUDOption(settings, "prestigeLevelFrameAlpha", 1))
+    if HUDOption(settings, "prestigeLevelShowRank", false) then
+        levelFrame.rank:SetText(tier.name)
+        levelFrame.rank:SetTextColor(tier.r, tier.g, tier.b, 1)
+        ApplyPrestigeHUDFont(levelFrame.rank, settings.prestigeLevelFont, 10, true)
+        levelFrame.rank:Show()
+    else
+        levelFrame.rank:Hide()
+    end
 
     PRESTIGE_HUD.bar:SetSize(settings.prestigeBarWidth or 320, settings.prestigeBarHeight or 18)
     PRESTIGE_HUD.bar:SetScale(settings.prestigeBarScale or 1)
@@ -1278,16 +1354,28 @@ local function CreatePrestigeHUD()
         bar:RegisterForDrag("LeftButton")
         bar:SetClampedToScreen(true)
 
-        local bg = bar:CreateTexture(nil, "BACKGROUND")
-        bg:SetTexture("Interface\\Buttons\\WHITE8X8")
-        bg:SetVertexColor(0.012, 0.016, 0.024, 0.94)
-        bg:SetPoint("TOPLEFT", bar, "TOPLEFT", -2, 2)
-        bg:SetPoint("BOTTOMRIGHT", bar, "BOTTOMRIGHT", 2, -2)
+        -- Border: four edge textures outside the bar, thickness/color from settings.
+        bar.edges = {}
+        local function Edge(name, p1, p2, width, height)
+            local edge = bar:CreateTexture(nil, "BACKGROUND")
+            edge:SetTexture("Interface\\Buttons\\WHITE8X8")
+            edge:SetVertexColor(0.012, 0.016, 0.024, 0.94)
+            edge:SetPoint(p1[1], bar, p1[2], p1[3], p1[4])
+            edge:SetPoint(p2[1], bar, p2[2], p2[3], p2[4])
+            if width then edge:SetWidth(width) end
+            if height then edge:SetHeight(height) end
+            bar.edges[name] = edge
+        end
+        Edge("top", { "BOTTOMLEFT", "TOPLEFT", -2, 0 }, { "BOTTOMRIGHT", "TOPRIGHT", 2, 0 }, nil, 2)
+        Edge("bottom", { "TOPLEFT", "BOTTOMLEFT", -2, 0 }, { "TOPRIGHT", "BOTTOMRIGHT", 2, 0 }, nil, 2)
+        Edge("left", { "TOPRIGHT", "TOPLEFT", 0, 0 }, { "BOTTOMRIGHT", "BOTTOMLEFT", 0, 0 }, 2, nil)
+        Edge("right", { "TOPLEFT", "TOPRIGHT", 0, 0 }, { "BOTTOMLEFT", "BOTTOMRIGHT", 0, 0 }, 2, nil)
 
         local inset = bar:CreateTexture(nil, "BORDER")
         inset:SetTexture("Interface\\Buttons\\WHITE8X8")
         inset:SetVertexColor(0.045, 0.05, 0.062, 1)
         inset:SetAllPoints(bar)
+        bar.inset = inset
 
         local topLine = bar:CreateTexture(nil, "ARTWORK")
         topLine:SetTexture("Interface\\Buttons\\WHITE8X8")
@@ -1295,6 +1383,7 @@ local function CreatePrestigeHUD()
         topLine:SetPoint("TOPLEFT", bar, "TOPLEFT", 0, 0)
         topLine:SetPoint("TOPRIGHT", bar, "TOPRIGHT", 0, 0)
         topLine:SetHeight(1)
+        bar.topLine = topLine
 
         local bottomLine = bar:CreateTexture(nil, "ARTWORK")
         bottomLine:SetTexture("Interface\\Buttons\\WHITE8X8")
@@ -1339,6 +1428,10 @@ local function CreatePrestigeHUD()
         level.ring:SetTexture(PRESTIGE_FRAME_PATH .. "1")
         level.ring:SetSize(PRESTIGE_FRAME_SIZE, PRESTIGE_FRAME_SIZE)
         level.ring:SetPoint("CENTER", level, "CENTER", 0, 0)
+
+        level.rank = level:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
+        level.rank:SetPoint("TOP", level.ring, "BOTTOM", 0, 8)
+        level.rank:Hide()
 
         level.number = level:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge")
         level.number:SetPoint("CENTER", level, "CENTER", 0, 0)
@@ -3414,6 +3507,61 @@ end
 -- Settings panels
 -- ---------------------------------------------------------
 
+-- Swatch bound to settings keys <base>R/G/B(/A). `defaults` = { r, g, b, a }.
+local function KeySwatch(parent, label, base, defaults, hasAlpha, apply)
+    return Swatch(parent, label,
+        function()
+            local settings = S()
+            return Opt(base .. "R", defaults[1]), Opt(base .. "G", defaults[2]),
+                Opt(base .. "B", defaults[3]), Opt(base .. "A", defaults[4] or 1)
+        end,
+        function(r, g, b, a)
+            local settings = S()
+            settings[base .. "R"], settings[base .. "G"], settings[base .. "B"] = r, g, b
+            if hasAlpha then settings[base .. "A"] = a end
+            if apply then apply() end
+        end, hasAlpha)
+end
+
+local function OptionCheck(parent, label, key, default, apply, tip)
+    return Check(parent, label,
+        function() return Opt(key, default) end,
+        function(value) S()[key] = value; if apply then apply() end end, tip)
+end
+
+local function OptionSlider(parent, label, key, default, minValue, maxValue, step, apply, format)
+    return Slider(parent, label, minValue, maxValue, step,
+        function() return Opt(key, default) end,
+        function(value) S()[key] = value; if apply then apply() end end, format)
+end
+
+local function PercentFormat(value) return math.floor(value * 100 + 0.5) .. "%" end
+local function PixelFormat(value) return math.floor(value + 0.5) .. " px" end
+
+local function ResetButton(parent, keys, panelRefresh)
+    return Button(parent, "Reset this page", 140, 24, function()
+        local settings = S()
+        for _, key in ipairs(keys) do settings[key] = nil end
+        UpdatePrestigeHUD()
+        if panelRefresh then panelRefresh() end
+    end)
+end
+
+local BAR_KEYS = {
+    "prestigeBarFillR", "prestigeBarFillG", "prestigeBarFillB",
+    "prestigeBarBgR", "prestigeBarBgG", "prestigeBarBgB", "prestigeBarBgA",
+    "prestigeBarBorderR", "prestigeBarBorderG", "prestigeBarBorderB", "prestigeBarBorderA", "prestigeBarBorderSize",
+    "prestigeBarHighlight", "prestigeBarAlpha", "prestigeBarFontSize", "prestigeBarOutline",
+    "prestigeBarTextR", "prestigeBarTextG", "prestigeBarTextB",
+    "prestigeBarPercentR", "prestigeBarPercentG", "prestigeBarPercentB",
+    "prestigeBarShowValue", "prestigeBarShowPercent",
+}
+local LEVEL_KEYS = {
+    "prestigeLevelBgR", "prestigeLevelBgG", "prestigeLevelBgB", "prestigeLevelBgA",
+    "prestigeLevelFrameAlpha", "prestigeLevelShowRank", "prestigeLevelFontSize", "prestigeLevelOutline",
+    "prestigeLevelTextR", "prestigeLevelTextG", "prestigeLevelTextB", "prestigeLevelTextTier",
+}
+
 local function BuildGeneralPanel(parent)
     local L = NewPanel(parent)
     L:Add(Header(L.content, "Window"))
@@ -3483,6 +3631,7 @@ end
 
 local function BuildBarPanel(parent)
     local L = NewPanel(parent)
+    local function Apply() UpdatePrestigeHUD() end
     L:Add(Header(L.content, "Prestige XP bar"))
     L:Row(function(p)
         return Check(p, "Show XP bar",
@@ -3495,34 +3644,81 @@ local function BuildBarPanel(parent)
     L:Row(function(p)
         return Slider(p, "Width", 220, 600, 10,
             function() return S().prestigeBarWidth end,
-            function(value) S().prestigeBarWidth = value; UpdatePrestigeHUD() end,
-            function(value) return math.floor(value + 0.5) .. " px" end)
+            function(value) S().prestigeBarWidth = value; UpdatePrestigeHUD() end, PixelFormat)
     end, function(p)
         return Slider(p, "Height", 18, 36, 1,
             function() return S().prestigeBarHeight end,
-            function(value) S().prestigeBarHeight = value; UpdatePrestigeHUD() end,
-            function(value) return math.floor(value + 0.5) .. " px" end)
+            function(value) S().prestigeBarHeight = value; UpdatePrestigeHUD() end, PixelFormat)
     end)
-    L:Add(Slider(L.content, "Scale", 0.65, 1.80, 0.05,
-        function() return S().prestigeBarScale end,
-        function(value) S().prestigeBarScale = value; UpdatePrestigeHUD() end,
-        function(value) return math.floor(value * 100 + 0.5) .. "%" end))
-    L:Add(Header(L.content, "Appearance"))
+    L:Row(function(p)
+        return Slider(p, "Scale", 0.65, 1.80, 0.05,
+            function() return S().prestigeBarScale end,
+            function(value) S().prestigeBarScale = value; UpdatePrestigeHUD() end, PercentFormat)
+    end, function(p)
+        return OptionSlider(p, "Opacity", "prestigeBarAlpha", 1, 0.2, 1, 0.05, Apply, PercentFormat)
+    end)
+    L:Add(Header(L.content, "Colors"))
+    L:Row(function(p)
+        return Dropdown(p, "Fill preset", ColorItems,
+            function() return S().prestigeBarColor end,
+            function(value)
+                local settings = S()
+                settings.prestigeBarColor = value
+                settings.prestigeBarFillR, settings.prestigeBarFillG, settings.prestigeBarFillB = nil, nil, nil
+                UpdatePrestigeHUD()
+                if UI.barPanel then UI.barPanel:Refresh() end
+            end)
+    end, function(p)
+        return Swatch(p, "Custom fill color",
+            function()
+                local settings = S()
+                local preset = XP_COLORS[settings.prestigeBarColor] or XP_COLORS[2]
+                return Opt("prestigeBarFillR", preset.r), Opt("prestigeBarFillG", preset.g), Opt("prestigeBarFillB", preset.b), 1
+            end,
+            function(r, g, b)
+                local settings = S()
+                settings.prestigeBarFillR, settings.prestigeBarFillG, settings.prestigeBarFillB = r, g, b
+                UpdatePrestigeHUD()
+            end)
+    end)
+    L:Row(function(p)
+        return KeySwatch(p, "Background color & opacity", "prestigeBarBg", { 0.045, 0.05, 0.062, 1 }, true, Apply)
+    end, function(p)
+        return KeySwatch(p, "Border color & opacity", "prestigeBarBorder", { 0.012, 0.016, 0.024, 0.94 }, true, Apply)
+    end, 24)
+    L:Row(function(p)
+        return OptionSlider(p, "Border thickness", "prestigeBarBorderSize", 2, 0, 6, 1, Apply, PixelFormat)
+    end, function(p)
+        return OptionCheck(p, "Top highlight line", "prestigeBarHighlight", true, Apply)
+    end)
+    L:Add(Header(L.content, "Text"))
+    L:Row(function(p)
+        return OptionCheck(p, "Show XP value", "prestigeBarShowValue", true, Apply)
+    end, function(p)
+        return OptionCheck(p, "Show percent", "prestigeBarShowPercent", true, Apply)
+    end, 24)
     L:Row(function(p)
         return Dropdown(p, "Font", FontItems,
             function() return S().prestigeBarFont end,
             function(value) S().prestigeBarFont = value; UpdatePrestigeHUD() end)
     end, function(p)
-        return Dropdown(p, "Bar color", ColorItems,
-            function() return S().prestigeBarColor end,
-            function(value) S().prestigeBarColor = value; UpdatePrestigeHUD() end)
+        return OptionSlider(p, "Font size", "prestigeBarFontSize", 11, 8, 24, 1, Apply, PixelFormat)
     end)
+    L:Row(function(p)
+        return KeySwatch(p, "XP text color", "prestigeBarText", { 0.96, 0.91, 0.78, 1 }, false, Apply)
+    end, function(p)
+        return KeySwatch(p, "Percent color", "prestigeBarPercent", { 1, 0.82, 0.42, 1 }, false, Apply)
+    end, 24)
+    L:Add(OptionCheck(L.content, "Text outline", "prestigeBarOutline", true, Apply))
+    L:Add(ResetButton(L.content, BAR_KEYS, function() L:Refresh() end), 24)
     L:Finish()
+    UI.barPanel = L
     return L
 end
 
 local function BuildLevelPanel(parent)
     local L = NewPanel(parent)
+    local function Apply() UpdatePrestigeHUD() end
     L:Add(Header(L.content, "Prestige level badge"))
     L:Row(function(p)
         return Check(p, "Show level badge",
@@ -3537,16 +3733,38 @@ local function BuildLevelPanel(parent)
         function() return S().prestigeLevelAttachToPlayerFrame end,
         function(value) S().prestigeLevelAttachToPlayerFrame = value; CreatePrestigeHUD() end,
         "Keeps the badge under the player portrait. Moving the badge detaches it."))
-    L:Add(Header(L.content, "Appearance"))
-    L:Add(Slider(L.content, "Scale", 0.65, 1.80, 0.05,
-        function() return S().prestigeLevelScale end,
-        function(value) S().prestigeLevelScale = value; UpdatePrestigeHUD() end,
-        function(value) return math.floor(value * 100 + 0.5) .. "%" end))
-    L:Add(Dropdown(L.content, "Number font", FontItems,
-        function() return S().prestigeLevelFont end,
-        function(value) S().prestigeLevelFont = value; UpdatePrestigeHUD() end))
+    L:Add(Header(L.content, "Badge"))
+    L:Row(function(p)
+        return Slider(p, "Scale", 0.65, 1.80, 0.05,
+            function() return S().prestigeLevelScale end,
+            function(value) S().prestigeLevelScale = value; UpdatePrestigeHUD() end, PercentFormat)
+    end, function(p)
+        return OptionSlider(p, "Frame opacity", "prestigeLevelFrameAlpha", 1, 0.2, 1, 0.05, Apply, PercentFormat)
+    end)
+    L:Row(function(p)
+        return KeySwatch(p, "Center color & opacity", "prestigeLevelBg", { 0.015, 0.015, 0.018, 1 }, true, Apply)
+    end, function(p)
+        return OptionCheck(p, "Show rank name below", "prestigeLevelShowRank", false, Apply)
+    end, 24)
+    L:Add(Header(L.content, "Number"))
+    L:Row(function(p)
+        return Dropdown(p, "Font", FontItems,
+            function() return S().prestigeLevelFont end,
+            function(value) S().prestigeLevelFont = value; UpdatePrestigeHUD() end)
+    end, function(p)
+        return OptionSlider(p, "Font size", "prestigeLevelFontSize", 25, 10, 40, 1, Apply, PixelFormat)
+    end)
+    L:Row(function(p)
+        return KeySwatch(p, "Number color", "prestigeLevelText", { 1, 1, 1, 1 }, false, Apply)
+    end, function(p)
+        return OptionCheck(p, "Use rank color", "prestigeLevelTextTier", false, Apply,
+            "Colors the number with the current rank color instead of the custom color.")
+    end, 24)
+    L:Add(OptionCheck(L.content, "Text outline", "prestigeLevelOutline", true, Apply))
     L:Add(Note(L.content, "The frame art changes automatically at levels 1, 10, 50, 100, 500, 1000, 2500 and 5000."))
+    L:Add(ResetButton(L.content, LEVEL_KEYS, function() L:Refresh() end), 24)
     L:Finish()
+    UI.levelPanel = L
     return L
 end
 
@@ -3693,7 +3911,6 @@ local function BuildSettingsPage(page)
                     host:SetAllPoints(canvas)
                     local panel = entry.build(host)
                     panels[key] = panel
-                    if key == "level" then UI.levelPanel = panel end
                 end
             end
         end
