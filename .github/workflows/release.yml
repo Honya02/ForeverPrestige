@@ -28,7 +28,7 @@ jobs:
           sudo apt-get install -y lua5.1
 
       - name: Validate Lua 5.1 syntax
-        run: luac5.1 -p ForeverPrestige.lua
+        run: luac5.1 -p ForeverPrestige.lua ForeverPrestigeData.lua
 
       - name: Validate addon regression invariants
         run: python3 tests/validate_source.py
