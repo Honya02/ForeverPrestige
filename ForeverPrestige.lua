@@ -4001,11 +4001,20 @@ eventFrame:RegisterEvent("ZONE_CHANGED")
 
 local addonInitialized = false
 local initializationInProgress = false
+local initializationAttempts = 0
+local initializationNoticeShown = false
 
 local function InitializeAddon()
     if addonInitialized or initializationInProgress then return end
 
     initializationInProgress = true
+    initializationAttempts = initializationAttempts + 1
+
+    if not initializationNoticeShown then
+        initializationNoticeShown = true
+        Print("Initialization started...")
+    end
+
     local stage = "database"
     local success, errorMessage = pcall(function()
         InitializeDatabase()
@@ -4029,16 +4038,15 @@ local function InitializeAddon()
         InstallPrestigeTooltipSharing()
 
         stage = "main window"
-        -- Open now and once more after the world UI finishes its loading transition.
         OpenPrestigeUI()
 
         if C_Timer and type(C_Timer.After) == "function" then
             C_Timer.After(5, SyncCompletedQuests)
             C_Timer.After(15, SyncCompletedQuests)
             C_Timer.After(30, SyncCompletedQuests)
-            C_Timer.After(2, OpenPrestigeUI)
         end
     end)
+
     initializationInProgress = false
 
     if not success then
@@ -4050,32 +4058,52 @@ local function InitializeAddon()
     Print("Loaded successfully. Use /prestige for commands.")
 end
 
+local function ScheduleInitialization(delay)
+    if C_Timer and type(C_Timer.After) == "function" then
+        C_Timer.After(delay or 0, InitializeAddon)
+    else
+        InitializeAddon()
+    end
+end
+
+local function HandleWorldEntry()
+    InitializeAddon()
+
+    if addonInitialized then
+        local ok, err = pcall(function()
+            CreatePrestigeHUD()
+            OpenPrestigeUI()
+            SyncCompletedQuests()
+        end)
+        if not ok then
+            Print("World-entry refresh failed: " .. tostring(err))
+        end
+    end
+end
+
 eventFrame:RegisterEvent("ADDON_LOADED")
 
 eventFrame:SetScript("OnEvent", function(self, event, ...)
     if event == "ADDON_LOADED" then
         local loadedAddon = ...
-        if loadedAddon == ADDON_NAME and IsLoggedIn and IsLoggedIn() then
-            InitializeAddon()
+        if loadedAddon == ADDON_NAME then
+            -- SavedVariables are ready at ADDON_LOADED. Do not gate this on
+            -- IsLoggedIn(), which can still be false during initial loading.
+            ScheduleInitialization(0.1)
         end
         return
     elseif event == "PLAYER_LOGIN" then
-        InitializeAddon()
+        ScheduleInitialization(0.1)
         return
     elseif event == "PLAYER_ENTERING_WORLD" then
-        -- Some addon managers load this addon after PLAYER_LOGIN. Initialize here too.
-        InitializeAddon()
-        -- Reapply the persistent HUD and make the main window visible after loading.
-        CreatePrestigeHUD()
+        -- /reload does not require a fresh PLAYER_LOGIN. Retry after the
+        -- loading transition so the same path works for login and reload.
+        ScheduleInitialization(0.5)
         if C_Timer and type(C_Timer.After) == "function" then
-            C_Timer.After(2, function()
-                CreatePrestigeHUD()
-                OpenPrestigeUI()
-                SyncCompletedQuests()
-            end)
+            C_Timer.After(2, HandleWorldEntry)
+            C_Timer.After(5, HandleWorldEntry)
         else
-            OpenPrestigeUI()
-            SyncCompletedQuests()
+            HandleWorldEntry()
         end
         return
     end
