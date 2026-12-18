@@ -1615,12 +1615,23 @@ end
 
 local function SavePrestigeHUDPosition(widget, keyX, keyY)
     if not widget then return end
+
+    -- Stop first: while StartMoving is active, the frame can still carry a
+    -- transient drag anchor. Read its final center only after movement ends.
+    widget:StopMovingOrSizing()
     local x, y = widget:GetCenter()
     local parentX, parentY = UIParent:GetCenter()
     if x and y and parentX and parentY then
+        local offsetX, offsetY = x - parentX, y - parentY
         local settings = GetNotificationSettings()
-        settings[keyX], settings[keyY] = x - parentX, y - parentY
+        settings[keyX], settings[keyY] = offsetX, offsetY
         if widget == PRESTIGE_HUD.level then settings.prestigeLevelAttachToPlayerFrame = false end
+
+        -- Normalize every moved widget to one stable UIParent-relative anchor.
+        -- This prevents WoW's temporary drag points from being reused on lock,
+        -- scale changes, or the next HUD rebuild.
+        widget:ClearAllPoints()
+        widget:SetPoint("CENTER", UIParent, "CENTER", offsetX, offsetY)
     end
     SetPrestigeHUDMoveMode(widget, false)
     UpdatePrestigeHUD()

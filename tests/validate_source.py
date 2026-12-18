@@ -182,3 +182,12 @@ require(
     and "achievement.reward) or 0) * 0.1" in source,
     "Prestige achievements continue in 250-level milestones with reduced XP rewards",
 )
+
+require(
+    "widget:StopMovingOrSizing()" in source
+    and "local offsetX, offsetY = x - parentX, y - parentY" in source
+    and 'widget:SetPoint("CENTER", UIParent, "CENTER", offsetX, offsetY)' in source
+    and source.index("widget:StopMovingOrSizing()", source.index("local function SavePrestigeHUDPosition"))
+        < source.index("local x, y = widget:GetCenter()", source.index("local function SavePrestigeHUDPosition")),
+    "locking a moved HUD widget stops dragging, saves its final center and normalizes its UIParent anchor",
+)
