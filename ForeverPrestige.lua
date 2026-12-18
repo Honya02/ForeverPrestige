@@ -693,6 +693,17 @@ local function InitializeProfile(profile)
     profile.settings.xpDirection = profile.settings.xpDirection == "DOWN" and "DOWN" or "UP"
     profile.settings.xpStackMode = profile.settings.xpStackMode == "STACK" and "STACK" or "OVERLAP"
     profile.settings.xpDuration = math.max(1, math.min(10, tonumber(profile.settings.xpDuration) or 3))
+    profile.settings.xpFontSize = math.max(10, math.min(40, tonumber(profile.settings.xpFontSize) or 25))
+    profile.settings.xpAlpha = math.max(0.1, math.min(1, tonumber(profile.settings.xpAlpha) or 1))
+    profile.settings.xpScale = math.max(0.5, math.min(2, tonumber(profile.settings.xpScale) or 1))
+    profile.settings.xpOutline = profile.settings.xpOutline ~= false
+    profile.settings.xpStackSpacing = math.max(20, math.min(110, tonumber(profile.settings.xpStackSpacing) or 60))
+    profile.settings.xpTravelDistance = math.max(20, math.min(180, tonumber(profile.settings.xpTravelDistance) or 72))
+    profile.settings.toastDuration = math.max(2, math.min(12, tonumber(profile.settings.toastDuration) or 4.1))
+    profile.settings.toastAlpha = math.max(0.1, math.min(1, tonumber(profile.settings.toastAlpha) or 1))
+    profile.settings.toastFont = math.max(1, tonumber(profile.settings.toastFont) or 1)
+    profile.settings.toastFontSize = math.max(9, math.min(24, tonumber(profile.settings.toastFontSize) or 13))
+    profile.settings.toastBorderSize = math.max(0, math.min(8, tonumber(profile.settings.toastBorderSize) or 2))
 
     -- Persistent HUD widgets: XP progress bar and current Prestige level.
     profile.settings.showPrestigeXPBar = profile.settings.showPrestigeXPBar ~= false
@@ -710,6 +721,11 @@ local function InitializeProfile(profile)
     profile.settings.prestigeLevelFont = math.max(1, tonumber(profile.settings.prestigeLevelFont) or 1)
     profile.settings.prestigeBarColor = math.max(1, tonumber(profile.settings.prestigeBarColor) or 2)
     profile.settings.prestigeTextColor = math.max(1, tonumber(profile.settings.prestigeTextColor) or 2)
+    profile.settings.prestigeLevelFrameSize = math.max(112, math.min(220, tonumber(profile.settings.prestigeLevelFrameSize) or 160))
+    profile.settings.prestigeLevelDiscSize = math.max(52, math.min(112, tonumber(profile.settings.prestigeLevelDiscSize) or 84))
+    profile.settings.prestigeLevelRankFontSize = math.max(8, math.min(20, tonumber(profile.settings.prestigeLevelRankFontSize) or 10))
+    profile.settings.prestigeLevelNumberAlpha = math.max(0.1, math.min(1, tonumber(profile.settings.prestigeLevelNumberAlpha) or 1))
+    profile.settings.prestigeLevelRankOutline = profile.settings.prestigeLevelRankOutline ~= false
 end
 
 local function InitializeDatabase()
@@ -721,6 +737,7 @@ local function InitializeDatabase()
     ForeverPrestigeAccountDB.achievementClaims = ForeverPrestigeAccountDB.achievementClaims or {}
     ForeverPrestigeAccountDB.legacyDungeonCriteria = ForeverPrestigeAccountDB.legacyDungeonCriteria or {}
     ForeverPrestigeAccountDB.legacyDungeonCriteriaCount = tonumber(ForeverPrestigeAccountDB.legacyDungeonCriteriaCount) or 0
+    ForeverPrestigeAccountDB.uiProfiles = ForeverPrestigeAccountDB.uiProfiles or {}
     ForeverPrestigeAccountDB.legacyAchievements = tonumber(ForeverPrestigeAccountDB.legacyAchievements) or 0
 
     ForeverPrestigeDB.test = ForeverPrestigeDB.test or {}
@@ -926,11 +943,15 @@ local function ShowFloatingPrestigeXP(amount, creatureName)
             stackIndex = stackIndex + 1
         end
     end
-    local stackSpacing = stackMode == "STACK" and 60 or 34
-    local scrollDistance = stackMode == "STACK" and 90 or 72
+    local stackSpacing = stackMode == "STACK" and math.max(20, math.min(110, tonumber(settings.xpStackSpacing) or 60)) or 34
+    local scrollDistance = math.max(20, math.min(180, tonumber(settings.xpTravelDistance) or 72))
     local direction = settings.xpDirection or "UP"
     local sign = direction == "DOWN" and -1 or 1
     local duration = math.max(1, math.min(10, settings.xpDuration or 3))
+    local alpha = math.max(0.1, math.min(1, tonumber(settings.xpAlpha) or 1))
+    local scale = math.max(0.5, math.min(2, tonumber(settings.xpScale) or 1))
+    local fontSize = math.max(10, math.min(40, tonumber(settings.xpFontSize) or 25))
+    local outline = settings.xpOutline == false and "" or "OUTLINE"
     local color = GetXPColor(settings)
     local font = XP_FONTS[settings.xpFont] or XP_FONTS[1]
     local x, y = GetXPAnchor(settings)
@@ -938,20 +959,22 @@ local function ShowFloatingPrestigeXP(amount, creatureName)
     local frame = CreateFrame("Frame", nil, UIParent)
     frame:SetFrameStrata("HIGH")
     frame:SetSize(340, stackMode == "STACK" and 56 or 52)
+    frame:SetScale(scale)
+    frame:SetAlpha(alpha)
     frame.xpStackIndex = stackIndex
     frame:SetPoint("CENTER", UIParent, "CENTER", x, y + sign * stackIndex * stackSpacing)
     frame:SetAlpha(1)
 
     local xpText = frame:CreateFontString(nil, "OVERLAY")
     xpText:SetPoint("CENTER", frame, "CENTER", 0, 7)
-    xpText:SetFont(font.path, 25, "OUTLINE")
+    xpText:SetFont(font.path, fontSize, outline)
     xpText:SetText("|c" .. color.hex .. "+" .. tostring(amount) .. " XP|r")
     if xpText.SetShadowOffset then xpText:SetShadowOffset(1, -1) end
 
     if creatureName and creatureName ~= "" then
         local mobText = frame:CreateFontString(nil, "OVERLAY")
         mobText:SetPoint("TOP", xpText, "BOTTOM", 0, -1)
-        mobText:SetFont(font.path, 12, "OUTLINE")
+        mobText:SetFont(font.path, math.max(8, math.floor(fontSize * 0.48)), outline)
         mobText:SetText("|cffd8c5ed" .. tostring(creatureName) .. "|r")
     end
 
@@ -965,7 +988,7 @@ local function ShowFloatingPrestigeXP(amount, creatureName)
             x, y + sign * (stackIndex * stackSpacing + progress * scrollDistance))
         local fadeStart = math.max(0, duration - 0.65)
         if elapsed > fadeStart then
-            self:SetAlpha(math.max(0, 1 - (elapsed - fadeStart) / math.max(0.01, duration - fadeStart)))
+            self:SetAlpha(alpha * math.max(0, 1 - (elapsed - fadeStart) / math.max(0.01, duration - fadeStart)))
         end
         if elapsed >= duration then
             self:SetScript("OnUpdate", nil)
@@ -998,15 +1021,27 @@ local function ShowAchievementCelebration(achievement)
 
     local bg = frame:CreateTexture(nil, "BACKGROUND")
     bg:SetTexture("Interface\\Buttons\\WHITE8X8")
-    bg:SetVertexColor(0.025, 0.022, 0.018, 0.96)
+    bg:SetVertexColor(tonumber(settings.toastBgR) or 0.025, tonumber(settings.toastBgG) or 0.022,
+        tonumber(settings.toastBgB) or 0.018, tonumber(settings.toastBgA) or 0.96)
     bg:SetAllPoints(frame)
-
-    local border = frame:CreateTexture(nil, "BORDER")
-    border:SetTexture("Interface\\Buttons\\WHITE8X8")
-    border:SetVertexColor(0.78, 0.58, 0.24, 1)
-    border:SetPoint("TOPLEFT", frame, "TOPLEFT", 0, 0)
-    border:SetPoint("TOPRIGHT", frame, "TOPRIGHT", 0, 0)
-    border:SetHeight(2)
+    local borderR, borderG = tonumber(settings.toastBorderR) or 0.78, tonumber(settings.toastBorderG) or 0.58
+    local borderB, borderA = tonumber(settings.toastBorderB) or 0.24, tonumber(settings.toastBorderA) or 1
+    local borderSize = math.max(0, math.min(8, tonumber(settings.toastBorderSize) or 2))
+    if borderSize > 0 then
+        local function Edge(a, b, width, height)
+            local edge = frame:CreateTexture(nil, "BORDER")
+            edge:SetTexture("Interface\\Buttons\\WHITE8X8")
+            edge:SetVertexColor(borderR, borderG, borderB, borderA)
+            edge:SetPoint(a[1], frame, a[2], a[3], a[4])
+            edge:SetPoint(b[1], frame, b[2], b[3], b[4])
+            if width then edge:SetWidth(width) end
+            if height then edge:SetHeight(height) end
+        end
+        Edge({ "TOPLEFT", "TOPLEFT", 0, 0 }, { "TOPRIGHT", "TOPRIGHT", 0, 0 }, nil, borderSize)
+        Edge({ "BOTTOMLEFT", "BOTTOMLEFT", 0, 0 }, { "BOTTOMRIGHT", "BOTTOMRIGHT", 0, 0 }, nil, borderSize)
+        Edge({ "TOPLEFT", "TOPLEFT", 0, 0 }, { "BOTTOMLEFT", "BOTTOMLEFT", 0, 0 }, borderSize, nil)
+        Edge({ "TOPRIGHT", "TOPRIGHT", 0, 0 }, { "BOTTOMRIGHT", "BOTTOMRIGHT", 0, 0 }, borderSize, nil)
+    end
 
     local icon = frame:CreateTexture(nil, "ARTWORK")
     icon:SetTexture(achievement.icon or "Interface\\Icons\\INV_Misc_Note_01")
@@ -1014,32 +1049,42 @@ local function ShowAchievementCelebration(achievement)
     icon:SetPoint("LEFT", frame, "LEFT", 16, -2)
     icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
 
-    local heading = frame:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+    local toastFont = XP_FONTS[tonumber(settings.toastFont) or 1] or XP_FONTS[1]
+    local toastFontSize = math.max(9, math.min(24, tonumber(settings.toastFontSize) or 13))
+    local heading = frame:CreateFontString(nil, "OVERLAY")
     heading:SetPoint("TOPLEFT", icon, "TOPRIGHT", 14, -4)
-    heading:SetText("|cffffd34eACHIEVEMENT UNLOCKED!|r")
-
-    local name = frame:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge")
+    heading:SetFont(toastFont.path, toastFontSize, "OUTLINE")
+    heading:SetText("ACHIEVEMENT UNLOCKED!")
+    heading:SetTextColor(tonumber(settings.toastTitleR) or 1, tonumber(settings.toastTitleG) or 0.83,
+        tonumber(settings.toastTitleB) or 0.31, tonumber(settings.toastTitleA) or 1)
+    local name = frame:CreateFontString(nil, "OVERLAY")
     name:SetPoint("TOPLEFT", heading, "BOTTOMLEFT", 0, -8)
     name:SetWidth(255)
     name:SetJustifyH("LEFT")
+    name:SetFont(toastFont.path, toastFontSize + 2, "OUTLINE")
     name:SetText(achievement.name)
-
-    local sub = frame:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+    name:SetTextColor(tonumber(settings.toastTextR) or 0.94, tonumber(settings.toastTextG) or 0.92,
+        tonumber(settings.toastTextB) or 0.86, tonumber(settings.toastTextA) or 1)
+    local sub = frame:CreateFontString(nil, "OVERLAY")
     sub:SetPoint("BOTTOMLEFT", name, "BOTTOMLEFT", 0, -18)
-    sub:SetText("|cffc9b58aForeverPrestige|r")
-
+    sub:SetFont(toastFont.path, math.max(8, toastFontSize - 3), "OUTLINE")
+    sub:SetText("ForeverPrestige")
+    sub:SetTextColor(0.79, 0.71, 0.54, 1)
     local elapsed = 0
+    local toastDuration = math.max(2, math.min(12, tonumber(settings.toastDuration) or 4.1))
+    local toastAlpha = math.max(0.1, math.min(1, tonumber(settings.toastAlpha) or 1))
+    local fadeStart = math.max(0.5, toastDuration - 0.7)
     frame:SetAlpha(0)
     frame:SetScript("OnUpdate", function(self, delta)
         elapsed = elapsed + delta
         local alpha = 1
         if elapsed < 0.25 then
             alpha = elapsed / 0.25
-        elseif elapsed > 3.4 then
-            alpha = math.max(0, 1 - (elapsed - 3.4) / 0.7)
+        elseif elapsed > fadeStart then
+            alpha = math.max(0, 1 - (elapsed - fadeStart) / math.max(0.01, toastDuration - fadeStart))
         end
-        self:SetAlpha(alpha)
-        if elapsed >= 4.1 then self:SetScript("OnUpdate", nil); self:Hide() end
+        self:SetAlpha(alpha * toastAlpha)
+        if elapsed >= toastDuration then self:SetScript("OnUpdate", nil); self:Hide() end
     end)
 end
 
@@ -1262,8 +1307,8 @@ local function ApplyPrestigeBarBorder(bar, size, r, g, b, a)
 end
 
 -- Keep the level number centered inside the black disc: shrink the font for long numbers.
-local function FitPrestigeLevelText(fontString, fontIndex, baseSize, outline)
-    local maxWidth = PRESTIGE_DISC_SIZE - 16
+local function FitPrestigeLevelText(fontString, fontIndex, baseSize, outline, discSize)
+    local maxWidth = math.max(30, (tonumber(discSize) or PRESTIGE_DISC_SIZE) - 16)
     ApplyPrestigeHUDFont(fontString, fontIndex, baseSize, outline)
     local width = fontString:GetStringWidth() or 0
     if width > maxWidth and width > 0 then
@@ -1317,15 +1362,28 @@ local function UpdatePrestigeHUD()
         local nr, ng, nb = HUDColor(settings, "prestigeLevelText", 1, 1, 1, 1)
         levelFrame.number:SetTextColor(nr, ng, nb, 1)
     end
+    local discSize = math.max(52, math.min(112, tonumber(settings.prestigeLevelDiscSize) or PRESTIGE_DISC_SIZE))
+    local frameSize = math.max(112, math.min(220, tonumber(settings.prestigeLevelFrameSize) or PRESTIGE_FRAME_SIZE))
+    levelFrame.background:SetSize(discSize, discSize)
+    levelFrame.ring:SetSize(frameSize, frameSize)
     FitPrestigeLevelText(levelFrame.number, settings.prestigeLevelFont,
-        HUDOption(settings, "prestigeLevelFontSize", 25), HUDOption(settings, "prestigeLevelOutline", true))
+        HUDOption(settings, "prestigeLevelFontSize", 25), HUDOption(settings, "prestigeLevelOutline", true), discSize)
+    local nr, ng, nb, na = HUDColor(settings, "prestigeLevelText", 1, 1, 1, 1)
+    if HUDOption(settings, "prestigeLevelTextTier", false) then
+        levelFrame.number:SetTextColor(tier.r, tier.g, tier.b, HUDOption(settings, "prestigeLevelNumberAlpha", 1))
+    else
+        levelFrame.number:SetTextColor(nr, ng, nb, HUDOption(settings, "prestigeLevelNumberAlpha", na))
+    end
     levelFrame.background:SetVertexColor(HUDColor(settings, "prestigeLevelBg", 0.015, 0.015, 0.018, 1))
     ApplyPrestigeHUDFrame(levelFrame, level)
+    if not tier.locked then levelFrame.ring:SetVertexColor(HUDColor(settings, "prestigeLevelFrameTint", 1, 1, 1, 1)) end
     levelFrame.ring:SetAlpha(HUDOption(settings, "prestigeLevelFrameAlpha", 1))
     if HUDOption(settings, "prestigeLevelShowRank", false) then
         levelFrame.rank:SetText(tier.name)
-        levelFrame.rank:SetTextColor(tier.r, tier.g, tier.b, 1)
-        ApplyPrestigeHUDFont(levelFrame.rank, settings.prestigeLevelFont, 10, true)
+        local rr, rg, rb, ra = HUDColor(settings, "prestigeLevelRankText", tier.r, tier.g, tier.b, 1)
+        levelFrame.rank:SetTextColor(rr, rg, rb, ra)
+        ApplyPrestigeHUDFont(levelFrame.rank, settings.prestigeLevelRankFont or settings.prestigeLevelFont,
+            HUDOption(settings, "prestigeLevelRankFontSize", 10), HUDOption(settings, "prestigeLevelRankOutline", true))
         levelFrame.rank:Show()
     else
         levelFrame.rank:Hide()
@@ -3548,19 +3606,29 @@ local function ResetButton(parent, keys, panelRefresh)
 end
 
 local BAR_KEYS = {
-    "prestigeBarFillR", "prestigeBarFillG", "prestigeBarFillB",
-    "prestigeBarBgR", "prestigeBarBgG", "prestigeBarBgB", "prestigeBarBgA",
-    "prestigeBarBorderR", "prestigeBarBorderG", "prestigeBarBorderB", "prestigeBarBorderA", "prestigeBarBorderSize",
-    "prestigeBarHighlight", "prestigeBarAlpha", "prestigeBarFontSize", "prestigeBarOutline",
-    "prestigeBarTextR", "prestigeBarTextG", "prestigeBarTextB",
-    "prestigeBarPercentR", "prestigeBarPercentG", "prestigeBarPercentB",
-    "prestigeBarShowValue", "prestigeBarShowPercent",
+    "showPrestigeXPBar", "prestigeBarX", "prestigeBarY", "prestigeBarWidth", "prestigeBarHeight", "prestigeBarScale",
+    "prestigeBarColor", "prestigeBarFillR", "prestigeBarFillG", "prestigeBarFillB", "prestigeBarBgR", "prestigeBarBgG",
+    "prestigeBarBgB", "prestigeBarBgA", "prestigeBarBorderR", "prestigeBarBorderG", "prestigeBarBorderB",
+    "prestigeBarBorderA", "prestigeBarBorderSize", "prestigeBarHighlight", "prestigeBarAlpha", "prestigeBarFont",
+    "prestigeBarFontSize", "prestigeBarOutline", "prestigeBarTextR", "prestigeBarTextG", "prestigeBarTextB",
+    "prestigeBarPercentR", "prestigeBarPercentG", "prestigeBarPercentB", "prestigeBarShowValue", "prestigeBarShowPercent",
 }
 local LEVEL_KEYS = {
-    "prestigeLevelBgR", "prestigeLevelBgG", "prestigeLevelBgB", "prestigeLevelBgA",
-    "prestigeLevelFrameAlpha", "prestigeLevelShowRank", "prestigeLevelFontSize", "prestigeLevelOutline",
-    "prestigeLevelTextR", "prestigeLevelTextG", "prestigeLevelTextB", "prestigeLevelTextTier",
+    "showPrestigeLevelHUD", "prestigeLevelAttachToPlayerFrame", "prestigeLevelX", "prestigeLevelY", "prestigeLevelScale",
+    "prestigeLevelFrameSize", "prestigeLevelDiscSize", "prestigeLevelBgR", "prestigeLevelBgG", "prestigeLevelBgB",
+    "prestigeLevelBgA", "prestigeLevelFrameAlpha", "prestigeLevelFrameTintR", "prestigeLevelFrameTintG",
+    "prestigeLevelFrameTintB", "prestigeLevelFrameTintA", "prestigeLevelShowRank", "prestigeLevelFont",
+    "prestigeLevelFontSize", "prestigeLevelOutline", "prestigeLevelTextR", "prestigeLevelTextG", "prestigeLevelTextB",
+    "prestigeLevelTextTier", "prestigeLevelNumberAlpha", "prestigeLevelRankFont", "prestigeLevelRankFontSize",
+    "prestigeLevelRankOutline", "prestigeLevelRankTextR", "prestigeLevelRankTextG", "prestigeLevelRankTextB",
+    "prestigeLevelRankTextA",
 }
+local FLOATING_KEYS = { "showFloatingXP", "xpFont", "xpFontSize", "xpColor", "xpColorR", "xpColorG", "xpColorB",
+    "xpDirection", "xpStackMode", "xpDuration", "xpAlpha", "xpScale", "xpOutline", "xpStackSpacing", "xpTravelDistance" }
+local TOAST_KEYS = { "showAchievementToast", "toastPosition", "toastX", "toastY", "toastScale", "toastDuration",
+    "toastAlpha", "toastFont", "toastFontSize", "toastBgR", "toastBgG", "toastBgB", "toastBgA", "toastBorderR",
+    "toastBorderG", "toastBorderB", "toastBorderA", "toastBorderSize", "toastTitleR", "toastTitleG", "toastTitleB",
+    "toastTitleA", "toastTextR", "toastTextG", "toastTextB", "toastTextA" }
 
 local function BuildGeneralPanel(parent)
     local L = NewPanel(parent)
@@ -3709,6 +3777,7 @@ local function BuildBarPanel(parent)
     end, function(p)
         return KeySwatch(p, "Percent color", "prestigeBarPercent", { 1, 0.82, 0.42, 1 }, false, Apply)
     end, 24)
+    L:Add(OptionSlider(L.content, "Fill opacity", "prestigeBarFillA", 1, 0.1, 1, 0.05, Apply, PercentFormat))
     L:Add(OptionCheck(L.content, "Text outline", "prestigeBarOutline", true, Apply))
     L:Add(ResetButton(L.content, BAR_KEYS, function() L:Refresh() end), 24)
     L:Finish()
@@ -3742,9 +3811,16 @@ local function BuildLevelPanel(parent)
         return OptionSlider(p, "Frame opacity", "prestigeLevelFrameAlpha", 1, 0.2, 1, 0.05, Apply, PercentFormat)
     end)
     L:Row(function(p)
+        return Slider(p, "Frame artwork size", 112, 220, 2, function() return Opt("prestigeLevelFrameSize", 160) end,
+            function(value) S().prestigeLevelFrameSize = value; Apply() end, PixelFormat)
+    end, function(p)
+        return Slider(p, "Center disc size", 52, 112, 2, function() return Opt("prestigeLevelDiscSize", 84) end,
+            function(value) S().prestigeLevelDiscSize = value; Apply() end, PixelFormat)
+    end)
+    L:Row(function(p)
         return KeySwatch(p, "Center color & opacity", "prestigeLevelBg", { 0.015, 0.015, 0.018, 1 }, true, Apply)
     end, function(p)
-        return OptionCheck(p, "Show rank name below", "prestigeLevelShowRank", false, Apply)
+        return KeySwatch(p, "Frame tint", "prestigeLevelFrameTint", { 1, 1, 1, 1 }, true, Apply)
     end, 24)
     L:Add(Header(L.content, "Number"))
     L:Row(function(p)
@@ -3760,8 +3836,23 @@ local function BuildLevelPanel(parent)
         return OptionCheck(p, "Use rank color", "prestigeLevelTextTier", false, Apply,
             "Colors the number with the current rank color instead of the custom color.")
     end, 24)
-    L:Add(OptionCheck(L.content, "Text outline", "prestigeLevelOutline", true, Apply))
-    L:Add(Note(L.content, "The frame art changes automatically at levels 1, 10, 50, 100, 500, 1000, 2500 and 5000."))
+    L:Row(function(p)
+        return OptionSlider(p, "Number opacity", "prestigeLevelNumberAlpha", 1, 0.1, 1, 0.05, Apply, PercentFormat)
+    end, function(p) return OptionCheck(p, "Text outline", "prestigeLevelOutline", true, Apply) end)
+    L:Add(Header(L.content, "Rank label"))
+    L:Add(OptionCheck(L.content, "Show rank name below", "prestigeLevelShowRank", false, Apply))
+    L:Row(function(p)
+        return Dropdown(p, "Rank font", FontItems, function() return S().prestigeLevelRankFont or S().prestigeLevelFont end,
+            function(value) S().prestigeLevelRankFont = value; Apply() end)
+    end, function(p)
+        return OptionSlider(p, "Rank font size", "prestigeLevelRankFontSize", 10, 8, 20, 1, Apply, PixelFormat)
+    end)
+    L:Row(function(p)
+        return KeySwatch(p, "Rank text color", "prestigeLevelRankText", { 0.9, 0.75, 0.45, 1 }, true, Apply)
+    end, function(p)
+        return OptionCheck(p, "Rank text outline", "prestigeLevelRankOutline", true, Apply)
+    end)
+    L:Add(Note(L.content, "Frame artwork changes automatically at Prestige milestones. Frame size scales the supplied artwork; it does not redraw its internal ornament."))
     L:Add(ResetButton(L.content, LEVEL_KEYS, function() L:Refresh() end), 24)
     L:Finish()
     UI.levelPanel = L
@@ -3797,17 +3888,20 @@ local function BuildFloatingPanel(parent)
     L:Row(function(p)
         return Dropdown(p, "Layout",
             function() return { { value = "STACK", text = "No overlap" }, { value = "OVERLAP", text = "Overlap" } } end,
-            function() return S().xpStackMode end,
-            function(value) S().xpStackMode = value end)
+            function() return S().xpStackMode end, function(value) S().xpStackMode = value end)
     end, function(p)
-        return Slider(p, "Visible time", 1, 10, 1,
-            function() return S().xpDuration end,
-            function(value) S().xpDuration = value end,
-            function(value) return math.floor(value + 0.5) .. " s" end)
+        return Slider(p, "Visible time", 1, 10, 1, function() return S().xpDuration end,
+            function(value) S().xpDuration = value end, function(value) return math.floor(value + 0.5) .. " s" end)
     end)
-    L:Add(Swatch(L.content, "Text color",
-        function() local c = GetXPColor(S()); return c.r, c.g, c.b, 1 end,
+    L:Row(function(p) return OptionSlider(p, "Font size", "xpFontSize", 25, 10, 40, 1, nil, PixelFormat) end,
+        function(p) return OptionSlider(p, "Opacity", "xpAlpha", 1, 0.1, 1, 0.05, nil, PercentFormat) end)
+    L:Row(function(p) return OptionSlider(p, "Scale", "xpScale", 1, 0.5, 2, 0.05, nil, PercentFormat) end,
+        function(p) return OptionCheck(p, "Text outline", "xpOutline", true) end)
+    L:Row(function(p) return OptionSlider(p, "Stack spacing", "xpStackSpacing", 60, 20, 110, 5, nil, PixelFormat) end,
+        function(p) return OptionSlider(p, "Travel distance", "xpTravelDistance", 72, 20, 180, 5, nil, PixelFormat) end)
+    L:Add(Swatch(L.content, "Text color", function() local c = GetXPColor(S()); return c.r, c.g, c.b, 1 end,
         function(r, g, b) S().xpColorR, S().xpColorG, S().xpColorB = r, g, b end))
+    L:Add(ResetButton(L.content, FLOATING_KEYS, function() L:Refresh() end), 24)
     L:Finish()
     return L
 end
@@ -3826,6 +3920,17 @@ local function BuildToastPanel(parent)
             if preview then preview:SetScale(value) end
         end,
         function(value) return math.floor(value * 100 + 0.5) .. "%" end))
+    L:Row(function(p) return OptionSlider(p, "Visible time", "toastDuration", 4.1, 2, 12, 0.5, nil,
+        function(value) return string.format("%.1f s", value) end) end,
+        function(p) return OptionSlider(p, "Opacity", "toastAlpha", 1, 0.1, 1, 0.05, nil, PercentFormat) end)
+    L:Row(function(p) return Dropdown(p, "Font", FontItems, function() return S().toastFont end,
+        function(value) S().toastFont = value end) end,
+        function(p) return OptionSlider(p, "Font size", "toastFontSize", 13, 9, 24, 1, nil, PixelFormat) end)
+    L:Row(function(p) return KeySwatch(p, "Background color & opacity", "toastBg", { 0.025, 0.022, 0.018, 0.96 }, true) end,
+        function(p) return KeySwatch(p, "Border color & opacity", "toastBorder", { 0.78, 0.58, 0.24, 1 }, true) end, 24)
+    L:Row(function(p) return OptionSlider(p, "Border thickness", "toastBorderSize", 2, 0, 8, 1, nil, PixelFormat) end,
+        function(p) return KeySwatch(p, "Heading color", "toastTitle", { 1, 0.83, 0.31, 1 }, true) end, 24)
+    L:Add(KeySwatch(L.content, "Achievement name color", "toastText", { 0.94, 0.92, 0.86, 1 }, true))
     L:Row(function(p)
         return Button(p, "Move / lock position", 160, 24, ToggleToastMover)
     end, function(p)
@@ -3837,6 +3942,7 @@ local function BuildToastPanel(parent)
             settings.showAchievementToast = wasEnabled
         end)
     end, 24)
+    L:Add(ResetButton(L.content, TOAST_KEYS, function() L:Refresh() end), 24)
     L:Finish()
     return L
 end
@@ -3859,6 +3965,141 @@ local function BuildSoundPanel(parent)
     return L
 end
 
+
+local PROFILE_KEYS = {
+    "uiScale", "uiAlpha", "uiFontDelta", "uiAccentR", "uiAccentG", "uiAccentB", "windowW", "windowH",
+    "showPrestigeXPBar", "prestigeBarX", "prestigeBarY", "prestigeBarWidth", "prestigeBarHeight", "prestigeBarScale",
+    "prestigeBarColor", "prestigeBarFillR", "prestigeBarFillG", "prestigeBarFillB", "prestigeBarBgR", "prestigeBarBgG",
+    "prestigeBarBgB", "prestigeBarBgA", "prestigeBarBorderR", "prestigeBarBorderG", "prestigeBarBorderB",
+    "prestigeBarBorderA", "prestigeBarBorderSize", "prestigeBarHighlight", "prestigeBarAlpha", "prestigeBarFont",
+    "prestigeBarFontSize", "prestigeBarOutline", "prestigeBarTextR", "prestigeBarTextG", "prestigeBarTextB",
+    "prestigeBarPercentR", "prestigeBarPercentG", "prestigeBarPercentB", "prestigeBarShowValue", "prestigeBarShowPercent",
+    "showPrestigeLevelHUD", "prestigeLevelAttachToPlayerFrame", "prestigeLevelX", "prestigeLevelY", "prestigeLevelScale",
+    "prestigeLevelFrameSize", "prestigeLevelDiscSize", "prestigeLevelBgR", "prestigeLevelBgG", "prestigeLevelBgB",
+    "prestigeLevelBgA", "prestigeLevelFrameAlpha", "prestigeLevelFrameTintR", "prestigeLevelFrameTintG",
+    "prestigeLevelFrameTintB", "prestigeLevelFrameTintA", "prestigeLevelShowRank", "prestigeLevelFont",
+    "prestigeLevelFontSize", "prestigeLevelOutline", "prestigeLevelTextR", "prestigeLevelTextG", "prestigeLevelTextB",
+    "prestigeLevelTextTier", "prestigeLevelNumberAlpha", "prestigeLevelRankFont", "prestigeLevelRankFontSize",
+    "prestigeLevelRankOutline", "prestigeLevelRankTextR", "prestigeLevelRankTextG", "prestigeLevelRankTextB",
+    "prestigeLevelRankTextA", "showFloatingXP", "xpFont", "xpFontSize", "xpColor", "xpColorR", "xpColorG",
+    "xpColorB", "xpDirection", "xpStackMode", "xpDuration", "xpAlpha", "xpScale", "xpOutline", "xpStackSpacing",
+    "xpTravelDistance", "showAchievementToast", "toastPosition", "toastX", "toastY", "toastScale", "toastDuration",
+    "toastAlpha", "toastFont", "toastFontSize", "toastBgR", "toastBgG", "toastBgB", "toastBgA", "toastBorderR",
+    "toastBorderG", "toastBorderB", "toastBorderA", "toastBorderSize", "toastTitleR", "toastTitleG", "toastTitleB",
+    "toastTitleA", "toastTextR", "toastTextG", "toastTextB", "toastTextA", "playAchievementSound", "achievementSound",
+}
+local PROFILE_LOOKUP = {}
+for _, key in ipairs(PROFILE_KEYS) do PROFILE_LOOKUP[key] = true end
+local function ProfileStore()
+    ForeverPrestigeAccountDB.uiProfiles = ForeverPrestigeAccountDB.uiProfiles or {}
+    return ForeverPrestigeAccountDB.uiProfiles
+end
+local function ExportUISettings(settings)
+    local output = { "FPUI1" }
+    for _, key in ipairs(PROFILE_KEYS) do
+        local value = settings[key]
+        if value ~= nil and type(value) ~= "table" then
+            local encoded = type(value) == "boolean" and (value and "true" or "false") or tostring(value)
+            if not encoded:find("[;=]") then output[#output + 1] = key .. "=" .. encoded end
+        end
+    end
+    return table.concat(output, ";")
+end
+local function ImportUISettings(payload)
+    if type(payload) ~= "string" or not payload:match("^FPUI1;") then return false end
+    local count = 0
+    for pair in payload:gmatch("[^;]+") do
+        local key, value = pair:match("^([^=]+)=(.*)$")
+        if key and PROFILE_LOOKUP[key] then
+            if value == "true" or value == "false" then S()[key] = value == "true"; count = count + 1
+            elseif tonumber(value) ~= nil then S()[key] = tonumber(value); count = count + 1
+            elseif key == "xpDirection" and (value == "UP" or value == "DOWN") then S()[key] = value; count = count + 1
+            elseif key == "xpStackMode" and (value == "STACK" or value == "OVERLAP") then S()[key] = value; count = count + 1
+            elseif key == "achievementSound" and value:match("^[%w_]+$") then S()[key] = value; count = count + 1
+            elseif key == "toastPosition" and (value == "TOP" or value == "CENTER" or value == "BOTTOM") then S()[key] = value; count = count + 1
+        end
+    end
+    return count > 0, count
+end
+local function ApplyImportedSettings()
+    local settings = S()
+    windowAlpha = tonumber(settings.uiAlpha) or 0.97
+    ApplyFontDelta(tonumber(settings.uiFontDelta) or 0)
+    ApplyAccent(tonumber(settings.uiAccentR) or 0.96, tonumber(settings.uiAccentG) or 0.73, tonumber(settings.uiAccentB) or 0.26)
+    if uiFrame then
+        uiFrame:SetScale(tonumber(settings.uiScale) or 1)
+        if uiFrame.bg then uiFrame.bg:SetAlpha(windowAlpha) end
+        if settings.windowW and settings.windowH then uiFrame:SetSize(settings.windowW, settings.windowH) end
+    end
+    CreatePrestigeHUD()
+    if refreshers.settings then refreshers.settings() end
+end
+local function BuildProfilesPanel(parent)
+    local L = NewPanel(parent)
+    local selected = ""
+    local name = CreateFrame("EditBox", nil, L.content)
+    name:SetSize(240, 22); name:SetAutoFocus(false); name:SetFont(STANDARD_FONT, 12, "")
+    name:SetTextColor(T.text[1], T.text[2], T.text[3], 1); name:SetMaxLetters(32)
+    name.bg = Tex(name, "BACKGROUND", T.panelHi); name.bg:SetAllPoints(name); AddBorder(name, T.border, 1)
+    name:SetText("My profile")
+    L:Add(Header(L.content, "Saved profiles"))
+    L:Add(Note(L.content, "Profiles are saved account-wide and contain addon appearance and notification settings only. Prestige progress and achievements are never included."), 38)
+    L:Add(name, 26)
+    L:Add(Button(L.content, "Save current settings as profile", 220, 26, function()
+        local profileName = (name:GetText() or ""):match("^%s*(.-)%s*$")
+        if profileName == "" then Print("Enter a profile name first."); return end
+        local saved = {}
+        for _, key in ipairs(PROFILE_KEYS) do local value = S()[key]; if value ~= nil and type(value) ~= "table" then saved[key] = value end end
+        ProfileStore()[profileName] = saved; selected = profileName
+        Print("UI profile saved: " .. profileName)
+        if UI.profilePanel then UI.profilePanel:Refresh() end
+    end), 30)
+    local selector = Dropdown(L.content, "Profile", function()
+        local names, items = {}, {}
+        for profileName in pairs(ProfileStore()) do names[#names + 1] = profileName end
+        table.sort(names)
+        for _, profileName in ipairs(names) do items[#items + 1] = { value = profileName, text = profileName } end
+        if #items == 0 then items[1] = { value = "", text = "No saved profiles" } end
+        return items
+    end, function()
+        if selected ~= "" and ProfileStore()[selected] then return selected end
+        for profileName in pairs(ProfileStore()) do selected = profileName; return profileName end
+        return ""
+    end, function(value) selected = value end)
+    L:Add(selector, 48)
+    L:Row(function(p) return Button(p, "Apply profile", 120, 26, function()
+        local saved = ProfileStore()[selected]
+        if not saved then Print("Select a saved profile first."); return end
+        for _, key in ipairs(PROFILE_KEYS) do S()[key] = nil end
+        for key, value in pairs(saved) do if PROFILE_LOOKUP[key] then S()[key] = value end end
+        ApplyImportedSettings(); Print("UI profile applied: " .. selected)
+    end) end, function(p) return Button(p, "Delete profile", 120, 26, function()
+        if selected == "" or not ProfileStore()[selected] then return end
+        ProfileStore()[selected] = nil; Print("UI profile deleted: " .. selected)
+        selected = ""; if UI.profilePanel then UI.profilePanel:Refresh() end
+    end) end, 28)
+    L:Add(Header(L.content, "Import / export"))
+    local transfer = CreateFrame("EditBox", nil, L.content)
+    transfer:SetSize(450, 62); transfer:SetAutoFocus(false)
+    if transfer.SetMultiLine then transfer:SetMultiLine(true) end
+    if transfer.SetMaxLetters then transfer:SetMaxLetters(4096) end
+    transfer:SetFont(STANDARD_FONT, 10, ""); transfer:SetTextColor(T.text[1], T.text[2], T.text[3], 1)
+    transfer:SetJustifyH("LEFT"); transfer:SetJustifyV("TOP")
+    transfer.bg = Tex(transfer, "BACKGROUND", T.panelHi); transfer.bg:SetAllPoints(transfer); AddBorder(transfer, T.border, 1)
+    L:Add(transfer, 66)
+    L:Row(function(p) return Button(p, "Export current settings", 170, 26, function()
+        transfer:SetText(ExportUISettings(S())); transfer:SetFocus()
+        if transfer.HighlightText then transfer:HighlightText() end
+    end) end, function(p) return Button(p, "Import settings", 120, 26, function()
+        local ok, count = ImportUISettings(transfer:GetText() or "")
+        if not ok then Print("Invalid or empty ForeverPrestige settings string."); return end
+        ApplyImportedSettings(); Print("Imported " .. tostring(count) .. " settings.")
+    end) end, 28)
+    L:Add(Note(L.content, "Export: click Export, then Ctrl+C. Import: paste a FPUI1 string into the field and click Import. Only known settings are accepted; no code is executed."), 42)
+    L:Finish(); UI.profilePanel = L
+    return L
+end
+
 local SETTINGS_TREE = {
     { group = "GENERAL" },
     { key = "general", label = "Window & notifications", build = BuildGeneralPanel },
@@ -3869,6 +4110,8 @@ local SETTINGS_TREE = {
     { key = "floating", label = "Floating XP", build = BuildFloatingPanel },
     { key = "toast", label = "Achievement toast", build = BuildToastPanel },
     { key = "sound", label = "Sound", build = BuildSoundPanel },
+    { group = "PROFILES" },
+    { key = "profiles", label = "Profiles & import/export", build = BuildProfilesPanel },
 }
 
 local function BuildSettingsPage(page)

@@ -144,4 +144,28 @@ require(
     "XP bar opacity is both exposed in settings and applied to the live bar",
 )
 
+
+require(
+    'settings.xpFontSize' in source and 'settings.xpAlpha' in source and 'settings.xpScale' in source
+    and 'settings.xpStackSpacing' in source and 'settings.xpTravelDistance' in source,
+    "floating XP settings are applied to the live notification",
+)
+require(
+    'settings.toastDuration' in source and 'settings.toastAlpha' in source and 'settings.toastBorderSize' in source
+    and 'settings.toastBgA' in source and 'settings.toastFontSize' in source,
+    "achievement toast appearance and timing settings are applied",
+)
+require(
+    'local function BuildProfilesPanel' in source and 'local function ExportUISettings' in source
+    and 'local function ImportUISettings' in source and 'PROFILE_LOOKUP[key]' in source
+    and 'loadstring' not in source,
+    "account-wide UI profiles and safe import/export are implemented",
+)
+require(
+    'levelFrame.ring:SetSize(frameSize, frameSize)' in source
+    and 'levelFrame.background:SetSize(discSize, discSize)' in source
+    and 'prestigeLevelRankFontSize' in source,
+    "Prestige badge frame, disc and rank label are independently configurable",
+)
+
 print("All ForeverPrestige static regression checks passed.")
