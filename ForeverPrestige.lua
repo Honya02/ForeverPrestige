@@ -451,7 +451,9 @@ local ACHIEVEMENTS = {
     },
     {
         id = "ZONES_25",
-        icon = "Interface\\Icons\\INV_Misc_Compass_01",
+        -- Use the same verified classic map texture as Wanderer 50; the compass
+        -- texture is missing in the Forever client and appeared as a blank icon.
+        icon = "Interface\\Icons\\INV_Misc_Map_01",
         category = "Exploration",
         name = "Wanderer 25",
         description = "Visit 25 different zones.",
@@ -1276,13 +1278,8 @@ local function CreatePrestigeHUD()
         level:RegisterForDrag("LeftButton")
         level:SetClampedToScreen(true)
 
-        -- Dedicated prestige emblem: use a classic gem icon, never a coin/item-reward icon.
-        level.emblem = level:CreateTexture(nil, "ARTWORK")
-        level.emblem:SetTexture("Interface\\Icons\\INV_Misc_Gem_Diamond_01")
-        level.emblem:SetSize(52, 52)
-        level.emblem:SetPoint("CENTER", level, "CENTER", 0, -4)
-        level.emblem:SetTexCoord(0.08, 0.92, 0.08, 0.92)
-        level.emblem:SetAlpha(0.92)
+        -- Keep the level HUD typography-only. The previous gem artwork rendered
+        -- as a row of white diamonds in the Forever client and is intentionally removed.
 
         level.label = level:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
         level.label:SetPoint("CENTER", level, "CENTER", 0, 15)
