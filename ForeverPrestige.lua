@@ -4102,18 +4102,15 @@ local function InstallPrestigeTooltipSharing()
             end
         end
 
+        -- Tooltip sharing is optional: never let a client-specific tooltip hook
+        -- prevent the core addon (including XP/event tracking) from initializing.
         if type(hooksecurefunc) == "function" then
-            hooksecurefunc(GameTooltip, "SetUnit", function(tooltip, unit)
+            local hookOK, hookError = pcall(hooksecurefunc, GameTooltip, "SetUnit", function(tooltip, unit)
                 QueuePrestigeTooltipUpdate(tooltip, unit)
             end)
-        end
-        if GameTooltip.HookScript then
-            GameTooltip:HookScript("OnTooltipSetUnit", function(tooltip)
-                QueuePrestigeTooltipUpdate(tooltip)
-            end)
-            GameTooltip:HookScript("OnTooltipCleared", function(tooltip)
-                tooltip.__foreverPrestigeUnit = nil
-            end)
+            if not hookOK then
+                Print("Tooltip sharing unavailable: " .. tostring(hookError))
+            end
         end
     end
 end
