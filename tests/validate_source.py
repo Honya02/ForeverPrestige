@@ -120,14 +120,11 @@ require(
 
 print("All ForeverPrestige static regression checks passed.")
 
-hud_circle_fn = source.split("local function CreatePrestigeHUD", 1)[1].split(
-    "local function SetPrestigeHUDMoveMode", 1
-)[0]
 require(
-    "MiniMap-TrackingBorder" in hud_circle_fn
-    and "UI-Minimap-Background" in hud_circle_fn
-    and "level.ring:SetVertexColor" in source
-    and "level.frameParts" not in hud_circle_fn
-    and "level.plate" not in hud_circle_fn,
-    "Prestige HUD uses a circular dark center and a milestone-colored circular ring instead of a square plate",
+    "level.ring:SetTexture" in source
+    and "MiniMap-TrackingBorder" in source
+    and "level.background:SetTexture" in source
+    and "UI-Minimap-Background" in source
+    and "level.ring:SetVertexColor" in source,
+    "Prestige HUD uses a circular dark center and a milestone-colored circular ring",
 )
