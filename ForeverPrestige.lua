@@ -1195,13 +1195,9 @@ local function GetPrestigeHUDTier(prestigeLevel)
 end
 
 local function ApplyPrestigeHUDFrame(levelFrame, prestigeLevel)
-    if not levelFrame or not levelFrame.frameParts or not levelFrame.tier then return end
+    if not levelFrame or not levelFrame.ring then return end
     local tier = GetPrestigeHUDTier(prestigeLevel)
-    for _, part in ipairs(levelFrame.frameParts) do
-        part:SetVertexColor(tier.r, tier.g, tier.b, 1)
-    end
-    levelFrame.tier:SetText(tier.name)
-    levelFrame.tier:SetTextColor(tier.r, tier.g, tier.b, 1)
+    levelFrame.ring:SetVertexColor(tier.r, tier.g, tier.b, 1)
 end
 
 local function ApplyPrestigeHUDFont(fontString, fontIndex, size)
@@ -1233,11 +1229,8 @@ local function UpdatePrestigeHUD()
     ApplyPrestigeHUDFont(PRESTIGE_HUD.bar.percent, settings.prestigeBarFont, 11)
 
     PRESTIGE_HUD.level.number:SetText(FormatNumber(level))
-    local levelColor = GetPrestigeHUDColor(settings.prestigeTextColor)
-    PRESTIGE_HUD.level.number:SetTextColor(levelColor.r, levelColor.g, levelColor.b)
+    PRESTIGE_HUD.level.number:SetTextColor(1, 1, 1, 1)
     ApplyPrestigeHUDFont(PRESTIGE_HUD.level.number, settings.prestigeLevelFont, 25)
-    ApplyPrestigeHUDFont(PRESTIGE_HUD.level.label, settings.prestigeLevelFont, 8)
-    ApplyPrestigeHUDFont(PRESTIGE_HUD.level.tier, settings.prestigeLevelFont, 7)
     ApplyPrestigeHUDFrame(PRESTIGE_HUD.level, level)
 
     PRESTIGE_HUD.bar:SetSize(settings.prestigeBarWidth or 320, settings.prestigeBarHeight or 18)
@@ -1312,52 +1305,25 @@ local function CreatePrestigeHUD()
         level:RegisterForDrag("LeftButton")
         level:SetClampedToScreen(true)
 
-        -- A self-contained dark plate with milestone-colored edging. All pieces use
-        -- the built-in WHITE8X8 texture so no client-specific icon asset is required.
-        level.plate = level:CreateTexture(nil, "BACKGROUND")
-        level.plate:SetTexture("Interface\\Buttons\\WHITE8X8")
-        level.plate:SetVertexColor(0.012, 0.016, 0.024, 0.88)
-        level.plate:SetSize(92, 92)
-        level.plate:SetPoint("CENTER", level, "CENTER", 0, 0)
+        -- Circular black center with a simple milestone-colored ring.
+        -- Both textures are bundled with the supported WoW UI texture set.
+        level.background = level:CreateTexture(nil, "BACKGROUND")
+        level.background:SetTexture("Interface\\Minimap\\UI-Minimap-Background")
+        level.background:SetVertexColor(0.015, 0.015, 0.018, 1)
+        level.background:SetSize(88, 88)
+        level.background:SetPoint("CENTER", level, "CENTER", 0, 0)
 
-        level.frameParts = {}
-        local function AddPrestigeFramePart(point, relativePoint, x, y, width, height)
-            local part = level:CreateTexture(nil, "ARTWORK")
-            part:SetTexture("Interface\\Buttons\\WHITE8X8")
-            part:SetPoint(point, level, relativePoint, x, y)
-            part:SetSize(width, height)
-            table.insert(level.frameParts, part)
-        end
-        AddPrestigeFramePart("TOPLEFT", "TOPLEFT", 8, -8, 96, 2)
-        AddPrestigeFramePart("BOTTOMLEFT", "BOTTOMLEFT", 8, 8, 96, 2)
-        AddPrestigeFramePart("TOPLEFT", "TOPLEFT", 8, -8, 2, 96)
-        AddPrestigeFramePart("TOPRIGHT", "TOPRIGHT", -8, -8, 2, 96)
-        AddPrestigeFramePart("TOPLEFT", "TOPLEFT", 7, -7, 8, 8)
-        AddPrestigeFramePart("TOPRIGHT", "TOPRIGHT", -7, -7, 8, 8)
-        AddPrestigeFramePart("BOTTOMLEFT", "BOTTOMLEFT", 7, 7, 8, 8)
-        AddPrestigeFramePart("BOTTOMRIGHT", "BOTTOMRIGHT", -7, 7, 8, 8)
-
-        level.label = level:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
-        level.label:SetPoint("CENTER", level, "CENTER", 0, 20)
-        level.label:SetText("PRESTIGE")
-        level.label:SetJustifyH("CENTER")
-        level.label:SetTextColor(1.00, 0.84, 0.56, 1)
-        level.label:SetShadowColor(0, 0, 0, 1)
-        level.label:SetShadowOffset(0, -1)
+        level.ring = level:CreateTexture(nil, "ARTWORK")
+        level.ring:SetTexture("Interface\\Minimap\\MiniMap-TrackingBorder")
+        level.ring:SetSize(112, 112)
+        level.ring:SetPoint("CENTER", level, "CENTER", 0, 0)
 
         level.number = level:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge")
         level.number:SetPoint("CENTER", level, "CENTER", 0, 0)
         level.number:SetJustifyH("CENTER")
-        level.number:SetTextColor(1, 0.91, 0.72)
+        level.number:SetTextColor(1, 1, 1, 1)
         level.number:SetShadowColor(0, 0, 0, 1)
         level.number:SetShadowOffset(1, -1)
-
-        level.tier = level:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
-        level.tier:SetPoint("CENTER", level, "CENTER", 0, -22)
-        level.tier:SetJustifyH("CENTER")
-        level.tier:SetText("UNRANKED")
-        level.tier:SetShadowColor(0, 0, 0, 1)
-        level.tier:SetShadowOffset(0, -1)
 
         level:SetScript("OnDragStart", function(self)
             if self.moveMode then self:StartMoving() end
