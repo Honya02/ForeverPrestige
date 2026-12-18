@@ -110,10 +110,10 @@ tier_fn = source.split("local PRESTIGE_HUD_TIERS", 1)[1].split(
     "local function GetPrestigeHUDTier", 1
 )[0]
 require(
-    all("{ level = " + str(level) + "," in tier_fn for level in (0, 1, 10, 50, 100, 500, 1000, 2500, 5000))
+    all("{ level = " + str(level) + "," in tier_fn for level in (0, 1, 10, 50, 100, 250, 500, 750, 1000, 1250, 1500))
     and "ApplyPrestigeHUDFrame(levelFrame, level)" in source
     and "levelFrame.ring:SetTexture(PRESTIGE_FRAME_PATH .. tostring(tier.frame or 1))" in source,
-    "Prestige HUD frame artwork updates at every achievement milestone",
+    "Prestige HUD frame artwork updates at every new rank milestone",
 )
 
 hud_fn = source.split("local function CreatePrestigeHUD", 1)[1].split(
@@ -169,3 +169,16 @@ require(
 )
 
 print("All ForeverPrestige static regression checks passed.")
+
+require(
+    "local PRESTIGE_XP_ANCHORS" in source
+    and "{ level = 11, xp = 50000 }" in source
+    and "finalAnchor.xp + (level - finalAnchor.level) * 500" in source,
+    "Prestige XP uses a smooth milestone curve and continues indefinitely",
+)
+require(
+    "EnsureFuturePrestigeAchievements(profile)" in source
+    and "for target = 1750, lastTarget, 250 do" in source
+    and "achievement.reward) or 0) * 0.1" in source,
+    "Prestige achievements continue in 250-level milestones with reduced XP rewards",
+)

@@ -157,6 +157,16 @@ local ACHIEVEMENTS = {
         reward = 200000,
     },
     {
+        id = "PRESTIGE_250",
+        icon = "Interface\\Icons\\Achievement_Level_50",
+        category = "Prestige",
+        name = "Prestige Elite",
+        description = "Reach Prestige 250.",
+        type = "prestige",
+        target = 250,
+        reward = 25000,
+    },
+    {
         id = "PRESTIGE_500",
         icon = "Interface\\Icons\\Achievement_Level_50",
         category = "Prestige",
@@ -164,7 +174,17 @@ local ACHIEVEMENTS = {
         description = "Reach Prestige 500.",
         type = "prestige",
         target = 500,
-        reward = 500000,
+        reward = 35000,
+    },
+    {
+        id = "PRESTIGE_750",
+        icon = "Interface\\Icons\\Achievement_Level_60",
+        category = "Prestige",
+        name = "Prestige Grandmaster",
+        description = "Reach Prestige 750.",
+        type = "prestige",
+        target = 750,
+        reward = 40000,
     },
     {
         id = "PRESTIGE_1000",
@@ -174,7 +194,27 @@ local ACHIEVEMENTS = {
         description = "Reach Prestige 1,000.",
         type = "prestige",
         target = 1000,
-        reward = 1000000,
+        reward = 50000,
+    },
+    {
+        id = "PRESTIGE_1250",
+        icon = "Interface\\Icons\\Achievement_Level_70",
+        category = "Prestige",
+        name = "Prestige Mythic",
+        description = "Reach Prestige 1,250.",
+        type = "prestige",
+        target = 1250,
+        reward = 60000,
+    },
+    {
+        id = "PRESTIGE_1500",
+        icon = "Interface\\Icons\\Achievement_Leader",
+        category = "Prestige",
+        name = "Prestige Ascendant",
+        description = "Reach Prestige 1,500.",
+        type = "prestige",
+        target = 1500,
+        reward = 75000,
     },
     {
         id = "PRESTIGE_2500",
@@ -184,7 +224,7 @@ local ACHIEVEMENTS = {
         description = "Reach Prestige 2,500.",
         type = "prestige",
         target = 2500,
-        reward = 2500000,
+        reward = 100000,
     },
     {
         id = "PRESTIGE_5000",
@@ -194,7 +234,7 @@ local ACHIEVEMENTS = {
         description = "Reach Prestige 5,000.",
         type = "prestige",
         target = 5000,
-        reward = 5000000,
+        reward = 150000,
     },
     {
         id = "KILLS_100",
@@ -748,17 +788,35 @@ end
 -- PRESTIGE XP
 -- =========================================================
 
+local PRESTIGE_XP_ANCHORS = {
+    { level = 1, xp = 20000 },
+    { level = 5, xp = 35000 },
+    { level = 11, xp = 50000 },
+    { level = 26, xp = 80000 },
+    { level = 51, xp = 120000 },
+    { level = 101, xp = 180000 },
+    { level = 251, xp = 300000 },
+    { level = 501, xp = 500000 },
+    { level = 751, xp = 650000 },
+    { level = 1001, xp = 800000 },
+    { level = 1251, xp = 950000 },
+    { level = 1501, xp = 1100000 },
+}
+
+-- Interpolate smoothly between milestone anchors. Beyond the final anchor,
+-- progression continues indefinitely with a gentle linear increase.
 local function GetRequiredXP(level)
     level = math.max(1, tonumber(level) or 1)
-    local baseLevel = math.min(level, 60)
-    local extraLevels = math.max(0, level - 60)
-
-    -- x100 economy: 100x the former curve through Prestige 60.
-    -- Beyond 60, requirements continue growing exponentially by 8% per level.
-    local baseXP = 100000 * (1.20 ^ baseLevel)
-    local scaling = 1.08 ^ extraLevels
-
-    return math.floor(baseXP * scaling * 0.5)
+    for index = 2, #PRESTIGE_XP_ANCHORS do
+        local previous = PRESTIGE_XP_ANCHORS[index - 1]
+        local nextAnchor = PRESTIGE_XP_ANCHORS[index]
+        if level <= nextAnchor.level then
+            local progress = (level - previous.level) / (nextAnchor.level - previous.level)
+            return math.floor(previous.xp + (nextAnchor.xp - previous.xp) * progress)
+        end
+    end
+    local finalAnchor = PRESTIGE_XP_ANCHORS[#PRESTIGE_XP_ANCHORS]
+    return math.floor(finalAnchor.xp + (level - finalAnchor.level) * 500)
 end
 
 local function AddHistory(profile, amount, source, targetName)
@@ -1226,10 +1284,12 @@ local PRESTIGE_HUD_TIERS = {
     { level = 10, name = "RISING STAR", r = 0.68, g = 0.77, b = 0.88, frame = 2 },
     { level = 50, name = "VETERAN", r = 1.00, g = 0.72, b = 0.25, frame = 3 },
     { level = 100, name = "CHAMPION", r = 0.24, g = 0.82, b = 0.55, frame = 4 },
-    { level = 500, name = "MASTER", r = 0.30, g = 0.58, b = 1.00, frame = 5 },
-    { level = 1000, name = "LEGEND", r = 0.72, g = 0.43, b = 1.00, frame = 6 },
-    { level = 2500, name = "ETERNAL", r = 1.00, g = 0.30, b = 0.38, frame = 7 },
-    { level = 5000, name = "ASCENDANT", r = 1.00, g = 0.86, b = 0.48, frame = 8 },
+    { level = 250, name = "ELITE", r = 0.65, g = 0.38, b = 0.88, frame = 5 },
+    { level = 500, name = "MASTER", r = 0.30, g = 0.58, b = 1.00, frame = 6 },
+    { level = 750, name = "GRANDMASTER", r = 0.45, g = 0.72, b = 0.95, frame = 6 },
+    { level = 1000, name = "LEGEND", r = 0.72, g = 0.43, b = 1.00, frame = 7 },
+    { level = 1250, name = "MYTHIC", r = 0.86, g = 0.65, b = 0.95, frame = 7 },
+    { level = 1500, name = "ASCENDANT", r = 1.00, g = 0.86, b = 0.48, frame = 8 },
 }
 
 local function GetPrestigeHUDTier(prestigeLevel)
@@ -1665,7 +1725,38 @@ local function GetAchievementProgress(profile, achievement)
     return 0
 end
 
+local PRESTIGE_ACHIEVEMENT_IDS = {}
+for _, achievement in ipairs(ACHIEVEMENTS) do
+    if achievement.type == "prestige" then
+        PRESTIGE_ACHIEVEMENT_IDS[achievement.id] = true
+    end
+end
+
+-- Maintain one future milestone ahead of the character. After Prestige 5,000,
+-- new achievements are generated every 250 levels with no upper bound.
+local function EnsureFuturePrestigeAchievements(profile)
+    local level = math.max(0, tonumber(profile.prestigeLevel) or 0)
+    local lastTarget = math.max(1750, math.floor((level + 250) / 250) * 250)
+    for target = 1750, lastTarget, 250 do
+        local id = "PRESTIGE_" .. target
+        if not PRESTIGE_ACHIEVEMENT_IDS[id] then
+            table.insert(ACHIEVEMENTS, {
+                id = id,
+                icon = "Interface\\Icons\\Achievement_Leader",
+                category = "Prestige",
+                name = "Prestige " .. FormatNumber(target),
+                description = "Reach Prestige " .. FormatNumber(target) .. ".",
+                type = "prestige",
+                target = target,
+                reward = 5000,
+            })
+            PRESTIGE_ACHIEVEMENT_IDS[id] = true
+        end
+    end
+end
+
 CheckAchievements = function(profile)
+    EnsureFuturePrestigeAchievements(profile)
     local unlockedSomething = true
 
     while unlockedSomething do
@@ -1699,12 +1790,13 @@ CheckAchievements = function(profile)
                         ShowAchievementCelebration(achievement)
                     end
 
-                    Print("Reward: " .. achievement.reward
+                    local achievementXP = math.max(1, math.floor((tonumber(achievement.reward) or 0) * 0.1))
+                    Print("Reward: " .. achievementXP
                         .. " Prestige XP.")
 
                     AddXPToProfile(
                         profile,
-                        achievement.reward,
+                        achievementXP,
                         "Achievement: " .. achievement.name,
                         true
                     )
