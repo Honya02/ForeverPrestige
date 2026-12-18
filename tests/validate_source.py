@@ -125,6 +125,6 @@ require(
     and "MiniMap-TrackingBorder" in source
     and "level.background:SetTexture" in source
     and "UI-Minimap-Background" in source
-    and "level.ring:SetVertexColor" in source,
+    and "levelFrame.ring:SetVertexColor" in source,
     "Prestige HUD uses a circular dark center and a milestone-colored circular ring",
 )
