@@ -1,0 +1,225 @@
+-- =========================================================
+-- ForeverPrestige Data Tracking Layer
+-- Versioned, extensible ID registry for future achievement systems.
+-- This module deliberately stores only IDs observed from the live client.
+-- It does not invent IDs or infer completion from display names.
+-- =========================================================
+
+local ADDON_NAME = "ForeverPrestige"
+local DATA_VERSION = 1
+
+ForeverPrestigeData = ForeverPrestigeData or {}
+local API = ForeverPrestigeData
+
+-- The registry is intentionally domain-neutral so future systems can add
+-- achievements without changing the SavedVariables schema.
+local DOMAINS = {
+    quests = true,
+    creatures = true,
+    bosses = true,
+    items = true,
+    spells = true,
+    zones = true,
+    instances = true,
+    factions = true,
+    achievements = true,
+    objects = true,
+    professions = true,
+    mounts = true,
+    pets = true,
+    skills = true,
+}
+
+local function ValidID(value)
+    local id = tonumber(value)
+    if not id or id <= 0 or id ~= math.floor(id) then return nil end
+    return id
+end
+
+local function GetStore()
+    if type(ForeverPrestigeDB) ~= "table" then return nil end
+    ForeverPrestigeDB.dataTracking = ForeverPrestigeDB.dataTracking or {}
+    local store = ForeverPrestigeDB.dataTracking
+    store.version = DATA_VERSION
+    store.ids = store.ids or {}
+    store.counts = store.counts or {}
+    store.metadata = store.metadata or {}
+    store.zoneNames = store.zoneNames or {}
+    store.lastUpdated = store.lastUpdated or 0
+    for domain in pairs(DOMAINS) do
+        store.ids[domain] = store.ids[domain] or {}
+        store.counts[domain] = tonumber(store.counts[domain]) or 0
+    end
+    return store
+end
+
+-- Public API: other addon modules can register any future ID-backed activity.
+function API.RecordID(domain, value, metadata)
+    if not DOMAINS[domain] then return false, "unknown domain" end
+    local id = ValidID(value)
+    if not id then return false, "invalid ID" end
+    local store = GetStore()
+    if not store then return false, "profile unavailable" end
+
+    local key = tostring(id)
+    if store.ids[domain][key] then return false, "already recorded" end
+
+    store.ids[domain][key] = true
+    store.counts[domain] = store.counts[domain] + 1
+    if type(metadata) == "table" then
+        -- Keep only primitive metadata; never persist client secret values.
+        local safe = {}
+        for k, v in pairs(metadata) do
+            local kind = type(v)
+            if type(k) == "string" and (kind == "string" or kind == "number" or kind == "boolean") then
+                safe[k] = v
+            end
+        end
+        if next(safe) then store.metadata[domain .. ":" .. key] = safe end
+    end
+    store.lastUpdated = time and time() or 0
+    return true
+end
+
+function API.HasID(domain, value)
+    if not DOMAINS[domain] then return false end
+    local id = ValidID(value)
+    local store = GetStore()
+    return id ~= nil and store ~= nil and store.ids[domain][tostring(id)] == true
+end
+
+function API.GetCount(domain)
+    if not DOMAINS[domain] then return 0 end
+    local store = GetStore()
+    return store and (tonumber(store.counts[domain]) or 0) or 0
+end
+
+function API.GetDomains()
+    local result = {}
+    for domain in pairs(DOMAINS) do result[#result + 1] = domain end
+    table.sort(result)
+    return result
+end
+
+local function CreatureIDFromGUID(guid)
+    if type(guid) ~= "string" then return nil end
+    -- Classic/Forever creature GUID: Creature-0-...-<NPC ID>-...
+    local id = guid:match("^Creature%-.-%-(%d+)%-")
+        or guid:match("^Vehicle%-.-%-(%d+)%-")
+    return ValidID(id)
+end
+
+local function ItemIDFromLink(message)
+    if type(message) ~= "string" then return nil end
+    return ValidID(message:match("|Hitem:(%d+)"))
+end
+
+local function CurrentZoneID()
+    if type(GetCurrentMapAreaID) == "function" then
+        local ok, id = pcall(GetCurrentMapAreaID)
+        if ok then return ValidID(id) end
+    end
+    if type(C_Map) == "table" and type(C_Map.GetBestMapForUnit) == "function" then
+        local ok, id = pcall(C_Map.GetBestMapForUnit, "player")
+        if ok then return ValidID(id) end
+    end
+    return nil
+end
+
+local function RecordCurrentZone()
+    local id = CurrentZoneID()
+    if id then API.RecordID("zones", id) end
+
+    if type(GetRealZoneText) == "function" then
+        local ok, name = pcall(GetRealZoneText)
+        if ok and type(name) == "string" and name ~= "" then
+            local store = GetStore()
+            if store then store.zoneNames[string.lower(name)] = true end
+        end
+    end
+end
+
+local frame = CreateFrame("Frame")
+local registered = false
+
+local function RegisterTrackingEvents()
+    if registered then return end
+    registered = true
+
+    -- All events below are checked against the WoW Forever 1.60.1 API
+    -- coverage manifest in CI. Keep event additions validated there.
+    local events = {
+        "QUEST_TURNED_IN",
+        "PARTY_KILL",
+        "UNIT_DIED",
+        "ENCOUNTER_END",
+        "ZONE_CHANGED",
+        "ZONE_CHANGED_NEW_AREA",
+        "CHAT_MSG_LOOT",
+    }
+    for _, event in ipairs(events) do
+        local ok = pcall(frame.RegisterEvent, frame, event)
+        if not ok then
+            registered = false
+            if type(print) == "function" then
+                print("|cffff5555ForeverPrestige: unable to register data event " .. event .. "|r")
+            end
+        end
+    end
+end
+
+frame:SetScript("OnEvent", function(_, event, ...)
+    if event == "ADDON_LOADED" then
+        local loaded = ...
+        if loaded == ADDON_NAME then
+            RegisterTrackingEvents()
+            if C_Timer and type(C_Timer.After) == "function" then
+                C_Timer.After(1, GetStore)
+            else
+                GetStore()
+            end
+        end
+        return
+    end
+
+    if not GetStore() then return end
+
+    if event == "QUEST_TURNED_IN" then
+        local questID = ...
+        API.RecordID("quests", questID)
+
+    elseif event == "PARTY_KILL" then
+        local _, targetGUID = ...
+        local id = CreatureIDFromGUID(targetGUID)
+        if id then API.RecordID("creatures", id) end
+
+    elseif event == "UNIT_DIED" then
+        local guid = ...
+        local id = CreatureIDFromGUID(guid)
+        if id then API.RecordID("creatures", id) end
+
+    elseif event == "ENCOUNTER_END" then
+        local encounterID, encounterName, difficultyID, groupSize, success = ...
+        if tonumber(success) == 1 then
+            API.RecordID("bosses", encounterID, {
+                name = type(encounterName) == "string" and encounterName or nil,
+                difficulty = tonumber(difficultyID),
+                groupSize = tonumber(groupSize),
+            })
+        end
+
+    elseif event == "CHAT_MSG_LOOT" then
+        local message = ...
+        local itemID = ItemIDFromLink(message)
+        if itemID then API.RecordID("items", itemID) end
+
+    elseif event == "ZONE_CHANGED" or event == "ZONE_CHANGED_NEW_AREA" then
+        RecordCurrentZone()
+    end
+end)
+
+frame:RegisterEvent("ADDON_LOADED")
+
+-- Public schema metadata for diagnostics and future feature modules.
+API.SchemaVersion = DATA_VERSION
+API.Domains = DOMAINS
