@@ -1767,7 +1767,7 @@ local function SyncCompletedQuests()
         end
     end
 
-    -- Query the server; QUEST_QUERY_COMPLETE imports the populated table.
+    -- Query the server when this legacy fallback is available.
     if type(QueryQuestsCompleted) == "function" then pcall(QueryQuestsCompleted) end
     return 0
 end
@@ -3982,7 +3982,6 @@ end
 local eventFrame = CreateFrame("Frame")
 eventFrame:RegisterEvent("PLAYER_LOGIN")
 eventFrame:RegisterEvent("PLAYER_ENTERING_WORLD")
-eventFrame:RegisterEvent("QUEST_QUERY_COMPLETE")
 eventFrame:RegisterEvent("QUEST_TURNED_IN")
 eventFrame:RegisterEvent("PARTY_KILL")
 eventFrame:RegisterEvent("UNIT_DIED")
@@ -4110,17 +4109,7 @@ eventFrame:SetScript("OnEvent", function(self, event, ...)
 
     if not addonInitialized then return end
 
-    if event == "QUEST_QUERY_COMPLETE" then
-        if type(GetQuestsCompleted) == "function" then
-            local completedIDs = {}
-            local ok, returned = pcall(GetQuestsCompleted, completedIDs)
-            if ok then
-                if type(returned) == "table" then completedIDs = returned end
-                ImportCompletedQuests(ForeverPrestigeDB, completedIDs)
-            end
-        end
-        return
-    elseif event == "RECEIVED_ACHIEVEMENT_LIST" or event == "ACHIEVEMENT_EARNED" then
+    if event == "RECEIVED_ACHIEVEMENT_LIST" or event == "ACHIEVEMENT_EARNED" then
         ImportNativeLegacyAchievements()
         return
     elseif event == "CRITERIA_COMPLETE" then
