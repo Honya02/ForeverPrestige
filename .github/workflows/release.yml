@@ -52,7 +52,7 @@ jobs:
 
           source = Path("ForeverPrestige.lua").read_text(encoding="utf-8")
           registered = set(
-              re.findall(r'\\bRegisterEvent\\s*\\(\\s*["\\']([^"\\']+)["\\']', source)
+              re.findall(r"RegisterEvent\s*\(\s*['\"]([^'\"]+)['\"]", source)
           )
           supported = set(coverage.get("events", {}))
           unsupported = sorted(registered - supported)
