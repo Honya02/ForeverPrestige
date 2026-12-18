@@ -57,9 +57,9 @@ jobs:
           registered = set(
               re.findall(r"RegisterEvent\s*\(\s*['\"]([^'\"]+)['\"]", source)
           )
-          event_table = re.search(r"local events\\s*=\\s*\\{(.*?)\\n\\s*\\}", source, re.S)
+          event_table = re.search(r"local events\s*=\s*\{(.*?)\n\s*\}", source, re.S)
           if event_table:
-              registered.update(re.findall(r"['\\"]([^'\\"]+)['\\"]", event_table.group(1)))
+              registered.update(re.findall(r"'([A-Z_]+)'", event_table.group(1)))
           supported = set(coverage.get("events", {}))
           unsupported = sorted(registered - supported)
 
