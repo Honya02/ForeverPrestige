@@ -4000,25 +4000,53 @@ eventFrame:RegisterEvent("ZONE_CHANGED_NEW_AREA")
 eventFrame:RegisterEvent("ZONE_CHANGED")
 
 local addonInitialized = false
+local initializationInProgress = false
 
 local function InitializeAddon()
-    if addonInitialized then return end
-    addonInitialized = true
-    InitializeDatabase()
-    CreatePrestigeHUD()
-    ReconcilePrestigeProgress(ForeverPrestigeDB)
-    RegisterVisitedZone()
-    ImportNativeLegacyAchievements()
-    SyncCompletedQuests()
-    InstallPrestigeTooltipSharing()
-    -- Open now and once more after the world UI finishes its loading transition.
-    OpenPrestigeUI()
-    if C_Timer and type(C_Timer.After) == "function" then
-        C_Timer.After(5, SyncCompletedQuests)
-        C_Timer.After(15, SyncCompletedQuests)
-        C_Timer.After(30, SyncCompletedQuests)
-        C_Timer.After(2, OpenPrestigeUI)
+    if addonInitialized or initializationInProgress then return end
+
+    initializationInProgress = true
+    local stage = "database"
+    local success, errorMessage = pcall(function()
+        InitializeDatabase()
+
+        stage = "Prestige HUD"
+        CreatePrestigeHUD()
+
+        stage = "Prestige progress"
+        ReconcilePrestigeProgress(ForeverPrestigeDB)
+
+        stage = "zone tracking"
+        RegisterVisitedZone()
+
+        stage = "legacy achievements"
+        ImportNativeLegacyAchievements()
+
+        stage = "quest synchronization"
+        SyncCompletedQuests()
+
+        stage = "tooltip sharing"
+        InstallPrestigeTooltipSharing()
+
+        stage = "main window"
+        -- Open now and once more after the world UI finishes its loading transition.
+        OpenPrestigeUI()
+
+        if C_Timer and type(C_Timer.After) == "function" then
+            C_Timer.After(5, SyncCompletedQuests)
+            C_Timer.After(15, SyncCompletedQuests)
+            C_Timer.After(30, SyncCompletedQuests)
+            C_Timer.After(2, OpenPrestigeUI)
+        end
+    end)
+    initializationInProgress = false
+
+    if not success then
+        Print("Initialization failed at " .. stage .. ": " .. tostring(errorMessage))
+        return
     end
+
+    addonInitialized = true
     Print("Loaded successfully. Use /prestige for commands.")
 end
 
