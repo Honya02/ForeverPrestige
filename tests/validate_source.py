@@ -363,3 +363,9 @@ require(
     and "ForeverPrestigeData.AttachAchievements(ACHIEVEMENTS)" in source,
     "ID-backed collection milestones are attached to the existing achievement engine without changing its UI",
 )
+
+
+require(
+    "cp ForeverPrestige.lua ForeverPrestigeData.lua ForeverPrestige_Forever.toc dist/ForeverPrestige/" in Path(".github/workflows/release.yml").read_text(encoding="utf-8"),
+    "release packaging includes the ID tracking module required by the TOC",
+)
