@@ -3603,8 +3603,14 @@ local function MoveToggleButton(parent, widgetKey, xKey, yKey, onAfter)
     local function Widget() return PRESTIGE_HUD[widgetKey] end
     local button
     button = Button(parent, "Move", 100, 24, function()
-        CreatePrestigeHUD()
+        -- Do not rebuild an existing HUD widget here: CreatePrestigeHUD resets
+        -- its anchors from saved settings, which would undo the active drag
+        -- immediately before Lock can save the position.
         local widget = Widget()
+        if not widget then
+            CreatePrestigeHUD()
+            widget = Widget()
+        end
         if not widget then return end
         if widget.moveMode then
             SavePrestigeHUDPosition(widget, xKey, yKey)

@@ -197,3 +197,15 @@ require(
     and "widget:GetCenter()" not in source[source.index("local function SavePrestigeHUDPosition"):source.index("local function ReconcilePrestigeProgress")],
     "Prestige HUD move mode does not detach or reposition widgets using GetCenter",
 )
+
+move_toggle_fn = source.split("local function MoveToggleButton", 1)[1].split(
+    "-- Toast mover", 1
+)[0]
+require(
+    "local widget = Widget()" in move_toggle_fn
+    and move_toggle_fn.index("local widget = Widget()") < move_toggle_fn.index("CreatePrestigeHUD()")
+    and "if not widget then" in move_toggle_fn
+    and move_toggle_fn.count("CreatePrestigeHUD()") == 1,
+    "Move/Lock never rebuilds an existing HUD widget and overwrite its live dragged position",
+)
+
