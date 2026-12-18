@@ -84,3 +84,18 @@ require(
     and 'GameTooltip:HookScript(' not in source,
     "optional tooltip integration cannot abort addon initialization through unsupported HookScript calls",
 )
+
+hud_icon_fn = source.split("local function CreatePrestigeHUD", 1)[1].split(
+    "local function SetPrestigeHUDMoveMode", 1
+)[0]
+require(
+    "level.emblem" not in hud_icon_fn
+    and "INV_Misc_Gem_Diamond_01" not in hud_icon_fn,
+    "Prestige level HUD stays typography-only without the broken white-diamond emblem",
+)
+
+zones_25 = source.split('id = "ZONES_25"', 1)[1].split("    },", 1)[0]
+require(
+    'icon = "Interface\\\\Icons\\\\INV_Misc_Map_01"' in zones_25,
+    "Wanderer 25 uses the verified classic map texture available in the Forever client",
+)
