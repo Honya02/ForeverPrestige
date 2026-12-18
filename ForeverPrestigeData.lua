@@ -126,9 +126,35 @@ local function CurrentZoneID()
     return nil
 end
 
+local function RecordInventory()
+    if type(GetContainerNumSlots) == "function" and type(GetContainerItemID) == "function" then
+        local bagCount = tonumber(NUM_BAG_SLOTS) or 4
+        for bag = 0, bagCount do
+            local ok, slots = pcall(GetContainerNumSlots, bag)
+            if ok then
+                for slot = 1, (tonumber(slots) or 0) do
+                    local itemOK, itemID = pcall(GetContainerItemID, bag, slot)
+                    if itemOK then API.RecordID("items", itemID) end
+                end
+            end
+        end
+    end
+    if type(GetInventoryItemID) == "function" then
+        for slot = 1, 19 do
+            local ok, itemID = pcall(GetInventoryItemID, "player", slot)
+            if ok then API.RecordID("items", itemID) end
+        end
+    end
+end
+
 local function RecordCurrentZone()
     local id = CurrentZoneID()
     if id then API.RecordID("zones", id) end
+
+    if type(GetInstanceInfo) == "function" then
+        local ok, _, _, _, _, _, _, instanceID = pcall(GetInstanceInfo)
+        if ok then API.RecordID("instances", instanceID) end
+    end
 
     if type(GetRealZoneText) == "function" then
         local ok, name = pcall(GetRealZoneText)
@@ -156,6 +182,10 @@ local function RegisterTrackingEvents()
         "ZONE_CHANGED",
         "ZONE_CHANGED_NEW_AREA",
         "CHAT_MSG_LOOT",
+        "UNIT_SPELLCAST_SUCCEEDED",
+        "BAG_UPDATE",
+        "PLAYER_EQUIPMENT_CHANGED",
+        "PLAYER_ENTERING_WORLD",
     }
     for _, event in ipairs(events) do
         local ok = pcall(frame.RegisterEvent, frame, event)
@@ -212,6 +242,18 @@ frame:SetScript("OnEvent", function(_, event, ...)
         local message = ...
         local itemID = ItemIDFromLink(message)
         if itemID then API.RecordID("items", itemID) end
+
+    elseif event == "UNIT_SPELLCAST_SUCCEEDED" then
+        local unit, second, third, fourth, fifth = ...
+        if unit == "player" then
+            local spellID = ValidID(fifth) or ValidID(third) or ValidID(second)
+            if spellID then API.RecordID("spells", spellID) end
+        end
+
+    elseif event == "BAG_UPDATE" or event == "PLAYER_EQUIPMENT_CHANGED"
+        or event == "PLAYER_ENTERING_WORLD" then
+        RecordInventory()
+        RecordCurrentZone()
 
     elseif event == "ZONE_CHANGED" or event == "ZONE_CHANGED_NEW_AREA" then
         RecordCurrentZone()
