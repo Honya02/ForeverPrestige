@@ -1167,10 +1167,42 @@ local function GetPrestigeHUDColor(index)
     return XP_COLORS[tonumber(index) or 2] or XP_COLORS[2]
 end
 
--- Prestige ring tiers: the frame color becomes more distinctive as the
--- character reaches higher milestones.
--- The level HUD intentionally has no item/coin icon. Tier artwork will be
--- reintroduced only when we have dedicated, verified crest assets.
+-- Prestige frame tiers follow the actual Prestige achievement milestones.
+-- Each tier changes the frame color and its title without relying on external icon files.
+local PRESTIGE_HUD_TIERS = {
+    { level = 0, name = "UNRANKED", r = 0.48, g = 0.43, b = 0.35 },
+    { level = 1, name = "INITIATE", r = 0.72, g = 0.43, b = 0.22 },
+    { level = 10, name = "RISING STAR", r = 0.68, g = 0.77, b = 0.88 },
+    { level = 50, name = "VETERAN", r = 1.00, g = 0.72, b = 0.25 },
+    { level = 100, name = "CHAMPION", r = 0.24, g = 0.82, b = 0.55 },
+    { level = 500, name = "MASTER", r = 0.30, g = 0.58, b = 1.00 },
+    { level = 1000, name = "LEGEND", r = 0.72, g = 0.43, b = 1.00 },
+    { level = 2500, name = "ETERNAL", r = 1.00, g = 0.30, b = 0.38 },
+    { level = 5000, name = "ASCENDANT", r = 1.00, g = 0.86, b = 0.48 },
+}
+
+local function GetPrestigeHUDTier(prestigeLevel)
+    local currentTier = PRESTIGE_HUD_TIERS[1]
+    local level = tonumber(prestigeLevel) or 0
+    for _, tier in ipairs(PRESTIGE_HUD_TIERS) do
+        if level >= tier.level then
+            currentTier = tier
+        else
+            break
+        end
+    end
+    return currentTier
+end
+
+local function ApplyPrestigeHUDFrame(levelFrame, prestigeLevel)
+    if not levelFrame or not levelFrame.frameParts or not levelFrame.tier then return end
+    local tier = GetPrestigeHUDTier(prestigeLevel)
+    for _, part in ipairs(levelFrame.frameParts) do
+        part:SetVertexColor(tier.r, tier.g, tier.b, 1)
+    end
+    levelFrame.tier:SetText(tier.name)
+    levelFrame.tier:SetTextColor(tier.r, tier.g, tier.b, 1)
+end
 
 local function ApplyPrestigeHUDFont(fontString, fontIndex, size)
     local font = XP_FONTS[tonumber(fontIndex) or 1] or XP_FONTS[1]
@@ -1205,6 +1237,8 @@ local function UpdatePrestigeHUD()
     PRESTIGE_HUD.level.number:SetTextColor(levelColor.r, levelColor.g, levelColor.b)
     ApplyPrestigeHUDFont(PRESTIGE_HUD.level.number, settings.prestigeLevelFont, 25)
     ApplyPrestigeHUDFont(PRESTIGE_HUD.level.label, settings.prestigeLevelFont, 8)
+    ApplyPrestigeHUDFont(PRESTIGE_HUD.level.tier, settings.prestigeLevelFont, 7)
+    ApplyPrestigeHUDFrame(PRESTIGE_HUD.level, level)
 
     PRESTIGE_HUD.bar:SetSize(settings.prestigeBarWidth or 320, settings.prestigeBarHeight or 18)
     PRESTIGE_HUD.bar:SetScale(settings.prestigeBarScale or 1)
@@ -1278,11 +1312,33 @@ local function CreatePrestigeHUD()
         level:RegisterForDrag("LeftButton")
         level:SetClampedToScreen(true)
 
-        -- Keep the level HUD typography-only. The previous gem artwork rendered
-        -- as a row of white diamonds in the Forever client and is intentionally removed.
+        -- A self-contained dark plate with milestone-colored edging. All pieces use
+        -- the built-in WHITE8X8 texture so no client-specific icon asset is required.
+        level.plate = level:CreateTexture(nil, "BACKGROUND")
+        level.plate:SetTexture("Interface\\Buttons\\WHITE8X8")
+        level.plate:SetVertexColor(0.012, 0.016, 0.024, 0.88)
+        level.plate:SetSize(92, 92)
+        level.plate:SetPoint("CENTER", level, "CENTER", 0, 0)
+
+        level.frameParts = {}
+        local function AddPrestigeFramePart(point, relativePoint, x, y, width, height)
+            local part = level:CreateTexture(nil, "ARTWORK")
+            part:SetTexture("Interface\\Buttons\\WHITE8X8")
+            part:SetPoint(point, level, relativePoint, x, y)
+            part:SetSize(width, height)
+            table.insert(level.frameParts, part)
+        end
+        AddPrestigeFramePart("TOPLEFT", "TOPLEFT", 8, -8, 96, 2)
+        AddPrestigeFramePart("BOTTOMLEFT", "BOTTOMLEFT", 8, 8, 96, 2)
+        AddPrestigeFramePart("TOPLEFT", "TOPLEFT", 8, -8, 2, 96)
+        AddPrestigeFramePart("TOPRIGHT", "TOPRIGHT", -8, -8, 2, 96)
+        AddPrestigeFramePart("TOPLEFT", "TOPLEFT", 7, -7, 8, 8)
+        AddPrestigeFramePart("TOPRIGHT", "TOPRIGHT", -7, -7, 8, 8)
+        AddPrestigeFramePart("BOTTOMLEFT", "BOTTOMLEFT", 7, 7, 8, 8)
+        AddPrestigeFramePart("BOTTOMRIGHT", "BOTTOMRIGHT", -7, 7, 8, 8)
 
         level.label = level:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
-        level.label:SetPoint("CENTER", level, "CENTER", 0, 15)
+        level.label:SetPoint("CENTER", level, "CENTER", 0, 20)
         level.label:SetText("PRESTIGE")
         level.label:SetJustifyH("CENTER")
         level.label:SetTextColor(1.00, 0.84, 0.56, 1)
@@ -1290,11 +1346,19 @@ local function CreatePrestigeHUD()
         level.label:SetShadowOffset(0, -1)
 
         level.number = level:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge")
-        level.number:SetPoint("CENTER", level, "CENTER", 0, -5)
+        level.number:SetPoint("CENTER", level, "CENTER", 0, 0)
         level.number:SetJustifyH("CENTER")
         level.number:SetTextColor(1, 0.91, 0.72)
         level.number:SetShadowColor(0, 0, 0, 1)
         level.number:SetShadowOffset(1, -1)
+
+        level.tier = level:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
+        level.tier:SetPoint("CENTER", level, "CENTER", 0, -22)
+        level.tier:SetJustifyH("CENTER")
+        level.tier:SetText("UNRANKED")
+        level.tier:SetShadowColor(0, 0, 0, 1)
+        level.tier:SetShadowOffset(0, -1)
+
         level:SetScript("OnDragStart", function(self)
             if self.moveMode then self:StartMoving() end
         end)
@@ -2734,9 +2798,20 @@ local function CreateStatCard(parent, title, initialValue, x, y, width)
     return value
 end
 
+local function RegisterPrestigeWindowForEscape(frameName)
+    if type(UISpecialFrames) ~= "table" then
+        UISpecialFrames = {}
+    end
+    for _, registeredName in ipairs(UISpecialFrames) do
+        if registeredName == frameName then return end
+    end
+    table.insert(UISpecialFrames, frameName)
+end
+
 local function OpenPrestigeUI()
     if not prestigeUI then
         local frame = CreateFrame("Frame", "ForeverPrestigeMainWindow", UIParent)
+        RegisterPrestigeWindowForEscape("ForeverPrestigeMainWindow")
         frame:SetSize(620, 560)
         frame:SetPoint("CENTER", UIParent, "CENTER", 0, 0)
         frame:SetFrameStrata("DIALOG")

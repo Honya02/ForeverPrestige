@@ -90,13 +90,32 @@ hud_icon_fn = source.split("local function CreatePrestigeHUD", 1)[1].split(
 require(
     "level.emblem" not in hud_icon_fn
     and "INV_Misc_Gem_Diamond_01" not in hud_icon_fn,
-    "Prestige level HUD stays typography-only without the broken white-diamond emblem",
+    "Prestige level HUD no longer uses the broken white-diamond emblem",
 )
 
 zones_25 = source.split('id = "ZONES_25"', 1)[1].split("    },", 1)[0]
 require(
     'icon = "Interface\\\\Icons\\\\INV_Misc_Map_01"' in zones_25,
     "Wanderer 25 uses the verified classic map texture available in the Forever client",
+)
+
+escape_fn = source.split("local function RegisterPrestigeWindowForEscape", 1)[1].split(
+    "local function OpenPrestigeUI", 1
+)[0]
+require(
+    'table.insert(UISpecialFrames, frameName)' in escape_fn
+    and 'RegisterPrestigeWindowForEscape("ForeverPrestigeMainWindow")' in source,
+    "main Prestige window is registered with WoW ESC special-frame handling",
+)
+
+tier_fn = source.split("local PRESTIGE_HUD_TIERS", 1)[1].split(
+    "local function ApplyPrestigeHUDFont", 1
+)[0]
+require(
+    all("level = " + str(level) + "," in tier_fn for level in (1, 10, 50, 100, 500, 1000, 2500, 5000))
+    and "ApplyPrestigeHUDFrame(PRESTIGE_HUD.level, level)" in source
+    and 'levelFrame.tier:SetText(tier.name)' in source,
+    "Prestige HUD frame and tier label update at every achievement milestone",
 )
 
 print("All ForeverPrestige static regression checks passed.")
