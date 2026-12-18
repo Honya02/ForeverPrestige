@@ -352,3 +352,14 @@ require(
     'ForeverPrestigeData.lua' in Path("ForeverPrestige_Forever.toc").read_text(encoding="utf-8"),
     "the ID data layer is loaded by the WoW Forever addon package",
 )
+
+
+require(
+    "function API.AttachAchievements(achievementList)" in data_source
+    and "dataUniqueItems" in data_source
+    and "dataUniqueCreatures" in data_source
+    and "dataUniqueBosses" in data_source
+    and "pcall(CheckAchievements, ForeverPrestigeDB)" in data_source
+    and "ForeverPrestigeData.AttachAchievements(ACHIEVEMENTS)" in source,
+    "ID-backed collection milestones are attached to the existing achievement engine without changing its UI",
+)
