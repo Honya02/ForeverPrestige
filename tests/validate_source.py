@@ -369,3 +369,13 @@ require(
     "cp ForeverPrestige.lua ForeverPrestigeData.lua ForeverPrestige_Forever.toc dist/ForeverPrestige/" in Path(".github/workflows/release.yml").read_text(encoding="utf-8"),
     "release packaging includes the ID tracking module required by the TOC",
 )
+
+
+require(
+    "## OptionalDeps: NorgannonDB" in Path("ForeverPrestige_Forever.toc").read_text(encoding="utf-8")
+    and "NorgannonDB.RequireSchema" in data_source
+    and "NorgannonDB.Get" in data_source
+    and "function API.IsDatabaseAvailable()" in data_source
+    and "function API.GetDatabaseRecord(domain, id)" in data_source,
+    "NorgannonDB schema-compatible metadata enrichment is optional and never blocks addon startup",
+)
