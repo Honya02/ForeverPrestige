@@ -1953,6 +1953,9 @@ local KILL_EVENT_DIAGNOSTICS = {
     anonymousCreditedKills = 0,
     ignoredWhileGroupMemberDead = 0,
     ignoredUnknownGroupState = 0,
+    unitFlagsEvents = 0,
+    targetDiedEvents = 0,
+    nameplateFlagKills = 0,
 }
 
 local function IsSecretValue(value)
@@ -2397,6 +2400,61 @@ local function HandleUnitDied(targetGUID)
         return
     end
     HandleObservedKill(targetGUID, "UNIT_DIED")
+end
+
+-- PLAYER_TARGET_DIED is a separate, documented event. It provides a useful
+-- solo fallback when the target's GUID is still readable after death.
+local function HandlePlayerTargetDied()
+    KILL_EVENT_DIAGNOSTICS.targetDiedEvents =
+        KILL_EVENT_DIAGNOSTICS.targetDiedEvents + 1
+    if UnitLevel("player") < 60 then return end
+    if type(UnitExists) ~= "function" or type(UnitIsDeadOrGhost) ~= "function"
+        or type(UnitCanAttack) ~= "function" or type(UnitGUID) ~= "function" then
+        return
+    end
+
+    local existsOK, exists = pcall(UnitExists, "target")
+    if not existsOK or IsSecretValue(exists) or not exists then return end
+    local attackOK, hostile = pcall(UnitCanAttack, "player", "target")
+    if not attackOK or IsSecretValue(hostile) or not hostile then return end
+    local deadOK, dead = pcall(UnitIsDeadOrGhost, "target")
+    if not deadOK or IsSecretValue(dead) or not dead then return end
+    local guidOK, guid = pcall(UnitGUID, "target")
+    if not guidOK then return end
+    HandleObservedKill(guid, "PLAYER_TARGET_DIED")
+end
+
+-- UNIT_FLAGS fires when a unit's flags change. On Forever, a hostile
+-- nameplate can expose its dead state even when no readable GUID is supplied.
+-- Restrict this fallback to grouped instances, where the whole party shares
+-- kill credit, and de-duplicate each nameplate until it is reused.
+local function HandleUnitFlags(unit)
+    KILL_EVENT_DIAGNOSTICS.unitFlagsEvents =
+        KILL_EVENT_DIAGNOSTICS.unitFlagsEvents + 1
+    if UnitLevel("player") < 60 or type(unit) ~= "string"
+        or not unit:match("^nameplate%d+$")
+        or ANONYMOUS_NAMEPLATE_CREDITED[unit] then
+        return
+    end
+    if not (IsInGroup and IsInGroup())
+        or not (IsInInstance and select(1, IsInInstance())) then
+        return
+    end
+    local existsOK, exists = pcall(UnitExists, unit)
+    if not existsOK or IsSecretValue(exists) or not exists then return end
+    local attackOK, hostile = pcall(UnitCanAttack, "player", unit)
+    if not attackOK or IsSecretValue(hostile) or not hostile then return end
+    local deadOK, dead = pcall(UnitIsDeadOrGhost, unit)
+    if not deadOK or IsSecretValue(dead) or not dead then return end
+
+    local groupHasDeadMember = AreGroupMembersDead()
+    if groupHasDeadMember ~= false then return end
+    local classification = GetNameplateKillClassification(unit) or "normal"
+    ANONYMOUS_NAMEPLATE_CREDITED[unit] = true
+    if RegisterAnonymousKill(classification, unit) then
+        KILL_EVENT_DIAGNOSTICS.nameplateFlagKills =
+            KILL_EVENT_DIAGNOSTICS.nameplateFlagKills + 1
+    end
 end
 -- Test-only kill simulation. It does not depend on a real unit target.
 local function RegisterTestKill(profile, classification)
@@ -3840,6 +3898,12 @@ SlashCmdList["FOREVERPRESTIGE"] = function(message)
             Print("Anonymous kills credited: " .. d.anonymousCreditedKills)
             Print("Ignored while group member dead: " .. d.ignoredWhileGroupMemberDead)
             Print("Ignored unknown group state: " .. d.ignoredUnknownGroupState)
+            Print("PLAYER_TARGET_DIED events: " .. d.targetDiedEvents)
+            Print("UNIT_FLAGS events: " .. d.unitFlagsEvents)
+            Print("Nameplate flag kills credited: " .. d.nameplateFlagKills)
+            Print("Addon initialized: " .. tostring(addonInitialized))
+            Print("PARTY_KILL registered: " .. tostring(eventFrame:IsEventRegistered("PARTY_KILL")))
+            Print("UNIT_DIED registered: " .. tostring(eventFrame:IsEventRegistered("UNIT_DIED")))
             Print("----- NAMEPLATE DIAGNOSTICS -----")
             Print("Nameplate scans: " .. NAMEPLATE_DIAGNOSTICS.scans)
             Print("Dead nameplates found: " .. NAMEPLATE_DIAGNOSTICS.deadPlatesFound)
@@ -4061,6 +4125,8 @@ eventFrame:RegisterEvent("QUEST_COMPLETE")
 eventFrame:RegisterEvent("QUEST_TURNED_IN")
 eventFrame:RegisterEvent("PARTY_KILL")
 eventFrame:RegisterEvent("UNIT_DIED")
+eventFrame:RegisterEvent("PLAYER_TARGET_DIED")
+eventFrame:RegisterEvent("UNIT_FLAGS")
 eventFrame:RegisterEvent("NAME_PLATE_UNIT_ADDED")
 eventFrame:RegisterEvent("UNIT_NAME_UPDATE")
 eventFrame:RegisterEvent("PLAYER_TARGET_CHANGED")
@@ -4308,6 +4374,11 @@ eventFrame:SetScript("OnEvent", function(self, event, ...)
     elseif event == "UNIT_DIED" then
         local targetGUID = ...
         HandleUnitDied(targetGUID)
+    elseif event == "PLAYER_TARGET_DIED" then
+        HandlePlayerTargetDied()
+    elseif event == "UNIT_FLAGS" then
+        local unit = ...
+        HandleUnitFlags(unit)
     end
 end)
 

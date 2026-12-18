@@ -61,4 +61,19 @@ require(
     "world-entry refresh no longer reopens a window the player closed",
 )
 
+
+require(
+    'eventFrame:RegisterEvent("PLAYER_TARGET_DIED")' in source
+    and 'eventFrame:RegisterEvent("UNIT_FLAGS")' in source
+    and 'elseif event == "PLAYER_TARGET_DIED" then' in source
+    and 'elseif event == "UNIT_FLAGS" then' in source,
+    "kill tracking has target-death and hostile-nameplate flag fallbacks",
+)
+require(
+    "Addon initialized:" in source
+    and 'eventFrame:IsEventRegistered("PARTY_KILL")' in source
+    and "Nameplate flag kills credited:" in source,
+    "kill diagnostics expose initialization and event registration state",
+)
+
 print("All ForeverPrestige static regression checks passed.")
