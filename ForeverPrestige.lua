@@ -1184,6 +1184,35 @@ local ACHIEVEMENTS = {
     },
 }
 
+-- Every achievement receives a usable icon path. Normalize accidental repeated
+-- separators from older definitions and fall back by category when metadata is absent.
+local ACHIEVEMENT_ICON_FALLBACKS = {
+    Questing = "Interface\\Icons\\INV_Misc_Note_01",
+    Prestige = "Interface\\Icons\\INV_Misc_Gem_Diamond_01",
+    Combat = "Interface\\Icons\\Ability_MeleeDamage",
+    Exploration = "Interface\\Icons\\INV_Misc_Map_01",
+    Legacy = "Interface\\Icons\\INV_Misc_Book_09",
+    ["Dungeons & Raids"] = "Interface\\Icons\\INV_Misc_Key_03",
+}
+
+local function EnsureAchievementIcons()
+    for _, achievement in ipairs(ACHIEVEMENTS) do
+        local icon = achievement.icon
+        if type(icon) == "string" and icon ~= "" then
+            icon = icon:gsub("\\+", "\\")
+        else
+            icon = nil
+        end
+        if not icon or icon:sub(1, 16) ~= "Interface\\Icons\\" then
+            icon = ACHIEVEMENT_ICON_FALLBACKS[achievement.category]
+                or ACHIEVEMENT_ICON_FALLBACKS.Questing
+        end
+        achievement.icon = icon
+    end
+end
+
+EnsureAchievementIcons()
+
 -- =========================================================
 -- PROFILE INITIALIZATION / DATA MIGRATION
 -- =========================================================
@@ -1197,6 +1226,7 @@ local function InitializeProfile(profile)
     profile.repeatableQuestIDs = profile.repeatableQuestIDs or {}
     profile.history = profile.history or {}
     profile.achievements = profile.achievements or {}
+    profile.recentAchievements = profile.recentAchievements or {}
 
     -- One-time migration to the x100 XP scale. Keep existing progress intact.
     if (tonumber(profile.xpScaleVersion) or 0) < 2 then
@@ -2310,8 +2340,27 @@ local function EnsureFuturePrestigeAchievements(profile)
     end
 end
 
+local function RecordRecentAchievement(profile, achievement)
+    profile.recentAchievements = profile.recentAchievements or {}
+    for _, entry in ipairs(profile.recentAchievements) do
+        if entry.id == achievement.id then return end
+    end
+
+    table.insert(profile.recentAchievements, 1, {
+        id = achievement.id,
+        name = achievement.name,
+        category = achievement.category,
+        icon = achievement.icon,
+        time = date("%Y-%m-%d %H:%M:%S"),
+    })
+    while #profile.recentAchievements > 20 do
+        table.remove(profile.recentAchievements)
+    end
+end
+
 CheckAchievements = function(profile)
     EnsureFuturePrestigeAchievements(profile)
+    EnsureAchievementIcons()
     local unlockedSomething = true
 
     while unlockedSomething do
@@ -2333,6 +2382,7 @@ CheckAchievements = function(profile)
 
                 if progress >= achievement.target then
                     profile.achievements[achievement.id] = true
+                    RecordRecentAchievement(profile, achievement)
                     if accountWide then
                         ForeverPrestigeAccountDB.achievementClaims[achievement.id] = true
                     end
@@ -5155,6 +5205,41 @@ local function BuildOverviewPage(page)
     local achievements = StatCard(page, "Achievements")
     Grid(page, { quests, kills, achievements }, 3, -196, 8, 66)
 
+    -- Compact, persistent recent-unlocks panel; intentionally independent of
+    -- the existing Overview hero and statistic cards.
+    local recent = Card(page, 174)
+    recent:SetPoint("TOPLEFT", page, "TOPLEFT", 0, -278)
+    recent:SetPoint("TOPRIGHT", page, "TOPRIGHT", 0, -278)
+    local recentTitle = Text(recent, 11, T.accent, "LEFT")
+    recentTitle:SetPoint("TOPLEFT", recent, "TOPLEFT", 12, -10)
+    recentTitle:SetText("RECENT ACHIEVEMENTS")
+    OnAccent(function(r, g, b) recentTitle:SetTextColor(r, g, b, 1) end)
+
+    local recentRows = {}
+    for index = 1, 5 do
+        local row = CreateFrame("Frame", nil, recent)
+        row:SetHeight(26)
+        row:SetPoint("TOPLEFT", recent, "TOPLEFT", 10, -30 - (index - 1) * 27)
+        row:SetPoint("TOPRIGHT", recent, "TOPRIGHT", -10, -30 - (index - 1) * 27)
+        row.icon = row:CreateTexture(nil, "ARTWORK")
+        row.icon:SetSize(22, 22)
+        row.icon:SetPoint("LEFT", row, "LEFT", 0, 0)
+        row.icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
+        row.name = Text(row, 11, T.text, "LEFT")
+        row.name:SetPoint("TOPLEFT", row, "TOPLEFT", 32, -1)
+        row.name:SetPoint("RIGHT", row, "RIGHT", -4, 0)
+        row.name:SetWordWrap(false)
+        row.meta = Text(row, 9, T.muted, "LEFT")
+        row.meta:SetPoint("BOTTOMLEFT", row, "BOTTOMLEFT", 32, 1)
+        row.meta:SetPoint("RIGHT", row, "RIGHT", -4, 0)
+        row.meta:SetWordWrap(false)
+        row:Hide()
+        recentRows[index] = row
+    end
+    local recentEmpty = Text(recent, 11, T.muted, "CENTER")
+    recentEmpty:SetPoint("CENTER", recent, "CENTER", 0, -8)
+    recentEmpty:SetText("No achievements unlocked yet.")
+
     local footer = Text(page, 11, T.muted, "CENTER")
     footer:SetPoint("BOTTOM", page, "BOTTOM", 0, 4)
     footer:SetText("Every quest, kill and milestone moves your legacy forward.")
@@ -5192,6 +5277,27 @@ local function BuildOverviewPage(page)
         quests.value:SetText(FormatNumber(profile.completedQuests))
         kills.value:SetText(FormatNumber(profile.stats.kills or 0))
         achievements.value:SetText(unlocked .. " / " .. #ACHIEVEMENTS)
+
+        EnsureAchievementIcons()
+        local recentList = profile.recentAchievements or {}
+        recentEmpty:SetShown(#recentList == 0)
+        for index, row in ipairs(recentRows) do
+            local entry = recentList[index]
+            if entry then
+                local icon = entry.icon
+                if type(icon) ~= "string" or icon == "" then
+                    icon = ACHIEVEMENT_ICON_FALLBACKS[entry.category]
+                        or ACHIEVEMENT_ICON_FALLBACKS.Questing
+                end
+                row.icon:SetTexture(icon)
+                row.name:SetText(entry.name or entry.id or "Achievement")
+                row.meta:SetText((entry.category or "Achievement") .. "  |  "
+                    .. tostring(entry.time or "Recently unlocked"))
+                row:Show()
+            else
+                row:Hide()
+            end
+        end
     end
 end
 
@@ -5307,10 +5413,12 @@ local function BuildAchievementsPage(page)
                 local progress = GetAchievementProgress(profile, achievement)
                 local done = profile.achievements[achievement.id]
                 local icon = achievement.icon
-                if type(icon) ~= "string" or icon == "" or icon:find("Interface\\Icons\\Achievement_", 1, true) then
-                    icon = nil
+                if type(icon) ~= "string" or icon == "" then
+                    icon = ACHIEVEMENT_ICON_FALLBACKS[achievement.category]
+                        or CATEGORY_ICONS[achievement.category]
+                        or ACHIEVEMENT_ICON_FALLBACKS.Questing
                 end
-                row.icon:SetTexture(icon or CATEGORY_ICONS[achievement.category] or "Interface\\Icons\\INV_Misc_Note_01")
+                row.icon:SetTexture(icon)
                 row.name:SetText((done and "|cff70d080+|r " or "") .. achievement.name)
                 row.description:SetText(achievement.description)
                 if done then
