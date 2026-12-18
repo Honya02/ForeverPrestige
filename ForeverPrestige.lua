@@ -1305,19 +1305,19 @@ local function CreatePrestigeHUD()
         level:RegisterForDrag("LeftButton")
         level:SetClampedToScreen(true)
 
-        -- Build the border from the exact same circular artwork as the center:
-        -- a larger tinted disc underneath, with a smaller black disc centered on top.
-        -- This avoids the transparent inset baked into MiniMap-TrackingBorder.
-        level.ring = level:CreateTexture(nil, "BACKGROUND")
-        level.ring:SetTexture("Interface\\Minimap\\UI-Minimap-Background")
-        level.ring:SetSize(96, 96)
-        level.ring:SetPoint("CENTER", level, "CENTER", 0, 0)
-
-        level.background = level:CreateTexture(nil, "ARTWORK")
+        -- Use the client's actual circular tracking-border artwork above the
+        -- black disc. The prior nested-disc approach was almost entirely hidden
+        -- by the opaque minimap background texture in the Forever client.
+        level.background = level:CreateTexture(nil, "BACKGROUND")
         level.background:SetTexture("Interface\\Minimap\\UI-Minimap-Background")
         level.background:SetVertexColor(0.015, 0.015, 0.018, 1)
         level.background:SetSize(88, 88)
         level.background:SetPoint("CENTER", level, "CENTER", 0, 0)
+
+        level.ring = level:CreateTexture(nil, "OVERLAY")
+        level.ring:SetTexture("Interface\\Minimap\\MiniMap-TrackingBorder")
+        level.ring:SetSize(96, 96)
+        level.ring:SetPoint("CENTER", level, "CENTER", 0, 0)
 
         level.number = level:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge")
         level.number:SetPoint("CENTER", level, "CENTER", 0, 0)
