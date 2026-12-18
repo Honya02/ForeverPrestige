@@ -120,15 +120,15 @@ hud_fn = source.split("local function CreatePrestigeHUD", 1)[1].split(
     "local function SetPrestigeHUDMoveMode", 1
 )[0]
 require(
-    'level.ring = level:CreateTexture(nil, "BACKGROUND")' in hud_fn
-    and 'level.ring:SetTexture("Interface\\\\Minimap\\\\UI-Minimap-Background")' in hud_fn
-    and 'level.ring:SetSize(96, 96)' in hud_fn
-    and 'level.background = level:CreateTexture(nil, "ARTWORK")' in hud_fn
+    'level.background = level:CreateTexture(nil, "BACKGROUND")' in hud_fn
     and 'level.background:SetTexture("Interface\\\\Minimap\\\\UI-Minimap-Background")' in hud_fn
     and 'level.background:SetSize(88, 88)' in hud_fn
-    and 'SetTexture("Interface\\\\Minimap\\\\MiniMap-TrackingBorder")' not in hud_fn
+    and 'level.ring = level:CreateTexture(nil, "OVERLAY")' in hud_fn
+    and 'level.ring:SetTexture("Interface\\\\Minimap\\\\MiniMap-TrackingBorder")' in hud_fn
+    and 'level.ring:SetSize(96, 96)' in hud_fn
+    and 'level.ring:SetPoint("CENTER", level, "CENTER", 0, 0)' in hud_fn
     and "levelFrame.ring:SetVertexColor" in source,
-    "Prestige HUD builds a concentric tier-colored border from the same circular texture as its black center",
+    "Prestige HUD overlays the tier-colored circular tracking border above its black center",
 )
 
 print("All ForeverPrestige static regression checks passed.")
