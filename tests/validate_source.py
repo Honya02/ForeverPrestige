@@ -652,3 +652,12 @@ require(
     and "dataUniqueSkills" in data_source,
     "new ID domains maintain separate statistics and recipe metadata is not confused with profession IDs",
 )
+
+
+# The expanded ID-backed milestones have their own visible category filter.
+require(
+    "Collection = \\\"Interface\\\\\\\\Icons\\\\\\\\INV_Misc_Book_09\\\"" in source
+    and '{ key = "Collection", label = "Collection" }' in source
+    and 'if filterKey == "All" or achievement.category == filterKey then' in source,
+    "Collection milestones have a dedicated visible filter in the achievements UI",
+)
