@@ -2,8 +2,9 @@
 # ForeverPrestige
 
 **Prestige progression addon for World of Warcraft: Forever**
-
+With that out of the way, here I present to you PrestigeForever.
 ForeverPrestige introduces a long-term progression system beyond the original level 60 cap.
+My autism needed the XP popups even after lvl 60 so I made this addon.
 
 ## Features
 
