@@ -1169,16 +1169,22 @@ end
 
 -- Prestige frame tiers follow the actual Prestige achievement milestones.
 -- Each tier changes the frame color and its title without relying on external icon files.
+local PRESTIGE_FRAME_PATH = "Interface\\AddOns\\ForeverPrestige\\Textures\\PrestigeFrame"
+local PRESTIGE_FRAME_SIZE = 160   -- texture size; the transparent center is exactly half of it
+local PRESTIGE_DISC_SIZE = 84     -- black disc, slightly larger than the 80px hole so it tucks under the rim
+
+-- frame = number of Textures\PrestigeFrame<N>.tga (1 bronze, 2 silver, 3 gold, 4 blue wings,
+-- 5 purple wings, 6 red-gold, 7 blue-gold wings, 8 gold wings). Level 0 reuses the bronze frame greyed out.
 local PRESTIGE_HUD_TIERS = {
-    { level = 0, name = "UNRANKED", r = 0.48, g = 0.43, b = 0.35 },
-    { level = 1, name = "INITIATE", r = 0.72, g = 0.43, b = 0.22 },
-    { level = 10, name = "RISING STAR", r = 0.68, g = 0.77, b = 0.88 },
-    { level = 50, name = "VETERAN", r = 1.00, g = 0.72, b = 0.25 },
-    { level = 100, name = "CHAMPION", r = 0.24, g = 0.82, b = 0.55 },
-    { level = 500, name = "MASTER", r = 0.30, g = 0.58, b = 1.00 },
-    { level = 1000, name = "LEGEND", r = 0.72, g = 0.43, b = 1.00 },
-    { level = 2500, name = "ETERNAL", r = 1.00, g = 0.30, b = 0.38 },
-    { level = 5000, name = "ASCENDANT", r = 1.00, g = 0.86, b = 0.48 },
+    { level = 0, name = "UNRANKED", r = 0.48, g = 0.43, b = 0.35, frame = 1, locked = true },
+    { level = 1, name = "INITIATE", r = 0.72, g = 0.43, b = 0.22, frame = 1 },
+    { level = 10, name = "RISING STAR", r = 0.68, g = 0.77, b = 0.88, frame = 2 },
+    { level = 50, name = "VETERAN", r = 1.00, g = 0.72, b = 0.25, frame = 3 },
+    { level = 100, name = "CHAMPION", r = 0.24, g = 0.82, b = 0.55, frame = 4 },
+    { level = 500, name = "MASTER", r = 0.30, g = 0.58, b = 1.00, frame = 5 },
+    { level = 1000, name = "LEGEND", r = 0.72, g = 0.43, b = 1.00, frame = 6 },
+    { level = 2500, name = "ETERNAL", r = 1.00, g = 0.30, b = 0.38, frame = 7 },
+    { level = 5000, name = "ASCENDANT", r = 1.00, g = 0.86, b = 0.48, frame = 8 },
 }
 
 local function GetPrestigeHUDTier(prestigeLevel)
@@ -1197,12 +1203,28 @@ end
 local function ApplyPrestigeHUDFrame(levelFrame, prestigeLevel)
     if not levelFrame or not levelFrame.ring then return end
     local tier = GetPrestigeHUDTier(prestigeLevel)
-    levelFrame.ring:SetVertexColor(tier.r, tier.g, tier.b, 1)
+    levelFrame.ring:SetTexture(PRESTIGE_FRAME_PATH .. tostring(tier.frame or 1))
+    if levelFrame.ring.SetDesaturated then levelFrame.ring:SetDesaturated(tier.locked and true or false) end
+    if tier.locked then
+        levelFrame.ring:SetVertexColor(0.62, 0.62, 0.62, 1)
+    else
+        levelFrame.ring:SetVertexColor(1, 1, 1, 1)
+    end
 end
 
 local function ApplyPrestigeHUDFont(fontString, fontIndex, size)
     local font = XP_FONTS[tonumber(fontIndex) or 1] or XP_FONTS[1]
     fontString:SetFont(font.path, size, "OUTLINE")
+end
+
+-- Keep the level number centered inside the black disc: shrink the font for long numbers.
+local function FitPrestigeLevelText(fontString, fontIndex, baseSize)
+    local maxWidth = PRESTIGE_DISC_SIZE - 16
+    ApplyPrestigeHUDFont(fontString, fontIndex, baseSize)
+    local width = fontString:GetStringWidth() or 0
+    if width > maxWidth and width > 0 then
+        ApplyPrestigeHUDFont(fontString, fontIndex, math.max(9, math.floor(baseSize * maxWidth / width)))
+    end
 end
 
 local function UpdatePrestigeHUD()
@@ -1230,7 +1252,7 @@ local function UpdatePrestigeHUD()
 
     PRESTIGE_HUD.level.number:SetText(FormatNumber(level))
     PRESTIGE_HUD.level.number:SetTextColor(1, 1, 1, 1)
-    ApplyPrestigeHUDFont(PRESTIGE_HUD.level.number, settings.prestigeLevelFont, 25)
+    FitPrestigeLevelText(PRESTIGE_HUD.level.number, settings.prestigeLevelFont, 25)
     ApplyPrestigeHUDFrame(PRESTIGE_HUD.level, level)
 
     PRESTIGE_HUD.bar:SetSize(settings.prestigeBarWidth or 320, settings.prestigeBarHeight or 18)
@@ -1305,23 +1327,23 @@ local function CreatePrestigeHUD()
         level:RegisterForDrag("LeftButton")
         level:SetClampedToScreen(true)
 
-        -- Use the client's actual circular tracking-border artwork above the
-        -- black disc. The prior nested-disc approach was almost entirely hidden
-        -- by the opaque minimap background texture in the Forever client.
+        -- Black disc in the middle; the tier frame (Textures\\PrestigeFrame<N>.tga) is drawn
+        -- above it with a transparent center, and the level number sits on top of both.
         level.background = level:CreateTexture(nil, "BACKGROUND")
         level.background:SetTexture("Interface\\Minimap\\UI-Minimap-Background")
         level.background:SetVertexColor(0.015, 0.015, 0.018, 1)
-        level.background:SetSize(88, 88)
+        level.background:SetSize(PRESTIGE_DISC_SIZE, PRESTIGE_DISC_SIZE)
         level.background:SetPoint("CENTER", level, "CENTER", 0, 0)
 
-        level.ring = level:CreateTexture(nil, "OVERLAY")
-        level.ring:SetTexture("Interface\\Minimap\\MiniMap-TrackingBorder")
-        level.ring:SetSize(96, 96)
+        level.ring = level:CreateTexture(nil, "ARTWORK")
+        level.ring:SetTexture(PRESTIGE_FRAME_PATH .. "1")
+        level.ring:SetSize(PRESTIGE_FRAME_SIZE, PRESTIGE_FRAME_SIZE)
         level.ring:SetPoint("CENTER", level, "CENTER", 0, 0)
 
         level.number = level:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge")
         level.number:SetPoint("CENTER", level, "CENTER", 0, 0)
         level.number:SetJustifyH("CENTER")
+        level.number:SetJustifyV("MIDDLE")
         level.number:SetTextColor(1, 1, 1, 1)
         level.number:SetShadowColor(0, 0, 0, 1)
         level.number:SetShadowOffset(1, -1)

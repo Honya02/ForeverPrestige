@@ -112,8 +112,8 @@ tier_fn = source.split("local PRESTIGE_HUD_TIERS", 1)[1].split(
 require(
     all("{ level = " + str(level) + "," in tier_fn for level in (0, 1, 10, 50, 100, 500, 1000, 2500, 5000))
     and "ApplyPrestigeHUDFrame(PRESTIGE_HUD.level, level)" in source
-    and "levelFrame.ring:SetVertexColor(tier.r, tier.g, tier.b, 1)" in source,
-    "Prestige HUD ring color updates at every achievement milestone",
+    and "levelFrame.ring:SetTexture(PRESTIGE_FRAME_PATH .. tostring(tier.frame or 1))" in source,
+    "Prestige HUD frame artwork updates at every achievement milestone",
 )
 
 hud_fn = source.split("local function CreatePrestigeHUD", 1)[1].split(
@@ -122,13 +122,19 @@ hud_fn = source.split("local function CreatePrestigeHUD", 1)[1].split(
 require(
     'level.background = level:CreateTexture(nil, "BACKGROUND")' in hud_fn
     and 'level.background:SetTexture("Interface\\\\Minimap\\\\UI-Minimap-Background")' in hud_fn
-    and 'level.background:SetSize(88, 88)' in hud_fn
-    and 'level.ring = level:CreateTexture(nil, "OVERLAY")' in hud_fn
-    and 'level.ring:SetTexture("Interface\\\\Minimap\\\\MiniMap-TrackingBorder")' in hud_fn
-    and 'level.ring:SetSize(96, 96)' in hud_fn
+    and "level.background:SetSize(PRESTIGE_DISC_SIZE, PRESTIGE_DISC_SIZE)" in hud_fn
+    and 'level.ring = level:CreateTexture(nil, "ARTWORK")' in hud_fn
+    and 'level.ring:SetTexture(PRESTIGE_FRAME_PATH .. "1")' in hud_fn
     and 'level.ring:SetPoint("CENTER", level, "CENTER", 0, 0)' in hud_fn
-    and "levelFrame.ring:SetVertexColor" in source,
-    "Prestige HUD overlays the tier-colored circular tracking border above its black center",
+    and 'level.number:SetPoint("CENTER", level, "CENTER", 0, 0)' in hud_fn,
+    "Prestige HUD draws the tier frame artwork above a black disc with the level number centered",
+)
+
+frames_ok = all((Path("Textures") / f"PrestigeFrame{n}.tga").is_file() for n in range(1, 9))
+tiers_used = set(int(x) for x in __import__("re").findall(r"frame = (\d+)", tier_fn))
+require(
+    frames_ok and tiers_used == set(range(1, 9)),
+    "all 8 Prestige frame textures exist and every one is used by a tier",
 )
 
 print("All ForeverPrestige static regression checks passed.")
