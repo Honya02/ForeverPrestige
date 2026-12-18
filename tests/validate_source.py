@@ -211,28 +211,81 @@ require(
 
 
 
-# Questing achievements intentionally use only the unique completed Quest ID set.
+# Questing milestones use unique completed Quest IDs, while typed achievements
+# rely exclusively on metadata APIs declared by the WoW Forever 1.60.1 client.
 quest_defs = source.split("-- QUESTING", 1)[1].split("-- PRESTIGE", 1)[0]
+quest_ids = [int(value) for value in re.findall(r'id = "QUEST_(\d+)"', quest_defs)]
 quest_targets = [1, 10, 25, 50, 100, 250, 500, 750, 1000, 1500, 2000, 3000, 3500, 4000, 5000, 6000]
-import re
-actual_targets = [int(value) for value in re.findall(r'target = (\\d+),', quest_defs)]
 require(
-    sorted(actual_targets) == sorted(quest_targets),
-    "Questing milestone achievements have one non-overlapping set of 16 unique-quest thresholds",
+    sorted(quest_ids) == sorted(quest_targets),
+    "Questing milestones contain exactly 16 unique, non-overlapping Quest ID thresholds",
+)
+for achievement_id in ("QUEST_FIRST",) + tuple("QUEST_" + str(value) for value in quest_targets):
+    block = re.search(r'\{\s*id = "' + re.escape(achievement_id) + r'"[^}]*\}', quest_defs, re.S)
+    require(
+        block is not None and 'stat = "completedQuests"' in block.group(0),
+        "Questing milestone " + achievement_id + " uses the unique completed-quest counter",
+    )
+
+quest_type_defs = source.split("-- Quest metadata achievements.", 1)[1].split("-- PRESTIGE", 1)[0]
+quest_type_stats = {
+    "NORMAL": ("questNormal", (25, 100, 250, 500)),
+    "PROFESSION": ("questProfession", (1, 5, 10, 25)),
+    "DUNGEON": ("questDungeon", (1, 5, 10, 25)),
+    "RAID": ("questRaid", (1, 5, 10, 25)),
+    "GROUP": ("questGroup", (1, 5, 10, 25)),
+    "PVP": ("questPvP", (1, 5, 10, 25)),
+    "HEROIC": ("questHeroic", (1, 5, 10)),
+    "LEGENDARY": ("questLegendary", (1, 5)),
+}
+for category, (stat, targets) in quest_type_stats.items():
+    for target in targets:
+        achievement_id = "QUEST_" + category + "_" + str(target)
+        block = re.search(r'\{\s*id = "' + re.escape(achievement_id) + r'"[^}]*\}', quest_type_defs, re.S)
+        require(
+            block is not None and ('stat = "' + stat + '"') in block.group(0),
+            "typed Questing achievement " + achievement_id + " has a registered metadata-backed counter",
+        )
+
+quest_classifier = source.split("local function GetQuestClassification", 1)[1].split(
+    "local function ImportCompletedQuests", 1
+)[0]
+require(
+    "C_QuestLog.GetQuestTagInfo" in quest_classifier
+    and "C_QuestLog.GetQuestType" in quest_classifier
+    and "Enum.QuestTag" in quest_classifier
+    and "Enum.QuestTagType" in quest_classifier,
+    "quest subtype tracking uses WoW Forever quest tag/type metadata APIs and enums",
 )
 require(
-    all('stat = "completedQuests"' in block for block in re.findall(r'\\{\\s*id = "QUEST_[^}]+\\}', quest_defs, re.S)),
-    "every Questing milestone uses the unique completed-quest counter",
+    "profile.questMetadataIDs[questKey] = stat" in quest_classifier
+    and "profile.stats[stat] = (tonumber(profile.stats[stat]) or 0) + 1" in quest_classifier
+    and "local function SyncQuestMetadata" in quest_classifier,
+    "each unique Quest ID contributes to at most one persistent subtype counter and can be backfilled",
 )
-register_quest_fn = source.split("local function RegisterQuest", 1)[1].split("-- KILL XP SYSTEM", 1)[0]
+import_quests_fn = source.split("local function ImportCompletedQuests", 1)[1].split(
+    "local function SyncCompletedQuests", 1
+)[0]
+require(
+    "SyncQuestMetadata(profile)" in import_quests_fn
+    and "metadataChanged" in import_quests_fn,
+    "historical quest import also reconciles metadata-backed Questing achievements",
+)
+register_quest_fn = source.split("local function RegisterQuest", 1)[1].split(
+    "-- KILL XP SYSTEM", 1
+)[0]
 require(
     "questID = tonumber(questID)" in register_quest_fn
-    and "questID ~= math.floor(questID)" in register_quest_fn,
-    "quest turn-in tracking rejects missing, non-numeric, non-positive and fractional Quest IDs",
+    and "questID ~= math.floor(questID)" in register_quest_fn
+    and "TrackQuestMetadata(profile, questID)" in register_quest_fn,
+    "new quest turn-ins reject invalid IDs and immediately track verified quest metadata",
 )
-import_quests_fn = source.split("local function ImportCompletedQuests", 1)[1].split("local function SyncCompletedQuests", 1)[0]
+quest_event = source.split('elseif event == "QUEST_TURNED_IN" then', 1)[1].split(
+    'elseif event == "PARTY_KILL" then', 1
+)[0]
 require(
-    'type(questID) == "number"' in import_quests_fn
-    and "questID == math.floor(questID)" in import_quests_fn,
-    "historical quest synchronization accepts only positive integer Quest IDs returned by the client",
+    'if UnitLevel("player") < 60' not in quest_event
+    and "local questXP = 0" in quest_event
+    and 'if UnitLevel("player") >= 60 then' in quest_event,
+    "unique quest achievements track below level 60 while Prestige XP remains level-60-only",
 )

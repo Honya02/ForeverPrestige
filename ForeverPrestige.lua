@@ -119,7 +119,7 @@ local ACHIEVEMENTS = {
     -- unique numeric Quest IDs reported by WoW Forever's quest APIs/events.
     {
         id = "QUEST_10",
-        icon = "Interface\\\\Icons\\\\INV_Scroll_02",
+        icon = "Interface\\Icons\\\\INV_Scroll_02",
         category = "Questing",
         name = "A Helping Hand",
         description = "Complete 10 unique quests.",
@@ -130,7 +130,7 @@ local ACHIEVEMENTS = {
     },
     {
         id = "QUEST_25",
-        icon = "Interface\\\\Icons\\\\INV_Misc_Map_01",
+        icon = "Interface\\Icons\\\\INV_Misc_Map_01",
         category = "Questing",
         name = "Local Hero",
         description = "Complete 25 unique quests.",
@@ -141,7 +141,7 @@ local ACHIEVEMENTS = {
     },
     {
         id = "QUEST_50",
-        icon = "Interface\\\\Icons\\\\INV_Misc_Book_09",
+        icon = "Interface\\Icons\\\\INV_Misc_Book_09",
         category = "Questing",
         name = "Quest Apprentice",
         description = "Complete 50 unique quests.",
@@ -152,7 +152,7 @@ local ACHIEVEMENTS = {
     },
     {
         id = "QUEST_750",
-        icon = "Interface\\\\Icons\\\\Achievement_Quests_Completed_08",
+        icon = "Interface\\Icons\\\\Achievement_Quests_Completed_08",
         category = "Questing",
         name = "Veteran Questmaster",
         description = "Complete 750 unique quests.",
@@ -163,7 +163,7 @@ local ACHIEVEMENTS = {
     },
     {
         id = "QUEST_1500",
-        icon = "Interface\\\\Icons\\\\Achievement_Quests_Completed_07",
+        icon = "Interface\\Icons\\\\Achievement_Quests_Completed_07",
         category = "Questing",
         name = "Hero of Azeroth",
         description = "Complete 1,500 unique quests.",
@@ -174,7 +174,7 @@ local ACHIEVEMENTS = {
     },
     {
         id = "QUEST_3000",
-        icon = "Interface\\\\Icons\\\\INV_Misc_Book_07",
+        icon = "Interface\\Icons\\\\INV_Misc_Book_07",
         category = "Questing",
         name = "Legendary Adventurer",
         description = "Complete 3,000 unique quests.",
@@ -185,7 +185,7 @@ local ACHIEVEMENTS = {
     },
     {
         id = "QUEST_4000",
-        icon = "Interface\\\\Icons\\\\INV_Misc_Book_11",
+        icon = "Interface\\Icons\\\\INV_Misc_Book_11",
         category = "Questing",
         name = "Eternal Wanderer",
         description = "Complete 4,000 unique quests.",
@@ -193,6 +193,329 @@ local ACHIEVEMENTS = {
         stat = "completedQuests",
         target = 4000,
         reward = 650000,
+    },
+
+
+    -- Quest metadata achievements. Each completed Quest ID is assigned to at most one
+    -- subtype using the Forever client quest tag/type metadata.
+    {
+        id = "QUEST_NORMAL_25",
+        icon = "Interface\\Icons\\INV_Scroll_03",
+        category = "Questing",
+        name = "Everyday Adventurer 25",
+        description = "Complete 25 unique normal quests in WoW Forever.",
+        type = "stat",
+        stat = "questNormal",
+        target = 25,
+        reward = 60000,
+    },
+    {
+        id = "QUEST_NORMAL_100",
+        icon = "Interface\\Icons\\INV_Scroll_03",
+        category = "Questing",
+        name = "Everyday Adventurer 100",
+        description = "Complete 100 unique normal quests in WoW Forever.",
+        type = "stat",
+        stat = "questNormal",
+        target = 100,
+        reward = 60000,
+    },
+    {
+        id = "QUEST_NORMAL_250",
+        icon = "Interface\\Icons\\INV_Scroll_03",
+        category = "Questing",
+        name = "Everyday Adventurer 250",
+        description = "Complete 250 unique normal quests in WoW Forever.",
+        type = "stat",
+        stat = "questNormal",
+        target = 250,
+        reward = 60000,
+    },
+    {
+        id = "QUEST_NORMAL_500",
+        icon = "Interface\\Icons\\INV_Scroll_03",
+        category = "Questing",
+        name = "Everyday Adventurer 500",
+        description = "Complete 500 unique normal quests in WoW Forever.",
+        type = "stat",
+        stat = "questNormal",
+        target = 500,
+        reward = 60000,
+    },
+    {
+        id = "QUEST_PROFESSION_1",
+        icon = "Interface\\Icons\\Trade_BlackSmithing",
+        category = "Questing",
+        name = "Trade & Tradition 1",
+        description = "Complete 1 unique profession quests in WoW Forever.",
+        type = "stat",
+        stat = "questProfession",
+        target = 1,
+        reward = 15000,
+    },
+    {
+        id = "QUEST_PROFESSION_5",
+        icon = "Interface\\Icons\\Trade_BlackSmithing",
+        category = "Questing",
+        name = "Trade & Tradition 5",
+        description = "Complete 5 unique profession quests in WoW Forever.",
+        type = "stat",
+        stat = "questProfession",
+        target = 5,
+        reward = 25000,
+    },
+    {
+        id = "QUEST_PROFESSION_10",
+        icon = "Interface\\Icons\\Trade_BlackSmithing",
+        category = "Questing",
+        name = "Trade & Tradition 10",
+        description = "Complete 10 unique profession quests in WoW Forever.",
+        type = "stat",
+        stat = "questProfession",
+        target = 10,
+        reward = 40000,
+    },
+    {
+        id = "QUEST_PROFESSION_25",
+        icon = "Interface\\Icons\\Trade_BlackSmithing",
+        category = "Questing",
+        name = "Trade & Tradition 25",
+        description = "Complete 25 unique profession quests in WoW Forever.",
+        type = "stat",
+        stat = "questProfession",
+        target = 25,
+        reward = 60000,
+    },
+    {
+        id = "QUEST_DUNGEON_1",
+        icon = "Interface\\Icons\\Achievement_Dungeon_ClassicDungeonMaster",
+        category = "Questing",
+        name = "Dungeon Delver 1",
+        description = "Complete 1 unique dungeon quests in WoW Forever.",
+        type = "stat",
+        stat = "questDungeon",
+        target = 1,
+        reward = 15000,
+    },
+    {
+        id = "QUEST_DUNGEON_5",
+        icon = "Interface\\Icons\\Achievement_Dungeon_ClassicDungeonMaster",
+        category = "Questing",
+        name = "Dungeon Delver 5",
+        description = "Complete 5 unique dungeon quests in WoW Forever.",
+        type = "stat",
+        stat = "questDungeon",
+        target = 5,
+        reward = 25000,
+    },
+    {
+        id = "QUEST_DUNGEON_10",
+        icon = "Interface\\Icons\\Achievement_Dungeon_ClassicDungeonMaster",
+        category = "Questing",
+        name = "Dungeon Delver 10",
+        description = "Complete 10 unique dungeon quests in WoW Forever.",
+        type = "stat",
+        stat = "questDungeon",
+        target = 10,
+        reward = 40000,
+    },
+    {
+        id = "QUEST_DUNGEON_25",
+        icon = "Interface\\Icons\\Achievement_Dungeon_ClassicDungeonMaster",
+        category = "Questing",
+        name = "Dungeon Delver 25",
+        description = "Complete 25 unique dungeon quests in WoW Forever.",
+        type = "stat",
+        stat = "questDungeon",
+        target = 25,
+        reward = 60000,
+    },
+    {
+        id = "QUEST_RAID_1",
+        icon = "Interface\\Icons\\Achievement_Boss_Ragnaros",
+        category = "Questing",
+        name = "Raid Campaigner 1",
+        description = "Complete 1 unique raid quests in WoW Forever.",
+        type = "stat",
+        stat = "questRaid",
+        target = 1,
+        reward = 15000,
+    },
+    {
+        id = "QUEST_RAID_5",
+        icon = "Interface\\Icons\\Achievement_Boss_Ragnaros",
+        category = "Questing",
+        name = "Raid Campaigner 5",
+        description = "Complete 5 unique raid quests in WoW Forever.",
+        type = "stat",
+        stat = "questRaid",
+        target = 5,
+        reward = 25000,
+    },
+    {
+        id = "QUEST_RAID_10",
+        icon = "Interface\\Icons\\Achievement_Boss_Ragnaros",
+        category = "Questing",
+        name = "Raid Campaigner 10",
+        description = "Complete 10 unique raid quests in WoW Forever.",
+        type = "stat",
+        stat = "questRaid",
+        target = 10,
+        reward = 40000,
+    },
+    {
+        id = "QUEST_RAID_25",
+        icon = "Interface\\Icons\\Achievement_Boss_Ragnaros",
+        category = "Questing",
+        name = "Raid Campaigner 25",
+        description = "Complete 25 unique raid quests in WoW Forever.",
+        type = "stat",
+        stat = "questRaid",
+        target = 25,
+        reward = 60000,
+    },
+    {
+        id = "QUEST_GROUP_1",
+        icon = "Interface\\Icons\\Achievement_GuildPerk_EverybodysFriend",
+        category = "Questing",
+        name = "Strength in Numbers 1",
+        description = "Complete 1 unique group quests in WoW Forever.",
+        type = "stat",
+        stat = "questGroup",
+        target = 1,
+        reward = 15000,
+    },
+    {
+        id = "QUEST_GROUP_5",
+        icon = "Interface\\Icons\\Achievement_GuildPerk_EverybodysFriend",
+        category = "Questing",
+        name = "Strength in Numbers 5",
+        description = "Complete 5 unique group quests in WoW Forever.",
+        type = "stat",
+        stat = "questGroup",
+        target = 5,
+        reward = 25000,
+    },
+    {
+        id = "QUEST_GROUP_10",
+        icon = "Interface\\Icons\\Achievement_GuildPerk_EverybodysFriend",
+        category = "Questing",
+        name = "Strength in Numbers 10",
+        description = "Complete 10 unique group quests in WoW Forever.",
+        type = "stat",
+        stat = "questGroup",
+        target = 10,
+        reward = 40000,
+    },
+    {
+        id = "QUEST_GROUP_25",
+        icon = "Interface\\Icons\\Achievement_GuildPerk_EverybodysFriend",
+        category = "Questing",
+        name = "Strength in Numbers 25",
+        description = "Complete 25 unique group quests in WoW Forever.",
+        type = "stat",
+        stat = "questGroup",
+        target = 25,
+        reward = 60000,
+    },
+    {
+        id = "QUEST_PVP_1",
+        icon = "Interface\\Icons\\Achievement_PVP_A_01",
+        category = "Questing",
+        name = "Call to Arms 1",
+        description = "Complete 1 unique PvP quests in WoW Forever.",
+        type = "stat",
+        stat = "questPvP",
+        target = 1,
+        reward = 15000,
+    },
+    {
+        id = "QUEST_PVP_5",
+        icon = "Interface\\Icons\\Achievement_PVP_A_01",
+        category = "Questing",
+        name = "Call to Arms 5",
+        description = "Complete 5 unique PvP quests in WoW Forever.",
+        type = "stat",
+        stat = "questPvP",
+        target = 5,
+        reward = 25000,
+    },
+    {
+        id = "QUEST_PVP_10",
+        icon = "Interface\\Icons\\Achievement_PVP_A_01",
+        category = "Questing",
+        name = "Call to Arms 10",
+        description = "Complete 10 unique PvP quests in WoW Forever.",
+        type = "stat",
+        stat = "questPvP",
+        target = 10,
+        reward = 40000,
+    },
+    {
+        id = "QUEST_PVP_25",
+        icon = "Interface\\Icons\\Achievement_PVP_A_01",
+        category = "Questing",
+        name = "Call to Arms 25",
+        description = "Complete 25 unique PvP quests in WoW Forever.",
+        type = "stat",
+        stat = "questPvP",
+        target = 25,
+        reward = 60000,
+    },
+    {
+        id = "QUEST_HEROIC_1",
+        icon = "Interface\\Icons\\Achievement_Dungeon_Heroic",
+        category = "Questing",
+        name = "Heroic Undertakings 1",
+        description = "Complete 1 unique heroic quests in WoW Forever.",
+        type = "stat",
+        stat = "questHeroic",
+        target = 1,
+        reward = 15000,
+    },
+    {
+        id = "QUEST_HEROIC_5",
+        icon = "Interface\\Icons\\Achievement_Dungeon_Heroic",
+        category = "Questing",
+        name = "Heroic Undertakings 5",
+        description = "Complete 5 unique heroic quests in WoW Forever.",
+        type = "stat",
+        stat = "questHeroic",
+        target = 5,
+        reward = 25000,
+    },
+    {
+        id = "QUEST_HEROIC_10",
+        icon = "Interface\\Icons\\Achievement_Dungeon_Heroic",
+        category = "Questing",
+        name = "Heroic Undertakings 10",
+        description = "Complete 10 unique heroic quests in WoW Forever.",
+        type = "stat",
+        stat = "questHeroic",
+        target = 10,
+        reward = 40000,
+    },
+    {
+        id = "QUEST_LEGENDARY_1",
+        icon = "Interface\\Icons\\Achievement_Quests_Completed_08",
+        category = "Questing",
+        name = "Legendary Deeds 1",
+        description = "Complete 1 unique legendary quests in WoW Forever.",
+        type = "stat",
+        stat = "questLegendary",
+        target = 1,
+        reward = 15000,
+    },
+    {
+        id = "QUEST_LEGENDARY_5",
+        icon = "Interface\\Icons\\Achievement_Quests_Completed_08",
+        category = "Questing",
+        name = "Legendary Deeds 5",
+        description = "Complete 5 unique legendary quests in WoW Forever.",
+        type = "stat",
+        stat = "questLegendary",
+        target = 5,
+        reward = 25000,
     },
 
     -- PRESTIGE
@@ -758,6 +1081,7 @@ local function InitializeProfile(profile)
     profile.currentXP = profile.currentXP or 0
     profile.completedQuests = profile.completedQuests or 0
     profile.completedQuestIDs = profile.completedQuestIDs or {}
+    profile.questMetadataIDs = profile.questMetadataIDs or {}
     profile.history = profile.history or {}
     profile.achievements = profile.achievements or {}
 
@@ -786,6 +1110,14 @@ local function InitializeProfile(profile)
     profile.stats.rareEliteKills = profile.stats.rareEliteKills or 0
     profile.stats.worldBossKills = profile.stats.worldBossKills or 0
     profile.stats.visitedZones = profile.stats.visitedZones or 0
+    profile.stats.questNormal = profile.stats.questNormal or 0
+    profile.stats.questProfession = profile.stats.questProfession or 0
+    profile.stats.questDungeon = profile.stats.questDungeon or 0
+    profile.stats.questRaid = profile.stats.questRaid or 0
+    profile.stats.questGroup = profile.stats.questGroup or 0
+    profile.stats.questPvP = profile.stats.questPvP or 0
+    profile.stats.questHeroic = profile.stats.questHeroic or 0
+    profile.stats.questLegendary = profile.stats.questLegendary or 0
     profile.visitedZoneIDs = profile.visitedZoneIDs or {}
 
     -- Recent GUIDs prevent duplicate kill events.
@@ -2156,6 +2488,93 @@ local function RegisterVisitedZone()
     CheckAchievements(ForeverPrestigeDB)
 end
 
+-- Resolve a completed Quest ID into one exclusive quest subtype using the
+-- metadata APIs exposed by the WoW Forever 1.60.1 client. Unknown metadata is
+-- deliberately left unclassified rather than guessed from quest names or IDs.
+local function GetQuestClassification(questID)
+    local tagInfo
+    if type(C_QuestLog) == "table"
+        and type(C_QuestLog.GetQuestTagInfo) == "function" then
+        local ok, result = pcall(C_QuestLog.GetQuestTagInfo, questID)
+        if ok and type(result) == "table" then tagInfo = result end
+    end
+
+    local questTags = type(Enum) == "table" and Enum.QuestTag or nil
+    local tagID = tagInfo and tonumber(tagInfo.tagID)
+    if tagID and type(questTags) == "table" then
+        local tagMap = {
+            { "Raid10", "questRaid" },
+            { "Raid25", "questRaid" },
+            { "Raid", "questRaid" },
+            { "Dungeon", "questDungeon" },
+            { "PvP", "questPvP" },
+            { "Group", "questGroup" },
+            { "Heroic", "questHeroic" },
+            { "Legendary", "questLegendary" },
+        }
+        for _, entry in ipairs(tagMap) do
+            local enumValue = questTags[entry[1]]
+            if enumValue ~= nil and tagID == enumValue then
+                return entry[2]
+            end
+        end
+    end
+
+    if tagInfo and tonumber(tagInfo.tradeskillLineID)
+        and tonumber(tagInfo.tradeskillLineID) > 0 then
+        return "questProfession"
+    end
+
+    local questType
+    if type(C_QuestLog) == "table"
+        and type(C_QuestLog.GetQuestType) == "function" then
+        local ok, result = pcall(C_QuestLog.GetQuestType, questID)
+        if ok then questType = result end
+    end
+
+    local questTypes = type(Enum) == "table" and Enum.QuestTagType or nil
+    if questType ~= nil and type(questTypes) == "table" then
+        if questType == questTypes.Profession then return "questProfession" end
+        if questType == questTypes.Dungeon then return "questDungeon" end
+        if questType == questTypes.Raid then return "questRaid" end
+        if questType == questTypes.PvP then return "questPvP" end
+        if questType == questTypes.Normal then return "questNormal" end
+    end
+
+    return nil
+end
+
+local function TrackQuestMetadata(profile, questID)
+    if not profile or type(profile.stats) ~= "table" then return false end
+    questID = tonumber(questID)
+    if not questID or questID <= 0 or questID ~= math.floor(questID) then
+        return false
+    end
+
+    profile.questMetadataIDs = profile.questMetadataIDs or {}
+    local questKey = tostring(questID)
+    if profile.questMetadataIDs[questKey] then return false end
+
+    local stat = GetQuestClassification(questID)
+    if not stat then return false end
+
+    profile.questMetadataIDs[questKey] = stat
+    profile.stats[stat] = (tonumber(profile.stats[stat]) or 0) + 1
+    return true
+end
+
+local function SyncQuestMetadata(profile)
+    if not profile or type(profile.completedQuestIDs) ~= "table" then return false end
+    local changed = false
+    for questKey in pairs(profile.completedQuestIDs) do
+        local questID = tonumber(questKey)
+        if questID and TrackQuestMetadata(profile, questID) then
+            changed = true
+        end
+    end
+    return changed
+end
+
 local function ImportCompletedQuests(profile, completedIDs)
     if not profile or type(completedIDs) ~= "table" then return 0 end
     profile.completedQuestIDs = profile.completedQuestIDs or {}
@@ -2185,13 +2604,14 @@ local function ImportCompletedQuests(profile, completedIDs)
     for _ in pairs(profile.completedQuestIDs) do total = total + 1 end
     local countChanged = total ~= (tonumber(profile.completedQuests) or 0)
     profile.completedQuests = total
+    local metadataChanged = SyncQuestMetadata(profile)
 
     if imported > 0 then
         Print("Imported " .. FormatNumber(imported)
             .. " previously completed quests (" .. FormatNumber(total)
             .. " unique quests total).")
     end
-    if imported > 0 or countChanged then
+    if imported > 0 or countChanged or metadataChanged then
         CheckAchievements(profile)
         if RefreshPrestigeUI then RefreshPrestigeUI() end
     end
@@ -2247,6 +2667,7 @@ local function RegisterQuest(profile, questID, questXP)
 
     profile.completedQuestIDs[questKey] = true
     profile.completedQuests = profile.completedQuests + 1
+    TrackQuestMetadata(profile, questID)
 
     questXP = math.max(0, math.floor(tonumber(questXP) or 0))
     if questXP > 0 then
@@ -5557,10 +5978,6 @@ eventFrame:SetScript("OnEvent", function(self, event, ...)
         return
 
     elseif event == "QUEST_TURNED_IN" then
-        if UnitLevel("player") < 60 then
-            return
-        end
-
         local questID, xpReward = ...
 
         if not questID then
@@ -5568,7 +5985,12 @@ eventFrame:SetScript("OnEvent", function(self, event, ...)
             return
         end
 
-        local questXP = GetQuestPrestigeXP(questID, xpReward)
+        local questXP = 0
+        if UnitLevel("player") >= 60 then
+            questXP = GetQuestPrestigeXP(questID, xpReward)
+        else
+            QUEST_REWARD_XP_CACHE[questID] = nil
+        end
         local registered = RegisterQuest(
             ForeverPrestigeDB,
             questID,
