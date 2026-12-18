@@ -381,9 +381,8 @@ require(
 )
 
 
-api_init = data_source.split("function API.IsDatabaseAvailable()", 1)[0]
 require(
-    api_init.index("ForeverPrestigeData = ForeverPrestigeData or {}") < api_init.index("function API.IsDatabaseAvailable()")
+    data_source.index("ForeverPrestigeData = ForeverPrestigeData or {}") < data_source.index("function API.IsDatabaseAvailable()")
     and "local validID = tonumber(id)" in data_source,
     "the data module initializes its public API before defining methods and validates database lookups",
 )
