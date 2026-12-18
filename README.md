@@ -1,3 +1,4 @@
+# BEWARE: AI MADE ADDON 
 # ForeverPrestige
 
 **Prestige progression addon for World of Warcraft: Forever**
