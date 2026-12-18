@@ -529,3 +529,32 @@ require(
     and "target = target" in data_source,
     "all 27 dynamic ID-catalog milestones are attached to real tracked statistics",
 )
+
+
+# Spell ID recovery: enumerate the existing spellbook as well as future casts.
+require(
+    "local function SpellIDFromBookSlot(slot)" in data_source
+    and "GetSpellBookItemInfo, slot, BOOKTYPE_SPELL or \\"spell\\"" in data_source
+    and 'link:match("|Hspell:(%d+)")' in data_source,
+    "known spell IDs are recovered from spellbook item metadata and spell hyperlinks",
+)
+require(
+    "local function RecordKnownSpells()" in data_source
+    and "GetNumSpellTabs" in data_source
+    and "GetSpellTabInfo" in data_source
+    and "GetNumSpellBookItems" in data_source
+    and 'API.RecordID("spells", spellID)' in data_source,
+    "spellbook backfill scans every spell tab with a flat-book fallback and deduplicates IDs",
+)
+require(
+    '"SPELLS_CHANGED"' in data_source
+    and "RecordKnownSpells()" in data_source
+    and 'C_Timer.After(1, function()' in data_source
+    and 'if event == "PLAYER_ENTERING_WORLD" then RecordKnownSpells() end' in data_source,
+    "spellbook IDs are imported at startup, on world entry and whenever the spellbook changes",
+)
+require(
+    "local ok, _, _, _, _, _, _, resolvedID = pcall(GetSpellInfo, spell)" in data_source
+    and "spellID = ValidID(spellID)" in data_source,
+    "cast tracking resolves spell names through the correct GetSpellInfo spellID return",
+)
