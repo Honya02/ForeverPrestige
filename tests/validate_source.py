@@ -211,6 +211,8 @@ require(
 
 
 
+import re
+
 # Questing milestones use unique completed Quest IDs, while typed achievements
 # rely exclusively on metadata APIs declared by the WoW Forever 1.60.1 client.
 quest_defs = source.split("-- QUESTING", 1)[1].split("-- PRESTIGE", 1)[0]
