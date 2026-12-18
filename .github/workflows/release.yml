@@ -30,6 +30,9 @@ jobs:
       - name: Validate Lua 5.1 syntax
         run: luac5.1 -p ForeverPrestige.lua
 
+      - name: Validate addon regression invariants
+        run: python3 tests/validate_source.py
+
       - name: Validate registered events against WoW Forever 1.60.1
         shell: bash
         run: |
