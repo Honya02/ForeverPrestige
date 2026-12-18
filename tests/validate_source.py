@@ -109,13 +109,13 @@ require(
 )
 
 tier_fn = source.split("local PRESTIGE_HUD_TIERS", 1)[1].split(
-    "local function ApplyPrestigeHUDFont", 1
+    "local function GetPrestigeHUDTier", 1
 )[0]
 require(
-    all("level = " + str(level) + "," in tier_fn for level in (1, 10, 50, 100, 500, 1000, 2500, 5000))
+    all("{ level = " + str(level) + "," in tier_fn for level in (0, 1, 10, 50, 100, 500, 1000, 2500, 5000))
     and "ApplyPrestigeHUDFrame(PRESTIGE_HUD.level, level)" in source
-    and "level.ring:SetVertexColor(tier.r, tier.g, tier.b, 1)" in source,
-    "Prestige HUD frame and tier label update at every achievement milestone",
+    and "levelFrame.ring:SetVertexColor(tier.r, tier.g, tier.b, 1)" in source,
+    "Prestige HUD ring color updates at every achievement milestone",
 )
 
 print("All ForeverPrestige static regression checks passed.")
