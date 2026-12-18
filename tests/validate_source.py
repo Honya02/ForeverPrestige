@@ -386,3 +386,118 @@ require(
     and "local validID = tonumber(id)" in data_source,
     "the data module initializes its public API before defining methods and validates database lookups",
 )
+
+
+# Full achievement-definition and tracker coverage audit.
+achievement_section = source.split("local ACHIEVEMENTS = {", 1)[1].split(
+    "\n}\n\n-- Every achievement receives", 1
+)[0]
+achievement_blocks = re.findall(
+    r'\{\s*id\s*=\s*"([^"]+)"([\s\S]*?)\n\s*\},',
+    achievement_section,
+)
+achievement_ids = [match[0] for match in achievement_blocks]
+require(
+    len(achievement_blocks) >= 100
+    and len(achievement_ids) == len(set(achievement_ids)),
+    "all static achievement definitions have unique IDs",
+)
+
+allowed_types = {"stat", "prestige", "accountStat", "accountFlag"}
+achievement_stats = set()
+for achievement_id, body in achievement_blocks:
+    type_match = re.search(r'type\s*=\s*"([^"]+)"', body)
+    target_match = re.search(r'target\s*=\s*(\d+)', body)
+    icon_match = re.search(r'icon\s*=\s*"([^"]+)"', body)
+    require(
+        type_match is not None and type_match.group(1) in allowed_types,
+        "achievement " + achievement_id + " uses a supported progress type",
+    )
+    require(
+        target_match is not None and int(target_match.group(1)) > 0,
+        "achievement " + achievement_id + " has a positive numeric target",
+    )
+    require(
+        icon_match is not None and icon_match.group(1).startswith(r"Interface\\Icons\\"),
+        "achievement " + achievement_id + " has an assigned WoW icon path",
+    )
+    stat_match = re.search(r'stat\s*=\s*"([^"]+)"', body)
+    if type_match and type_match.group(1) == "stat":
+        require(stat_match is not None, "stat achievement " + achievement_id + " declares its counter")
+        if stat_match:
+            achievement_stats.add(stat_match.group(1))
+
+progress_fn = source.split("local function GetAchievementProgress", 1)[1].split(
+    "local PRESTIGE_ACHIEVEMENT_IDS", 1
+)[0]
+require(
+    all(('achievement.type == "' + kind + '"') in progress_fn
+        for kind in ("stat", "prestige", "accountStat", "accountFlag")),
+    "the progress resolver handles every achievement type used by the definitions",
+)
+
+tracker_routes = {
+    "completedQuests": ("RegisterQuest(profile", "profile.completedQuests"),
+    "questNormal": ("TrackQuestMetadata(profile, questID)", "profile.stats[stat]"),
+    "questProfession": ("TrackQuestMetadata(profile, questID)", "profile.stats[stat]"),
+    "questDungeon": ("TrackQuestMetadata(profile, questID)", "profile.stats[stat]"),
+    "questRaid": ("TrackQuestMetadata(profile, questID)", "profile.stats[stat]"),
+    "questGroup": ("TrackQuestMetadata(profile, questID)", "profile.stats[stat]"),
+    "questPvP": ("TrackQuestMetadata(profile, questID)", "profile.stats[stat]"),
+    "questHeroic": ("TrackQuestMetadata(profile, questID)", "profile.stats[stat]"),
+    "questLegendary": ("TrackQuestMetadata(profile, questID)", "profile.stats[stat]"),
+    "repeatableQuests": ("TrackRepeatableQuest(profile, questID", "profile.stats.repeatableQuests"),
+    "repeatableQuestCompletions": ("TrackRepeatableQuest(profile, questID", "profile.stats.repeatableQuestCompletions"),
+    "kills": ("RegisterKill(profile", "profile.stats.kills = profile.stats.kills + 1"),
+    "normalKills": ("KILL_REWARDS", "normalKills"),
+    "eliteKills": ("KILL_REWARDS", "eliteKills"),
+    "rareKills": ("KILL_REWARDS", "rareKills"),
+    "rareEliteKills": ("KILL_REWARDS", "rareEliteKills"),
+    "worldBossKills": ("KILL_REWARDS", "worldBossKills"),
+    "visitedZones": ("RegisterVisitedZone()", "profile.visitedZoneIDs"),
+}
+for stat in sorted(achievement_stats):
+    if stat in tracker_routes:
+        tokens = tracker_routes[stat]
+        require(
+            all(token in source for token in tokens),
+            "achievement counter " + stat + " has a registered gameplay tracking route",
+        )
+    elif stat == "legacyAchievements":
+        require(
+            "ImportNativeLegacyAchievements" in source
+            and "ForeverPrestigeAccountDB.legacyAchievements = total" in source,
+            "achievement counter legacyAchievements is imported from native achievements",
+        )
+    elif stat == "legacyDungeonCriteriaCount":
+        require(
+            "LEGACY_DUNGEON_CRITERIA_LOOKUP" in source
+            and "ForeverPrestigeAccountDB.legacyDungeonCriteriaCount = dungeonCriteriaCount" in source,
+            "achievement counter legacyDungeonCriteriaCount is imported from native dungeon criteria",
+        )
+    else:
+        require(False, "achievement counter " + stat + " has an explicit tracker route")
+
+require(
+    'icon = icon:gsub("\\\\+", "\\\\")' in source
+    and "ACHIEVEMENT_ICON_FALLBACKS[achievement.category]" in source
+    and "local function EnsureAchievementIcons()" in source,
+    "achievement icon paths are normalized and missing/unsupported textures receive category fallbacks",
+)
+require(
+    "profile.recentAchievements = profile.recentAchievements or {}" in source
+    and "local function RecordRecentAchievement" in source
+    and "while #profile.recentAchievements > 20 do" in source
+    and "RecordRecentAchievement(profile, achievement)" in source,
+    "recent achievement unlocks are persisted, de-duplicated and bounded",
+)
+overview_fn = source.split("local function BuildOverviewPage", 1)[1].split(
+    "local function BuildAchievementsPage", 1
+)[0]
+require(
+    'recentTitle:SetText("RECENT ACHIEVEMENTS")' in overview_fn
+    and "for index = 1, 5 do" in overview_fn
+    and "profile.recentAchievements or {}" in overview_fn
+    and "row.icon:SetTexture(icon)" in overview_fn,
+    "Overview displays the five most recent unlocked achievements with their icons",
+)
