@@ -4023,6 +4023,7 @@ local function ImportUISettings(payload)
     return count > 0, count
 end
 local function ApplyImportedSettings()
+    InitializeProfile(ForeverPrestigeDB)
     local settings = S()
     windowAlpha = tonumber(settings.uiAlpha) or 0.97
     ApplyFontDelta(tonumber(settings.uiFontDelta) or 0)
@@ -4030,7 +4031,13 @@ local function ApplyImportedSettings()
     if uiFrame then
         uiFrame:SetScale(tonumber(settings.uiScale) or 1)
         if uiFrame.bg then uiFrame.bg:SetAlpha(windowAlpha) end
-        if settings.windowW and settings.windowH then uiFrame:SetSize(settings.windowW, settings.windowH) end
+        if settings.windowW and settings.windowH then
+            uiFrame:SetSize(settings.windowW, settings.windowH)
+        else
+            uiFrame:SetSize(700, 560)
+            uiFrame:ClearAllPoints()
+            uiFrame:SetPoint("CENTER", UIParent, "CENTER", 0, 0)
+        end
     end
     CreatePrestigeHUD()
     if refreshers.settings then refreshers.settings() end
@@ -4097,6 +4104,12 @@ local function BuildProfilesPanel(parent)
         ApplyImportedSettings(); Print("Imported " .. tostring(count) .. " settings.")
     end) end, 28)
     L:Add(Note(L.content, "Export: click Export, then Ctrl+C. Import: paste a FPUI1 string into the field and click Import. Only known settings are accepted; no code is executed."), 42)
+    L:Add(Button(L.content, "Reset all addon UI settings", 210, 26, function()
+        for _, key in ipairs(PROFILE_KEYS) do S()[key] = nil end
+        S().windowPoint = nil
+        ApplyImportedSettings()
+        Print("All addon UI settings restored to defaults.")
+    end), 30)
     L:Finish(); UI.profilePanel = L
     return L
 end
