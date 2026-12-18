@@ -527,7 +527,7 @@ require(
     and 'type = "stat"' in data_source
     and "stat = stat" in data_source
     and "target = target" in data_source,
-    "all 27 dynamic ID-catalog milestones are attached to real tracked statistics",
+    "all 62 dynamic ID-catalog milestones are attached to real tracked statistics",
 )
 
 
@@ -550,7 +550,7 @@ require(
     '"SPELLS_CHANGED"' in data_source
     and "RecordKnownSpells()" in data_source
     and 'C_Timer.After(1, function()' in data_source
-    and 'if event == "PLAYER_ENTERING_WORLD" then RecordKnownSpells() end' in data_source,
+    and 'if event == "PLAYER_ENTERING_WORLD" then\n            RecordKnownSpells()' in data_source,
     "spellbook IDs are imported at startup, on world entry and whenever the spellbook changes",
 )
 require(
