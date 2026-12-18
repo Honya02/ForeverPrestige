@@ -5158,6 +5158,7 @@ local CATEGORY_ICONS = {
     Combat = "Interface\\Icons\\Ability_MeleeDamage",
     Exploration = "Interface\\Icons\\INV_Misc_Map_01",
     Legacy = "Interface\\Icons\\INV_Misc_Book_09",
+    Collection = "Interface\\Icons\\INV_Misc_Book_09",
     ["Dungeons & Raids"] = "Interface\\Icons\\INV_Misc_Key_03",
 }
 
@@ -5344,6 +5345,7 @@ local function BuildAchievementsPage(page)
         { key = "Dungeons & Raids", label = "Dungeons" },
         { key = "Exploration", label = "Explore" },
         { key = "Legacy", label = "Legacy" },
+        { key = "Collection", label = "Collection" },
     }
     local ROW_STEP = 50
     local MAX_ROWS = 30
