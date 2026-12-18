@@ -1276,6 +1276,14 @@ local function CreatePrestigeHUD()
         level:RegisterForDrag("LeftButton")
         level:SetClampedToScreen(true)
 
+        -- Dedicated prestige emblem: use a classic gem icon, never a coin/item-reward icon.
+        level.emblem = level:CreateTexture(nil, "ARTWORK")
+        level.emblem:SetTexture("Interface\\Icons\\INV_Misc_Gem_Diamond_01")
+        level.emblem:SetSize(52, 52)
+        level.emblem:SetPoint("CENTER", level, "CENTER", 0, -4)
+        level.emblem:SetTexCoord(0.08, 0.92, 0.08, 0.92)
+        level.emblem:SetAlpha(0.92)
+
         level.label = level:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
         level.label:SetPoint("CENTER", level, "CENTER", 0, 15)
         level.label:SetText("PRESTIGE")
@@ -3507,21 +3515,22 @@ local function OpenPrestigeUI()
                     if type(achievementIcon) == "string" and achievementIcon == "" then
                         achievementIcon = nil
                     end
-                    -- Achievement art paths are not consistently shipped by the Forever client.
-                    -- Use known Classic icon assets instead of leaving a blank square.
+                    -- Achievement artwork is not consistently available in the Forever client.
+                    -- Category fallbacks use classic inventory/ability textures with valid Lua paths.
+                    local categoryIcons = {
+                        Questing = "Interface\\Icons\\INV_Misc_Note_01",
+                        Prestige = "Interface\\Icons\\INV_Misc_Gem_Diamond_01",
+                        Combat = "Interface\\Icons\\Ability_MeleeDamage",
+                        Exploration = "Interface\\Icons\\INV_Misc_Map_01",
+                        Legacy = "Interface\\Icons\\INV_Misc_Book_09",
+                        ["Dungeons & Raids"] = "Interface\\Icons\\INV_Misc_Key_03",
+                    }
                     if type(achievementIcon) == "string"
-                        and achievementIcon:find("Interface\\\\Icons\\\\Achievement_", 1, true) then
-                        local categoryIcons = {
-                            Questing = "Interface\\\\Icons\\\\INV_Misc_Note_01",
-                            Prestige = "Interface\\\\Icons\\\\INV_Misc_Coin_01",
-                            Combat = "Interface\\\\Icons\\\\Ability_MeleeDamage",
-                            Exploration = "Interface\\\\Icons\\\\INV_Misc_Map_01",
-                            Legacy = "Interface\\\\Icons\\\\INV_Misc_Book_09",
-                            ["Dungeons & Raids"] = "Interface\\\\Icons\\\\INV_Misc_Key_03",
-                        }
-                        achievementIcon = categoryIcons[achievement.category] or "Interface\\\\Icons\\\\INV_Misc_Note_01"
+                        and achievementIcon:find("Interface\\Icons\\Achievement_", 1, true) then
+                        achievementIcon = nil
                     end
-                    row.icon:SetTexture(achievementIcon or "Interface\\\\Icons\\\\INV_Misc_Note_01")
+                    row.icon:SetTexture(achievementIcon or categoryIcons[achievement.category]
+                        or "Interface\\Icons\\INV_Misc_Note_01")
                     row.name:SetText((done and "|cff70d080✓|r " or "") .. achievement.name)
                     row.description:SetText(achievement.description)
                     if done then
@@ -3992,38 +4001,59 @@ eventFrame:RegisterEvent("ZONE_CHANGED")
 
 local addonInitialized = false
 
+local function InitializeAddon()
+    if addonInitialized then return end
+    addonInitialized = true
+    InitializeDatabase()
+    CreatePrestigeHUD()
+    ReconcilePrestigeProgress(ForeverPrestigeDB)
+    RegisterVisitedZone()
+    ImportNativeLegacyAchievements()
+    SyncCompletedQuests()
+    InstallPrestigeTooltipSharing()
+    -- Open now and once more after the world UI finishes its loading transition.
+    OpenPrestigeUI()
+    if C_Timer and type(C_Timer.After) == "function" then
+        C_Timer.After(5, SyncCompletedQuests)
+        C_Timer.After(15, SyncCompletedQuests)
+        C_Timer.After(30, SyncCompletedQuests)
+        C_Timer.After(2, OpenPrestigeUI)
+    end
+    Print("Loaded successfully. Use /prestige for commands.")
+end
+
+eventFrame:RegisterEvent("ADDON_LOADED")
+
 eventFrame:SetScript("OnEvent", function(self, event, ...)
-    if event == "PLAYER_LOGIN" then
-        if not addonInitialized then
-            addonInitialized = true
-            InitializeDatabase()
-            CreatePrestigeHUD()
-            ReconcilePrestigeProgress(ForeverPrestigeDB)
-            RegisterVisitedZone()
-            ImportNativeLegacyAchievements()
-            SyncCompletedQuests()
-            InstallPrestigeTooltipSharing()
-            -- The main window is part of the addon UI, not a manually opened debug panel.
+    if event == "ADDON_LOADED" then
+        local loadedAddon = ...
+        if loadedAddon == ADDON_NAME and IsLoggedIn and IsLoggedIn() then
+            InitializeAddon()
+        end
+        return
+    elseif event == "PLAYER_LOGIN" then
+        InitializeAddon()
+        return
+    elseif event == "PLAYER_ENTERING_WORLD" then
+        -- Some addon managers load this addon after PLAYER_LOGIN. Initialize here too.
+        InitializeAddon()
+        -- Reapply the persistent HUD and make the main window visible after loading.
+        CreatePrestigeHUD()
+        if C_Timer and type(C_Timer.After) == "function" then
+            C_Timer.After(2, function()
+                CreatePrestigeHUD()
+                OpenPrestigeUI()
+                SyncCompletedQuests()
+            end)
+        else
             OpenPrestigeUI()
-            -- WoW Forever receives the lifetime quest list asynchronously after entering
-            -- the world. Retry after the server has had time to populate its client cache.
-            if C_Timer and type(C_Timer.After) == "function" then
-                C_Timer.After(5, SyncCompletedQuests)
-                C_Timer.After(15, SyncCompletedQuests)
-                C_Timer.After(30, SyncCompletedQuests)
-            end
-            Print("Loaded successfully. Use /prestige for commands.")
+            SyncCompletedQuests()
         end
         return
     end
 
     if not addonInitialized then return end
 
-    if event == "PLAYER_ENTERING_WORLD" then
-        -- Reapply the persistent HUD after the player frame and world UI settle.
-        CreatePrestigeHUD()
-        SyncCompletedQuests()
-        return
     elseif event == "QUEST_QUERY_COMPLETE" then
         if type(GetQuestsCompleted) == "function" then
             local completedIDs = {}
