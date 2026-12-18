@@ -100,3 +100,22 @@ require(
 )
 
 print("All ForeverPrestige static regression checks passed.")
+
+escape_fn = source.split("local function RegisterPrestigeWindowForEscape", 1)[1].split(
+    "local function OpenPrestigeUI", 1
+)[0]
+require(
+    'table.insert(UISpecialFrames, frameName)' in escape_fn
+    and 'RegisterPrestigeWindowForEscape("ForeverPrestigeMainWindow")' in source,
+    "main Prestige window is registered with WoW ESC special-frame handling",
+)
+
+tier_fn = source.split("local PRESTIGE_HUD_TIERS", 1)[1].split(
+    "local function ApplyPrestigeHUDFont", 1
+)[0]
+require(
+    all("level = " + str(level) in tier_fn for level in (1, 10, 50, 100, 500, 1000, 2500, 5000))
+    and "ApplyPrestigeHUDFrame(PRESTIGE_HUD.level, level)" in source
+    and 'level.tier:SetText(tier.name)' in source,
+    "Prestige HUD frame and tier label update at every achievement milestone",
+)
