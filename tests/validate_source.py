@@ -501,3 +501,31 @@ require(
     and "row.icon:SetTexture(icon)" in overview_fn,
     "Overview displays the five most recent unlocked achievements with their icons",
 )
+
+
+require(
+    "local function BackfillRecentAchievementHistory(profile)" in source
+    and 'historyEntry.source:match("^Achievement:%s*(.+)$")' in source
+    and "BackfillRecentAchievementHistory(profile)" in overview_fn,
+    "Overview migrates recent achievement timestamps from the existing XP history when available",
+)
+require(
+    'Collection = "Interface\\\\Icons\\\\INV_Misc_Book_09"' in source
+    and "ACHIEVEMENT_ICON_FALLBACKS[achievement.category]" in source,
+    "dynamically attached Collection achievements receive a safe category icon",
+)
+
+data_source = Path("ForeverPrestigeData.lua").read_text(encoding="utf-8")
+milestone_section = data_source.split("local ACHIEVEMENT_MILESTONES = {", 1)[1].split(
+    "\n}\n\nlocal function SyncStats", 1
+)[0]
+milestone_groups = re.findall(r'\{\s*domain\s*=\s*"([^"]+)"[\s\S]*?targets\s*=\s*\{([^}]+)\}', milestone_section)
+dynamic_targets = sum(len(re.findall(r'\d+', targets)) for _, targets in milestone_groups)
+require(
+    len(milestone_groups) == 6 and dynamic_targets == 27
+    and 'category = "Collection"' in data_source
+    and 'type = "stat"' in data_source
+    and "stat = stat" in data_source
+    and "target = target" in data_source,
+    "all 27 dynamic ID-catalog milestones are attached to real tracked statistics",
+)
