@@ -21,7 +21,7 @@ local DATABASE_KIND = {
     instances = "instances",
     objects = "objects",
     factions = "factions",
-    professions = "recipes",
+    recipes = "recipes",
 }
 
 local function GetDatabaseRecord(domain, id)
@@ -58,8 +58,13 @@ local function DatabaseMetadata(domain, id)
         zones = { "name", "parent", "uiMapId" },
         instances = { "name", "type", "level", "maxPlayers" },
         objects = { "name", "zone" },
-        factions = { "name" },
-        professions = { "name" },
+        factions = { "name", "reaction", "currentStanding", "currentReactionThreshold", "nextReactionThreshold" },
+        professions = { "name", "skillLine" },
+        recipes = { "name", "profession", "skillLine" },
+        skills = { "name", "rank", "maxRank" },
+        mounts = { "name", "spellID", "mountType" },
+        pets = { "name", "speciesID", "source" },
+        seenCreatures = { "name", "level", "classification" },
     }
     for _, field in ipairs(fields[domain] or {}) do
         local value = record[field]
@@ -101,6 +106,8 @@ local DOMAINS = {
     mounts = true,
     pets = true,
     skills = true,
+    recipes = true,
+    seenCreatures = true,
 }
 
 local function ValidID(value)
@@ -116,6 +123,13 @@ local STAT_BY_DOMAIN = {
     spells = "dataUniqueSpells",
     zones = "dataUniqueZones",
     instances = "dataUniqueInstances",
+    mounts = "dataUniqueMounts",
+    pets = "dataUniquePets",
+    factions = "dataUniqueFactions",
+    professions = "dataUniqueProfessions",
+    recipes = "dataUniqueRecipes",
+    skills = "dataUniqueSkills",
+    seenCreatures = "dataUniqueSeenCreatures",
 }
 
 local ACHIEVEMENT_MILESTONES = {
@@ -125,6 +139,13 @@ local ACHIEVEMENT_MILESTONES = {
     { domain = "spells", targets = { 10, 50, 100, 250 } },
     { domain = "zones", targets = { 5, 10, 25, 50 } },
     { domain = "instances", targets = { 1, 5, 10, 25 } },
+    { domain = "seenCreatures", targets = { 25, 100, 250, 500 } },
+    { domain = "mounts", targets = { 1, 5, 10, 25, 50, 100 } },
+    { domain = "pets", targets = { 1, 5, 10, 25, 50, 100 } },
+    { domain = "factions", targets = { 5, 10, 20, 40 } },
+    { domain = "professions", targets = { 1, 2, 3, 5, 10 } },
+    { domain = "recipes", targets = { 10, 25, 50, 100, 250, 500 } },
+    { domain = "skills", targets = { 5, 10, 20, 40 } },
 }
 
 local function SyncStats(store)
@@ -307,6 +328,208 @@ local function RecordBankInventory()
     end
 end
 
+local PROFESSION_NAMES = {
+    ["alchemy"] = true, ["blacksmithing"] = true, ["cooking"] = true,
+    ["enchanting"] = true, ["engineering"] = true, ["first aid"] = true,
+    ["fishing"] = true, ["herbalism"] = true, ["inscription"] = true,
+    ["jewelcrafting"] = true, ["leatherworking"] = true, ["mining"] = true,
+    ["skinning"] = true, ["tailoring"] = true, ["archaeology"] = true,
+    ["lockpicking"] = true,
+}
+
+local function RecordKnownMounts()
+    if type(GetNumCompanions) ~= "function" or type(GetCompanionInfo) ~= "function" then return 0 end
+    local ok, count = pcall(GetNumCompanions, "MOUNT")
+    if not ok then return 0 end
+    local added = 0
+    for index = 1, tonumber(count) or 0 do
+        local infoOK, creatureID, name, spellID, _, _, mountType =
+            pcall(GetCompanionInfo, "MOUNT", index)
+        if infoOK and ValidID(creatureID) then
+            local metadata = {
+                name = type(name) == "string" and name or nil,
+                spellID = ValidID(spellID),
+                mountType = tonumber(mountType),
+            }
+            if API.RecordID("mounts", creatureID, metadata) then added = added + 1 end
+            if spellID then API.RecordID("spells", spellID) end
+        end
+    end
+    return added
+end
+
+local function RecordKnownPets()
+    local added = 0
+    -- Classic vanity companions are exposed separately from battle pets.
+    if type(GetNumCompanions) == "function" and type(GetCompanionInfo) == "function" then
+        local ok, count = pcall(GetNumCompanions, "CRITTER")
+        if ok then
+            for index = 1, tonumber(count) or 0 do
+                local infoOK, creatureID, name, spellID = pcall(GetCompanionInfo, "CRITTER", index)
+                if infoOK and ValidID(creatureID) then
+                    if API.RecordID("pets", creatureID, {
+                        name = type(name) == "string" and name or nil,
+                        spellID = ValidID(spellID),
+                        source = "companion",
+                    }) then added = added + 1 end
+                    if spellID then API.RecordID("spells", spellID) end
+                end
+            end
+        end
+    end
+
+    -- Battle-pet journal exposes owned pet GUIDs; resolve each to its species ID.
+    if type(C_PetJournal) == "table"
+        and type(C_PetJournal.GetOwnedPetIDs) == "function"
+        and type(C_PetJournal.GetPetInfoByPetID) == "function" then
+        local ok, petIDs = pcall(C_PetJournal.GetOwnedPetIDs)
+        if ok and type(petIDs) == "table" then
+            for _, petID in ipairs(petIDs) do
+                local petOK, speciesID, customName, level, _, _, _, speciesName =
+                    pcall(C_PetJournal.GetPetInfoByPetID, petID)
+                if petOK and ValidID(speciesID) then
+                    if API.RecordID("pets", speciesID, {
+                        name = type(speciesName) == "string" and speciesName
+                            or (type(customName) == "string" and customName or nil),
+                        speciesID = ValidID(speciesID),
+                        level = tonumber(level),
+                        source = "battle-pet",
+                    }) then added = added + 1 end
+                end
+            end
+        end
+    end
+    return added
+end
+
+local function RecordKnownSkillsAndProfessions()
+    if type(C_SkillInfo) ~= "table"
+        or type(C_SkillInfo.GetNumSkillLines) ~= "function"
+        or type(C_SkillInfo.GetSkillLineInfo) ~= "function" then return 0 end
+
+    local ok, count = pcall(C_SkillInfo.GetNumSkillLines)
+    if not ok then return 0 end
+    local added = 0
+    for index = 1, tonumber(count) or 0 do
+        local infoOK, info = pcall(C_SkillInfo.GetSkillLineInfo, index)
+        if infoOK and type(info) == "table" and not info.isHeader then
+            local skillID = ValidID(info.skillID)
+            if skillID then
+                local metadata = {
+                    name = type(info.name) == "string" and info.name or nil,
+                    rank = tonumber(info.rank),
+                    maxRank = tonumber(info.maxRank),
+                }
+                if API.RecordID("skills", skillID, metadata) then added = added + 1 end
+                local normalizedName = type(info.name) == "string"
+                    and string.lower(info.name) or ""
+                if PROFESSION_NAMES[normalizedName] then
+                    API.RecordID("professions", skillID, {
+                        name = info.name,
+                        skillLine = skillID,
+                    })
+                end
+            end
+        end
+    end
+    return added
+end
+
+local function RecordKnownProfessionRecipes()
+    if type(C_TradeSkillUI) ~= "table"
+        or type(C_TradeSkillUI.GetAllProfessionTradeSkillLines) ~= "function"
+        or type(C_TradeSkillUI.GetProfessionInfoBySkillLineID) ~= "function"
+        or type(C_TradeSkillUI.GetProfessionSpells) ~= "function" then return 0 end
+
+    local ok, skillLines = pcall(C_TradeSkillUI.GetAllProfessionTradeSkillLines)
+    if not ok or type(skillLines) ~= "table" then return 0 end
+    local added = 0
+    for _, skillLineID in ipairs(skillLines) do
+        skillLineID = ValidID(skillLineID)
+        if skillLineID then
+            local infoOK, info = pcall(C_TradeSkillUI.GetProfessionInfoBySkillLineID, skillLineID)
+            if infoOK and type(info) == "table" then
+                local professionID = ValidID(info.professionID)
+                if professionID then
+                    API.RecordID("professions", professionID, {
+                        name = type(info.professionName) == "string" and info.professionName or nil,
+                        skillLine = skillLineID,
+                    })
+                    local spellsOK, recipeIDs = pcall(
+                        C_TradeSkillUI.GetProfessionSpells, professionID, skillLineID
+                    )
+                    if spellsOK and type(recipeIDs) == "table" then
+                        for _, recipeID in ipairs(recipeIDs) do
+                            if API.RecordID("recipes", recipeID, {
+                                profession = professionID,
+                                skillLine = skillLineID,
+                            }) then added = added + 1 end
+                        end
+                    end
+                end
+            end
+        end
+    end
+
+    -- Some client builds expose the currently loaded recipe set directly.
+    if type(C_TradeSkillUI.GetAllRecipeIDs) == "function" then
+        local recipeOK, recipeIDs = pcall(C_TradeSkillUI.GetAllRecipeIDs)
+        if recipeOK and type(recipeIDs) == "table" then
+            for _, recipeID in ipairs(recipeIDs) do
+                if API.RecordID("recipes", recipeID) then added = added + 1 end
+            end
+        end
+    end
+    return added
+end
+
+local function RecordKnownFactions()
+    if type(C_Reputation) ~= "table"
+        or type(C_Reputation.GetNumFactions) ~= "function"
+        or type(C_Reputation.GetFactionDataByIndex) ~= "function" then return 0 end
+    local ok, count = pcall(C_Reputation.GetNumFactions)
+    if not ok then return 0 end
+    local added = 0
+    for index = 1, tonumber(count) or 0 do
+        local infoOK, info = pcall(C_Reputation.GetFactionDataByIndex, index)
+        if infoOK and type(info) == "table" and ValidID(info.factionID) then
+            if API.RecordID("factions", info.factionID, {
+                name = type(info.name) == "string" and info.name or nil,
+                reaction = tonumber(info.reaction),
+                currentStanding = tonumber(info.currentStanding),
+                currentReactionThreshold = tonumber(info.currentReactionThreshold),
+                nextReactionThreshold = tonumber(info.nextReactionThreshold),
+            }) then added = added + 1 end
+        end
+    end
+    return added
+end
+
+local function RecordSeenCreatureGUID(guid, unit)
+    local id = CreatureIDFromGUID(guid)
+    if not id then return false end
+    local metadata = {}
+    if unit and type(UnitName) == "function" then
+        local ok, name = pcall(UnitName, unit)
+        if ok and type(name) == "string" then metadata.name = name end
+    end
+    if unit and type(UnitLevel) == "function" then
+        local ok, level = pcall(UnitLevel, unit)
+        if ok and tonumber(level) and tonumber(level) > 0 then metadata.level = tonumber(level) end
+    end
+    if unit and type(UnitClassification) == "function" then
+        local ok, classification = pcall(UnitClassification, unit)
+        if ok and type(classification) == "string" then metadata.classification = classification end
+    end
+    return API.RecordID("seenCreatures", id, metadata)
+end
+
+local function RecordSeenCreature(unit)
+    if type(UnitGUID) ~= "function" then return false end
+    local ok, guid = pcall(UnitGUID, unit)
+    return ok and RecordSeenCreatureGUID(guid, unit) or false
+end
+
 local function RecordCurrentZone()
     local id = CurrentZoneID()
     if id then API.RecordID("zones", id) end
@@ -410,6 +633,18 @@ local function RegisterTrackingEvents()
         "BANKFRAME_OPENED",
         "BANKFRAME_CLOSED",
         "PLAYERBANKSLOTS_CHANGED",
+        "NEW_MOUNT_ADDED",
+        "NEW_PET_ADDED",
+        "PET_JOURNAL_LIST_UPDATE",
+        "SKILL_LINES_CHANGED",
+        "TRADE_SKILL_SHOW",
+        "TRADE_SKILL_LIST_UPDATE",
+        "TRADE_SKILL_CLOSE",
+        "FACTION_STANDING_CHANGED",
+        "UPDATE_FACTION",
+        "PLAYER_TARGET_CHANGED",
+        "UPDATE_MOUSEOVER_UNIT",
+        "NAME_PLATE_UNIT_ADDED",
         "PLAYER_EQUIPMENT_CHANGED",
         "PLAYER_ENTERING_WORLD",
     }
@@ -433,10 +668,22 @@ frame:SetScript("OnEvent", function(_, event, ...)
                 C_Timer.After(1, function()
                     GetStore()
                     RecordKnownSpells()
+                    RecordKnownMounts()
+                    RecordKnownPets()
+                    RecordKnownSkillsAndProfessions()
+                    RecordKnownProfessionRecipes()
+                    RecordKnownFactions()
+                    RecordSeenCreature("target")
+                    RecordSeenCreature("mouseover")
                 end)
             else
                 GetStore()
                 RecordKnownSpells()
+                RecordKnownMounts()
+                RecordKnownPets()
+                RecordKnownSkillsAndProfessions()
+                RecordKnownProfessionRecipes()
+                RecordKnownFactions()
             end
         end
         return
@@ -451,12 +698,18 @@ frame:SetScript("OnEvent", function(_, event, ...)
     elseif event == "PARTY_KILL" then
         local _, targetGUID = ...
         local id = CreatureIDFromGUID(targetGUID)
-        if id then API.RecordID("creatures", id) end
+        if id then
+            API.RecordID("creatures", id)
+            RecordSeenCreatureGUID(targetGUID, "target")
+        end
 
     elseif event == "UNIT_DIED" then
         local guid = ...
         local id = CreatureIDFromGUID(guid)
-        if id then API.RecordID("creatures", id) end
+        if id then
+            API.RecordID("creatures", id)
+            RecordSeenCreatureGUID(guid, "target")
+        end
 
     elseif event == "ENCOUNTER_END" then
         local encounterID, encounterName, difficultyID, groupSize, success = ...
@@ -497,12 +750,45 @@ frame:SetScript("OnEvent", function(_, event, ...)
     elseif event == "PLAYERBANKSLOTS_CHANGED" then
         if bankOpen then RecordBankInventory() end
 
+    elseif event == "NEW_MOUNT_ADDED" then
+        RecordKnownMounts()
+
+    elseif event == "NEW_PET_ADDED" or event == "PET_JOURNAL_LIST_UPDATE" then
+        RecordKnownPets()
+
+    elseif event == "SKILL_LINES_CHANGED" then
+        RecordKnownSkillsAndProfessions()
+        RecordKnownProfessionRecipes()
+
+    elseif event == "TRADE_SKILL_SHOW" or event == "TRADE_SKILL_LIST_UPDATE" then
+        RecordKnownProfessionRecipes()
+
+    elseif event == "FACTION_STANDING_CHANGED" or event == "UPDATE_FACTION" then
+        RecordKnownFactions()
+
+    elseif event == "PLAYER_TARGET_CHANGED" then
+        RecordSeenCreature("target")
+
+    elseif event == "UPDATE_MOUSEOVER_UNIT" then
+        RecordSeenCreature("mouseover")
+
+    elseif event == "NAME_PLATE_UNIT_ADDED" then
+        local unit = ...
+        RecordSeenCreature(unit)
+
     elseif event == "BAG_UPDATE" or event == "PLAYER_EQUIPMENT_CHANGED"
         or event == "PLAYER_ENTERING_WORLD" then
         RecordInventory()
         if bankOpen then RecordBankInventory() end
         RecordCurrentZone()
-        if event == "PLAYER_ENTERING_WORLD" then RecordKnownSpells() end
+        if event == "PLAYER_ENTERING_WORLD" then
+            RecordKnownSpells()
+            RecordKnownMounts()
+            RecordKnownPets()
+            RecordKnownSkillsAndProfessions()
+            RecordKnownProfessionRecipes()
+            RecordKnownFactions()
+        end
 
     elseif event == "ZONE_CHANGED" or event == "ZONE_CHANGED_NEW_AREA" then
         RecordCurrentZone()

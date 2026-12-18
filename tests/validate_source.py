@@ -328,7 +328,7 @@ require(
     and all(('    ' + domain + ' = true,') in data_source for domain in (
         "quests", "creatures", "bosses", "items", "spells", "zones",
         "instances", "factions", "achievements", "objects", "professions",
-        "mounts", "pets", "skills",
+        "mounts", "pets", "skills", "recipes", "seenCreatures",
     )),
     "the extensible data registry defines all planned ID domains",
 )
@@ -522,7 +522,7 @@ milestone_section = data_source.split("local ACHIEVEMENT_MILESTONES = {", 1)[1].
 milestone_groups = re.findall(r'\{\s*domain\s*=\s*"([^"]+)"[\s\S]*?targets\s*=\s*\{([^}]+)\}', milestone_section)
 dynamic_targets = sum(len(re.findall(r'\d+', targets)) for _, targets in milestone_groups)
 require(
-    len(milestone_groups) == 6 and dynamic_targets == 27
+    len(milestone_groups) == 13 and dynamic_targets == 62
     and 'category = "Collection"' in data_source
     and 'type = "stat"' in data_source
     and "stat = stat" in data_source
@@ -580,4 +580,75 @@ require(
     and 'elseif event == "BANKFRAME_CLOSED" then' in data_source
     and 'if bankOpen then RecordBankInventory() end' in data_source,
     "bank scanning starts on bank open, refreshes after bank slot changes and stops on close",
+)
+
+# Expanded collection backfills: mounts, battle/vanity pets, skills, professions,
+# known recipes, factions and encountered NPCs are tracked independently.
+require(
+    "local function RecordKnownMounts()" in data_source
+    and 'GetNumCompanions, "MOUNT"' in data_source
+    and 'GetCompanionInfo, "MOUNT", index' in data_source
+    and 'API.RecordID("mounts", creatureID, metadata)' in data_source,
+    "owned mount companions are backfilled by their creature IDs and associated spell IDs",
+)
+require(
+    "local function RecordKnownPets()" in data_source
+    and 'GetNumCompanions, "CRITTER"' in data_source
+    and "C_PetJournal.GetOwnedPetIDs" in data_source
+    and "C_PetJournal.GetPetInfoByPetID" in data_source
+    and 'API.RecordID("pets", speciesID' in data_source,
+    "vanity companions and owned battle-pet species are backfilled without counting unowned journal entries",
+)
+require(
+    "local function RecordKnownSkillsAndProfessions()" in data_source
+    and "C_SkillInfo.GetNumSkillLines" in data_source
+    and "C_SkillInfo.GetSkillLineInfo" in data_source
+    and 'API.RecordID("skills", skillID, metadata)' in data_source
+    and 'API.RecordID("professions", skillID' in data_source,
+    "known skill lines and recognized profession skills are imported from the structured skill API",
+)
+require(
+    "local function RecordKnownProfessionRecipes()" in data_source
+    and "C_TradeSkillUI.GetAllProfessionTradeSkillLines" in data_source
+    and "C_TradeSkillUI.GetProfessionInfoBySkillLineID" in data_source
+    and "C_TradeSkillUI.GetProfessionSpells" in data_source
+    and 'API.RecordID("recipes", recipeID' in data_source,
+    "profession IDs and available learned recipe spell IDs are imported through the trade-skill API",
+)
+require(
+    "local function RecordKnownFactions()" in data_source
+    and "C_Reputation.GetNumFactions" in data_source
+    and "C_Reputation.GetFactionDataByIndex" in data_source
+    and 'API.RecordID("factions", info.factionID' in data_source,
+    "known faction IDs and current reputation metadata are backfilled from the reputation API",
+)
+require(
+    "local function RecordSeenCreatureGUID(guid, unit)" in data_source
+    and 'API.RecordID("seenCreatures", id, metadata)' in data_source
+    and '"PLAYER_TARGET_CHANGED"' in data_source
+    and '"UPDATE_MOUSEOVER_UNIT"' in data_source
+    and '"NAME_PLATE_UNIT_ADDED"' in data_source,
+    "encountered NPC IDs are tracked separately from confirmed kill IDs",
+)
+require(
+    '"NEW_MOUNT_ADDED"' in data_source
+    and '"NEW_PET_ADDED"' in data_source
+    and '"PET_JOURNAL_LIST_UPDATE"' in data_source
+    and '"SKILL_LINES_CHANGED"' in data_source
+    and '"TRADE_SKILL_LIST_UPDATE"' in data_source
+    and '"FACTION_STANDING_CHANGED"' in data_source
+    and '"UPDATE_FACTION"' in data_source,
+    "collection, skill, profession and faction changes trigger incremental backfills",
+)
+require(
+    "recipes = \"recipes\"" in data_source
+    and 'professions = "recipes"' not in data_source
+    and "dataUniqueSeenCreatures" in data_source
+    and "dataUniqueMounts" in data_source
+    and "dataUniquePets" in data_source
+    and "dataUniqueFactions" in data_source
+    and "dataUniqueProfessions" in data_source
+    and "dataUniqueRecipes" in data_source
+    and "dataUniqueSkills" in data_source,
+    "new ID domains maintain separate statistics and recipe metadata is not confused with profession IDs",
 )
