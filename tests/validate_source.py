@@ -534,7 +534,7 @@ require(
 # Spell ID recovery: enumerate the existing spellbook as well as future casts.
 require(
     "local function SpellIDFromBookSlot(slot)" in data_source
-    and "GetSpellBookItemInfo, slot, BOOKTYPE_SPELL or \\"spell\\"" in data_source
+    and 'GetSpellBookItemInfo, slot, BOOKTYPE_SPELL or "spell"' in data_source
     and 'link:match("|Hspell:(%d+)")' in data_source,
     "known spell IDs are recovered from spellbook item metadata and spell hyperlinks",
 )
