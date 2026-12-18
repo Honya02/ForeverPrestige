@@ -518,6 +518,118 @@ local ACHIEVEMENTS = {
         reward = 25000,
     },
 
+    -- Repeatable quest achievements use the client's IsRepeatableQuest metadata.
+    {
+        id = "QUEST_REPEATABLE_UNIQUE_1",
+        icon = "Interface\\Icons\\INV_Misc_Note_01",
+        category = "Questing",
+        name = "A Familiar Task",
+        description = "Complete 1 unique repeatable quest.",
+        type = "stat",
+        stat = "repeatableQuests",
+        target = 1,
+        reward = 15000,
+    },
+    {
+        id = "QUEST_REPEATABLE_UNIQUE_5",
+        icon = "Interface\\Icons\\INV_Scroll_02",
+        category = "Questing",
+        name = "Routine Adventurer",
+        description = "Complete 5 unique repeatable quests.",
+        type = "stat",
+        stat = "repeatableQuests",
+        target = 5,
+        reward = 25000,
+    },
+    {
+        id = "QUEST_REPEATABLE_UNIQUE_10",
+        icon = "Interface\\Icons\\INV_Misc_Book_09",
+        category = "Questing",
+        name = "Creature of Habit",
+        description = "Complete 10 unique repeatable quests.",
+        type = "stat",
+        stat = "repeatableQuests",
+        target = 10,
+        reward = 40000,
+    },
+    {
+        id = "QUEST_REPEATABLE_UNIQUE_25",
+        icon = "Interface\\Icons\\INV_Misc_Book_11",
+        category = "Questing",
+        name = "Master of the Daily Grind",
+        description = "Complete 25 unique repeatable quests.",
+        type = "stat",
+        stat = "repeatableQuests",
+        target = 25,
+        reward = 60000,
+    },
+    {
+        id = "QUEST_REPEATABLE_TURNINS_10",
+        icon = "Interface\\Icons\\Achievement_Quests_Completed_08",
+        category = "Questing",
+        name = "Back Again",
+        description = "Turn in repeatable quests 10 times.",
+        type = "stat",
+        stat = "repeatableQuestCompletions",
+        target = 10,
+        reward = 20000,
+    },
+    {
+        id = "QUEST_REPEATABLE_TURNINS_25",
+        icon = "Interface\\Icons\\Achievement_Quests_Completed_07",
+        category = "Questing",
+        name = "A Regular Customer",
+        description = "Turn in repeatable quests 25 times.",
+        type = "stat",
+        stat = "repeatableQuestCompletions",
+        target = 25,
+        reward = 35000,
+    },
+    {
+        id = "QUEST_REPEATABLE_TURNINS_50",
+        icon = "Interface\\Icons\\INV_Scroll_03",
+        category = "Questing",
+        name = "The Long Haul",
+        description = "Turn in repeatable quests 50 times.",
+        type = "stat",
+        stat = "repeatableQuestCompletions",
+        target = 50,
+        reward = 50000,
+    },
+    {
+        id = "QUEST_REPEATABLE_TURNINS_100",
+        icon = "Interface\\Icons\\INV_Misc_Map_01",
+        category = "Questing",
+        name = "Azeroth's Errand Runner",
+        description = "Turn in repeatable quests 100 times.",
+        type = "stat",
+        stat = "repeatableQuestCompletions",
+        target = 100,
+        reward = 75000,
+    },
+    {
+        id = "QUEST_REPEATABLE_TURNINS_250",
+        icon = "Interface\\Icons\\Achievement_Quests_Completed_08",
+        category = "Questing",
+        name = "Never Miss a Reset",
+        description = "Turn in repeatable quests 250 times.",
+        type = "stat",
+        stat = "repeatableQuestCompletions",
+        target = 250,
+        reward = 100000,
+    },
+    {
+        id = "QUEST_REPEATABLE_TURNINS_500",
+        icon = "Interface\\Icons\\Achievement_Quests_Completed_07",
+        category = "Questing",
+        name = "Endless Errands",
+        description = "Turn in repeatable quests 500 times.",
+        type = "stat",
+        stat = "repeatableQuestCompletions",
+        target = 500,
+        reward = 150000,
+    },
+
     -- PRESTIGE
     {
         id = "PRESTIGE_1",
@@ -1082,6 +1194,7 @@ local function InitializeProfile(profile)
     profile.completedQuests = profile.completedQuests or 0
     profile.completedQuestIDs = profile.completedQuestIDs or {}
     profile.questMetadataIDs = profile.questMetadataIDs or {}
+    profile.repeatableQuestIDs = profile.repeatableQuestIDs or {}
     profile.history = profile.history or {}
     profile.achievements = profile.achievements or {}
 
@@ -1118,6 +1231,8 @@ local function InitializeProfile(profile)
     profile.stats.questPvP = profile.stats.questPvP or 0
     profile.stats.questHeroic = profile.stats.questHeroic or 0
     profile.stats.questLegendary = profile.stats.questLegendary or 0
+    profile.stats.repeatableQuests = profile.stats.repeatableQuests or 0
+    profile.stats.repeatableQuestCompletions = profile.stats.repeatableQuestCompletions or 0
     profile.visitedZoneIDs = profile.visitedZoneIDs or {}
 
     -- Recent GUIDs prevent duplicate kill events.
@@ -2563,13 +2678,47 @@ local function TrackQuestMetadata(profile, questID)
     return true
 end
 
+local function TrackRepeatableQuest(profile, questID, countTurnIn)
+    if not profile or type(profile.stats) ~= "table"
+        or type(C_QuestLog) ~= "table"
+        or type(C_QuestLog.IsRepeatableQuest) ~= "function" then
+        return false
+    end
+
+    questID = tonumber(questID)
+    if not questID or questID <= 0 or questID ~= math.floor(questID) then
+        return false
+    end
+
+    local ok, repeatable = pcall(C_QuestLog.IsRepeatableQuest, questID)
+    if not ok or repeatable ~= true then return false end
+
+    profile.repeatableQuestIDs = profile.repeatableQuestIDs or {}
+    local questKey = tostring(questID)
+    local isNew = not profile.repeatableQuestIDs[questKey]
+    if isNew then
+        profile.repeatableQuestIDs[questKey] = true
+        profile.stats.repeatableQuests = (tonumber(profile.stats.repeatableQuests) or 0) + 1
+    end
+
+    -- A newly discovered historical ID proves at least one completed turn-in.
+    -- Additional live turn-ins count even when the unique Quest ID was seen before.
+    if isNew or countTurnIn then
+        profile.stats.repeatableQuestCompletions =
+            (tonumber(profile.stats.repeatableQuestCompletions) or 0) + 1
+        return true
+    end
+    return false
+end
+
 local function SyncQuestMetadata(profile)
     if not profile or type(profile.completedQuestIDs) ~= "table" then return false end
     local changed = false
     for questKey in pairs(profile.completedQuestIDs) do
         local questID = tonumber(questKey)
-        if questID and TrackQuestMetadata(profile, questID) then
-            changed = true
+        if questID then
+            if TrackQuestMetadata(profile, questID) then changed = true end
+            if TrackRepeatableQuest(profile, questID, false) then changed = true end
         end
     end
     return changed
@@ -2662,12 +2811,16 @@ local function RegisterQuest(profile, questID, questXP)
     local questKey = tostring(questID)
 
     if profile.completedQuestIDs[questKey] then
+        if TrackRepeatableQuest(profile, questID, true) then
+            CheckAchievements(profile)
+        end
         return false
     end
 
     profile.completedQuestIDs[questKey] = true
     profile.completedQuests = profile.completedQuests + 1
     TrackQuestMetadata(profile, questID)
+    TrackRepeatableQuest(profile, questID, true)
 
     questXP = math.max(0, math.floor(tonumber(questXP) or 0))
     if questXP > 0 then

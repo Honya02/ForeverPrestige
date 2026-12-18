@@ -220,7 +220,7 @@ quest_ids = [int(value) for value in re.findall(r'id = "QUEST_(\d+)"', quest_def
 quest_targets = [10, 25, 50, 100, 250, 500, 750, 1000, 1500, 2000, 3000, 3500, 4000, 5000, 6000]
 require(
     sorted(quest_ids) == sorted(quest_targets),
-    "Questing milestones contain exactly 16 unique, non-overlapping Quest ID thresholds",
+    "Questing milestones contain one first-quest achievement and 15 unique numeric Quest ID thresholds",
 )
 for achievement_id in ("QUEST_FIRST",) + tuple("QUEST_" + str(value) for value in quest_targets):
     block = re.search(r'\{\s*id = "' + re.escape(achievement_id) + r'"[^}]*\}', quest_defs, re.S)
@@ -248,6 +248,34 @@ for category, (stat, targets) in quest_type_stats.items():
             block is not None and ('stat = "' + stat + '"') in block.group(0),
             "typed Questing achievement " + achievement_id + " has a registered metadata-backed counter",
         )
+
+repeatable_tracker = source.split("local function TrackRepeatableQuest", 1)[1].split(
+    "local function SyncQuestMetadata", 1
+)[0]
+require(
+    "C_QuestLog.IsRepeatableQuest" in repeatable_tracker
+    and "profile.repeatableQuestIDs[questKey] = true" in repeatable_tracker
+    and "if isNew or countTurnIn then" in repeatable_tracker,
+    "repeatable quest IDs are identified by the client and repeat turn-ins are counted separately",
+)
+repeatable_defs = source.split("-- Repeatable quest achievements", 1)[1].split("-- PRESTIGE", 1)[0]
+for achievement_id, stat in (
+    ("QUEST_REPEATABLE_UNIQUE_1", "repeatableQuests"),
+    ("QUEST_REPEATABLE_UNIQUE_5", "repeatableQuests"),
+    ("QUEST_REPEATABLE_UNIQUE_10", "repeatableQuests"),
+    ("QUEST_REPEATABLE_UNIQUE_25", "repeatableQuests"),
+    ("QUEST_REPEATABLE_TURNINS_10", "repeatableQuestCompletions"),
+    ("QUEST_REPEATABLE_TURNINS_25", "repeatableQuestCompletions"),
+    ("QUEST_REPEATABLE_TURNINS_50", "repeatableQuestCompletions"),
+    ("QUEST_REPEATABLE_TURNINS_100", "repeatableQuestCompletions"),
+    ("QUEST_REPEATABLE_TURNINS_250", "repeatableQuestCompletions"),
+    ("QUEST_REPEATABLE_TURNINS_500", "repeatableQuestCompletions"),
+):
+    block = re.search(r'\\{\\s*id = "' + re.escape(achievement_id) + r'"[^}]*\\}', repeatable_defs, re.S)
+    require(
+        block is not None and ('stat = "' + stat + '"') in block.group(0),
+        "repeatable Questing achievement " + achievement_id + " uses its dedicated counter",
+    )
 
 quest_classifier = source.split("local function GetQuestClassification", 1)[1].split(
     "local function ImportCompletedQuests", 1
