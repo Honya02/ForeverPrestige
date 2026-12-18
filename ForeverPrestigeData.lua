@@ -8,6 +8,79 @@
 local ADDON_NAME = "ForeverPrestige"
 local DATA_VERSION = 1
 
+-- NorgannonDB is an optional, community-maintained WoW Forever database.
+-- The addon remains fully functional when it is not installed.
+local DATABASE_KIND = {
+    quests = "quests",
+    creatures = "npcs",
+    items = "items",
+    zones = "zones",
+    instances = "instances",
+    objects = "objects",
+    factions = "factions",
+    professions = "recipes",
+}
+
+local function GetDatabaseRecord(domain, id)
+    local kind = DATABASE_KIND[domain]
+    if not kind or type(NorgannonDB) ~= "table" then return nil end
+
+    if type(NorgannonDB.RequireSchema) == "function" then
+        local ok, supported = pcall(NorgannonDB.RequireSchema, NorgannonDB, 1, 3)
+        if not ok or supported ~= true then return nil end
+    end
+
+    if type(NorgannonDB.Get) == "function" then
+        local ok, record = pcall(NorgannonDB.Get, NorgannonDB, kind, id)
+        if ok and type(record) == "table" then return record end
+    end
+
+    local collection = NorgannonDB[kind]
+    if type(collection) == "table" then
+        local record = collection[id] or collection[tostring(id)]
+        if type(record) == "table" then return record end
+    end
+    return nil
+end
+
+local function DatabaseMetadata(domain, id)
+    local record = GetDatabaseRecord(domain, id)
+    if not record then return nil end
+
+    local result = {}
+    local fields = {
+        quests = { "name", "level", "zoneOrSort", "minLevel", "maxLevel" },
+        creatures = { "name", "subName", "rank", "zone", "minLevel", "maxLevel" },
+        items = { "name", "level", "requiredLevel", "class", "subClass" },
+        zones = { "name", "parent", "uiMapId" },
+        instances = { "name", "type", "level", "maxPlayers" },
+        objects = { "name", "zone" },
+        factions = { "name" },
+        professions = { "name" },
+    }
+    for _, field in ipairs(fields[domain] or {}) do
+        local value = record[field]
+        local kind = type(value)
+        if kind == "string" or kind == "number" or kind == "boolean" then
+            result[field] = value
+        end
+    end
+    return next(result) and result or nil
+end
+
+function API.IsDatabaseAvailable()
+    if type(NorgannonDB) ~= "table" then return false end
+    if type(NorgannonDB.RequireSchema) ~= "function" then return false end
+    local ok, supported = pcall(NorgannonDB.RequireSchema, NorgannonDB, 1, 3)
+    return ok and supported == true
+end
+
+function API.GetDatabaseRecord(domain, id)
+    local validID = ValidID(id)
+    if not validID then return nil end
+    return GetDatabaseRecord(domain, validID)
+end
+
 ForeverPrestigeData = ForeverPrestigeData or {}
 local API = ForeverPrestigeData
 
@@ -123,6 +196,7 @@ function API.RecordID(domain, value, metadata)
 
     store.ids[domain][key] = true
     store.counts[domain] = store.counts[domain] + 1
+    metadata = type(metadata) == "table" and metadata or DatabaseMetadata(domain, id)
     if type(metadata) == "table" then
         -- Keep only primitive metadata; never persist client secret values.
         local safe = {}
