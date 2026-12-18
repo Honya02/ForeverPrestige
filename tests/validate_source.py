@@ -558,3 +558,26 @@ require(
     and "spellID = ValidID(spellID)" in data_source,
     "cast tracking resolves spell names through the correct GetSpellInfo spellID return",
 )
+
+# Bank item discovery: scan bank contents only while the bank is open.
+bank_tracker = data_source.split("local function RecordBankInventory()", 1)[1].split(
+    "local function RecordCurrentZone()", 1
+)[0]
+require(
+    "local bankOpen = false" in data_source
+    and "scanBankBag(-1)" in bank_tracker
+    and "NUM_BANKBAGSLOTS" in bank_tracker
+    and "GetContainerNumSlots" in bank_tracker
+    and "GetContainerItemID" in bank_tracker
+    and 'API.RecordID("items", itemID)' in bank_tracker,
+    "bank inventory backfill records unique item IDs from the main bank and purchased bank bags",
+)
+require(
+    '"BANKFRAME_OPENED"' in data_source
+    and '"BANKFRAME_CLOSED"' in data_source
+    and '"PLAYERBANKSLOTS_CHANGED"' in data_source
+    and 'elseif event == "BANKFRAME_OPENED" then' in data_source
+    and 'elseif event == "BANKFRAME_CLOSED" then' in data_source
+    and 'if bankOpen then RecordBankInventory() end' in data_source,
+    "bank scanning starts on bank open, refreshes after bank slot changes and stops on close",
+)

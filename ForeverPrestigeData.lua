@@ -282,6 +282,31 @@ local function RecordInventory()
     end
 end
 
+-- The bank is only queried while it is open. Classic container IDs use -1
+-- for the main bank and NUM_BAG_SLOTS+1 onward for purchased bank bags.
+local bankOpen = false
+
+local function RecordBankInventory()
+    if not bankOpen or type(GetContainerNumSlots) ~= "function"
+        or type(GetContainerItemID) ~= "function" then return end
+
+    local function scanBankBag(bag)
+        local ok, slots = pcall(GetContainerNumSlots, bag)
+        if not ok then return end
+        for slot = 1, (tonumber(slots) or 0) do
+            local itemOK, itemID = pcall(GetContainerItemID, bag, slot)
+            if itemOK and itemID then API.RecordID("items", itemID) end
+        end
+    end
+
+    scanBankBag(-1)
+    local firstBankBag = (tonumber(NUM_BAG_SLOTS) or 4) + 1
+    local bankBagCount = tonumber(NUM_BANKBAGSLOTS) or 7
+    for bag = firstBankBag, firstBankBag + bankBagCount - 1 do
+        scanBankBag(bag)
+    end
+end
+
 local function RecordCurrentZone()
     local id = CurrentZoneID()
     if id then API.RecordID("zones", id) end
@@ -382,6 +407,9 @@ local function RegisterTrackingEvents()
         "UNIT_SPELLCAST_SUCCEEDED",
         "SPELLS_CHANGED",
         "BAG_UPDATE",
+        "BANKFRAME_OPENED",
+        "BANKFRAME_CLOSED",
+        "PLAYERBANKSLOTS_CHANGED",
         "PLAYER_EQUIPMENT_CHANGED",
         "PLAYER_ENTERING_WORLD",
     }
@@ -459,9 +487,20 @@ frame:SetScript("OnEvent", function(_, event, ...)
     elseif event == "SPELLS_CHANGED" then
         RecordKnownSpells()
 
+    elseif event == "BANKFRAME_OPENED" then
+        bankOpen = true
+        RecordBankInventory()
+
+    elseif event == "BANKFRAME_CLOSED" then
+        bankOpen = false
+
+    elseif event == "PLAYERBANKSLOTS_CHANGED" then
+        if bankOpen then RecordBankInventory() end
+
     elseif event == "BAG_UPDATE" or event == "PLAYER_EQUIPMENT_CHANGED"
         or event == "PLAYER_ENTERING_WORLD" then
         RecordInventory()
+        if bankOpen then RecordBankInventory() end
         RecordCurrentZone()
         if event == "PLAYER_ENTERING_WORLD" then RecordKnownSpells() end
 
