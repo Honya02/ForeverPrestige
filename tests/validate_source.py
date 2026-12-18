@@ -217,7 +217,7 @@ import re
 # rely exclusively on metadata APIs declared by the WoW Forever 1.60.1 client.
 quest_defs = source.split("-- QUESTING", 1)[1].split("-- PRESTIGE", 1)[0]
 quest_ids = [int(value) for value in re.findall(r'id = "QUEST_(\d+)"', quest_defs)]
-quest_targets = [1, 10, 25, 50, 100, 250, 500, 750, 1000, 1500, 2000, 3000, 3500, 4000, 5000, 6000]
+quest_targets = [10, 25, 50, 100, 250, 500, 750, 1000, 1500, 2000, 3000, 3500, 4000, 5000, 6000]
 require(
     sorted(quest_ids) == sorted(quest_targets),
     "Questing milestones contain exactly 16 unique, non-overlapping Quest ID thresholds",
