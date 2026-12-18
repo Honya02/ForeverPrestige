@@ -76,7 +76,6 @@ require(
     "kill diagnostics expose initialization and event registration state",
 )
 
-print("All ForeverPrestige static regression checks passed.")
 
 require(
     'Tooltip sharing unavailable:' in source
@@ -99,3 +98,5 @@ require(
     'icon = "Interface\\\\Icons\\\\INV_Misc_Map_01"' in zones_25,
     "Wanderer 25 uses the verified classic map texture available in the Forever client",
 )
+
+print("All ForeverPrestige static regression checks passed.")
