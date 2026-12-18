@@ -1767,7 +1767,7 @@ local function SyncCompletedQuests()
         end
     end
 
-    -- Query the server; QUEST_QUERY_COMPLETE imports the populated table.
+    -- Query the server when this legacy fallback is available.
     if type(QueryQuestsCompleted) == "function" then pcall(QueryQuestsCompleted) end
     return 0
 end
