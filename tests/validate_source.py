@@ -111,7 +111,7 @@ tier_fn = source.split("local PRESTIGE_HUD_TIERS", 1)[1].split(
 )[0]
 require(
     all("{ level = " + str(level) + "," in tier_fn for level in (0, 1, 10, 50, 100, 500, 1000, 2500, 5000))
-    and "ApplyPrestigeHUDFrame(PRESTIGE_HUD.level, level)" in source
+    and "ApplyPrestigeHUDFrame(levelFrame, level)" in source
     and "levelFrame.ring:SetTexture(PRESTIGE_FRAME_PATH .. tostring(tier.frame or 1))" in source,
     "Prestige HUD frame artwork updates at every achievement milestone",
 )
@@ -137,4 +137,10 @@ require(
     "all 8 Prestige frame textures exist and every one is used by a tier",
 )
 
-print("All ForeverPrestige static regression checks passed.")
+
+require(
+    'bar:SetAlpha(HUDOption(settings, "prestigeBarAlpha", 1))' in source
+    and 'OptionSlider(p, "Opacity", "prestigeBarAlpha"' in source,
+    "XP bar opacity is both exposed in settings and applied to the live bar",
+)
+\nprint("All ForeverPrestige static regression checks passed.")
