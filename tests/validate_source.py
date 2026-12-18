@@ -185,7 +185,7 @@ require(
 
 require(
     "widget:StopMovingOrSizing()" in source
-    and "local offsetX, offsetY = x - parentX, y - parentY" in source
+    and "local offsetX, offsetY = (x - parentX) / parentScale, (y - parentY) / parentScale" in source
     and 'widget:SetPoint("CENTER", UIParent, "CENTER", offsetX, offsetY)' in source
     and source.index("widget:StopMovingOrSizing()", source.index("local function SavePrestigeHUDPosition"))
         < source.index("local x, y = widget:GetCenter()", source.index("local function SavePrestigeHUDPosition")),
