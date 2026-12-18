@@ -4054,7 +4054,7 @@ eventFrame:SetScript("OnEvent", function(self, event, ...)
 
     if not addonInitialized then return end
 
-    elseif event == "QUEST_QUERY_COMPLETE" then
+    if event == "QUEST_QUERY_COMPLETE" then
         if type(GetQuestsCompleted) == "function" then
             local completedIDs = {}
             local ok, returned = pcall(GetQuestsCompleted, completedIDs)
