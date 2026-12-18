@@ -79,7 +79,7 @@ require(
 print("All ForeverPrestige static regression checks passed.")
 
 require(
-    'tooltip sharing unavailable:' in source
+    'Tooltip sharing unavailable:' in source
     and 'pcall(hooksecurefunc, GameTooltip, "SetUnit"' in source
     and 'GameTooltip:HookScript(' not in source,
     "optional tooltip integration cannot abort addon initialization through unsupported HookScript calls",
