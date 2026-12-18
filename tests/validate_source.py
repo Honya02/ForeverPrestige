@@ -99,8 +99,6 @@ require(
     "Wanderer 25 uses the verified classic map texture available in the Forever client",
 )
 
-print("All ForeverPrestige static regression checks passed.")
-
 escape_fn = source.split("local function RegisterPrestigeWindowForEscape", 1)[1].split(
     "local function OpenPrestigeUI", 1
 )[0]
@@ -119,3 +117,5 @@ require(
     and 'level.tier:SetText(tier.name)' in source,
     "Prestige HUD frame and tier label update at every achievement milestone",
 )
+
+print("All ForeverPrestige static regression checks passed.")
