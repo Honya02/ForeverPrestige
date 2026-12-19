@@ -968,6 +968,6 @@ hud_font_fn = source.split("local function ApplyPrestigeHUDFont", 1)[1].split(
 require(
     'type(fontString.SetFont) ~= "function"' in hud_font_fn
     and "pcall(fontString.SetFont, fontString" in hud_font_fn
-    and 'type(fontString.GetStringWidth) == "function"' in source,
+    and 'type(fontString.GetStringWidth) ~= "function"' in source,
     "HUD font operations tolerate missing FontString methods on the Forever client",
 )
