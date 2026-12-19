@@ -75,14 +75,17 @@ require(
     "kill diagnostics expose initialization and event registration state",
 )
 
+tooltip_hook = source.split("local function InstallPrestigeTooltipSharing", 1)[1].split(
+    "local eventFrame = CreateFrame", 1
+)[0]
 require(
-    'Tooltip sharing unavailable:' in source
-    and 'pcall(hooksecurefunc, GameTooltip, "SetUnit"' in source
-    and 'if type(GameTooltip.HookScript) == "function" then' in source
-    and 'pcall(function()' in source
-    and 'GameTooltip:HookScript("OnTooltipSetUnit"' in source
-    and 'QueuePrestigeTooltipUpdate(tooltip)' in source,
-    "unit tooltip integration uses guarded SetUnit and OnTooltipSetUnit hooks without aborting addon initialization",
+    'if type(GameTooltip.HookScript) == "function" then' in tooltip_hook
+    and 'GameTooltip:HookScript("OnTooltipSetUnit"' in tooltip_hook
+    and 'tooltip.__foreverPrestigeUnit = nil' in tooltip_hook
+    and 'AddPrestigeLevelToTooltip(tooltip, unit)' in tooltip_hook
+    and 'hooksecurefunc, GameTooltip, "SetUnit"' not in tooltip_hook
+    and 'QueuePrestigeTooltipUpdate' not in tooltip_hook,
+    "unit tooltip appends Prestige Level synchronously after Blizzard finishes populating and can refresh the same unit",
 )
 tooltip_refresh = source.split("local function RefreshPrestigeTooltipForSender", 1)[1].split(
     "local function InstallPrestigeTooltipSharing", 1
