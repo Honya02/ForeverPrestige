@@ -527,39 +527,12 @@ local function ReadRecipeCollection()
         names[skillLineID] = ProfessionNameForSkillLine(skillLineID)
     end
 
-    local learnedProfessions = {}
-    local tradeskill = C_TradeSkillUI
-    if type(tradeskill) == "table"
-        and type(tradeskill.GetAllProfessionTradeSkillLines) == "function" then
-        local ok, skillLines = pcall(tradeskill.GetAllProfessionTradeSkillLines)
-        if ok and type(skillLines) == "table" then
-            for _, rawSkillLineID in ipairs(skillLines) do
-                local skillLineID = ValidID(rawSkillLineID)
-                if skillLineID and catalog.maximumBySkill[skillLineID] then
-                    learnedProfessions[skillLineID] = true
-                end
-            end
-        end
-    end
-
-    local professionCount = 0
-    for skillLineID in pairs(learnedProfessions) do
-        professionCount = professionCount + 1
-    end
-
-    local professionMaximum = 0
-    for _ in pairs(catalog.maximumBySkill) do
-        professionMaximum = professionMaximum + 1
-    end
-
     return {
         collected = collectedTotal,
         maximum = catalog.totalMaximum,
         collectedBySkill = collectedBySkill,
         maximumBySkill = catalog.maximumBySkill,
         names = names,
-        professionsCollected = professionCount,
-        professionsMaximum = professionMaximum,
     }
 end
 
@@ -670,12 +643,6 @@ local function AddExtendedCollectionAchievements(achievementList, snapshot)
             "collectionRecipesTotal", snapshot.recipes.maximum,
             "Interface\\Icons\\Trade_Engineering", "Recipes"
         )
-        AddMilestones(
-            "COLLECTION_PROFESSIONS_", "Profession Collector",
-            "Learn recipes in distinct professions represented by the WoW Forever recipe database",
-            "collectionProfessions", snapshot.recipes.professionsMaximum,
-            "Interface\\Icons\\Trade_Alchemy", "Professions"
-        )
         for skillLineID, maximum in pairs(snapshot.recipes.maximumBySkill) do
             local professionName = snapshot.recipes.names[skillLineID]
             if professionName and professionName ~= "" then
@@ -722,7 +689,7 @@ local function AddExtendedCollectionAchievements(achievementList, snapshot)
     if snapshot.overall then
         AddMilestones(
             "COLLECTION_TOTAL_", "Grand Collector",
-            "Collect unique armor and weapon appearances, mounts, battle-pet species and profession recipes",
+            "Collect unique armor and weapon appearances, mounts, pet species and profession recipes",
             "collectionOverall", snapshot.overall.maximum,
             "Interface\\Icons\\INV_Misc_Trophy_02", "Overall", true
         )
@@ -753,7 +720,6 @@ function API.RefreshCollectionAchievements()
         if snapshot.pets then stats.collectionBattlePets = snapshot.pets.collected end
         if snapshot.recipes then
             stats.collectionRecipesTotal = snapshot.recipes.collected
-            stats.collectionProfessions = snapshot.recipes.professionsCollected
             for skillLineID in pairs(snapshot.recipes.maximumBySkill) do
                 stats["collectionRecipes_" .. skillLineID] =
                     snapshot.recipes.collectedBySkill[skillLineID] or 0
