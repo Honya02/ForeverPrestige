@@ -1696,8 +1696,12 @@ local function ApplyPrestigeHUDFrame(levelFrame, prestigeLevel)
 end
 
 local function ApplyPrestigeHUDFont(fontString, fontIndex, size, outline)
+    if not fontString or type(fontString.SetFont) ~= "function" then return false end
     local font = XP_FONTS[tonumber(fontIndex) or 1] or XP_FONTS[1]
-    fontString:SetFont(font.path, size, outline == false and "" or "OUTLINE")
+    if type(font) ~= "table" or type(font.path) ~= "string" then return false end
+    local ok = pcall(fontString.SetFont, fontString, font.path, size,
+        outline == false and "" or "OUTLINE")
+    return ok
 end
 
 -- HUD appearance options added by the settings UI. Every key falls back to the
@@ -1746,11 +1750,15 @@ end
 
 -- Keep the level number centered inside the black disc: shrink the font for long numbers.
 local function FitPrestigeLevelText(fontString, fontIndex, baseSize, outline, discSize)
+    if not fontString or type(fontString.GetStringWidth) ~= "function" then return end
     local maxWidth = math.max(30, (tonumber(discSize) or PRESTIGE_DISC_SIZE) - 16)
-    ApplyPrestigeHUDFont(fontString, fontIndex, baseSize, outline)
-    local width = fontString:GetStringWidth() or 0
+    if not ApplyPrestigeHUDFont(fontString, fontIndex, baseSize, outline) then return end
+    local widthOK, width = pcall(fontString.GetStringWidth, fontString)
+    if not widthOK or IsSecretValue(width) then return end
+    width = tonumber(width) or 0
     if width > maxWidth and width > 0 then
-        ApplyPrestigeHUDFont(fontString, fontIndex, math.max(9, math.floor(baseSize * maxWidth / width)), outline)
+        ApplyPrestigeHUDFont(fontString, fontIndex,
+            math.max(9, math.floor(baseSize * maxWidth / width)), outline)
     end
 end
 
@@ -6549,24 +6557,24 @@ local function RequestPeerPrestige(unit, key)
     SendPrestigeAddonMessage("Q", target)
 end
 
-local function HasPrestigeTooltipLine(tooltip)
+local function FindPrestigeTooltipLine(tooltip)
     if not tooltip or type(tooltip.GetName) ~= "function"
-        or type(tooltip.NumLines) ~= "function" then return false end
+        or type(tooltip.NumLines) ~= "function" then return nil end
     local ok, name = pcall(tooltip.GetName, tooltip)
-    if not ok or IsSecretValue(name) or type(name) ~= "string" or name == "" then return false end
+    if not ok or IsSecretValue(name) or type(name) ~= "string" or name == "" then return nil end
     local countOK, count = pcall(tooltip.NumLines, tooltip)
-    if not countOK or IsSecretValue(count) then return false end
+    if not countOK or IsSecretValue(count) then return nil end
     for index = 1, math.min(tonumber(count) or 0, 100) do
         local line = _G[name .. "TextLeft" .. index]
         if line and type(line.GetText) == "function" then
             local textOK, lineText = pcall(line.GetText, line)
             if textOK and not IsSecretValue(lineText) and type(lineText) == "string"
                 and lineText:find("Prestige Level:", 1, true) then
-                return true
+                return line, lineText
             end
         end
     end
-    return false
+    return nil
 end
 
 local function AddPrestigeLevelToTooltip(tooltip, unit)
@@ -6576,7 +6584,7 @@ local function AddPrestigeLevelToTooltip(tooltip, unit)
     if not existsOK or IsSecretValue(exists) or not exists then return end
     local playerOK, isPlayer = pcall(UnitIsPlayer, unit)
     if not playerOK or IsSecretValue(isPlayer) or not isPlayer then return end
-    if HasPrestigeTooltipLine(tooltip) then return end
+    local existingLine, existingText = FindPrestigeTooltipLine(tooltip)
 
     local key = GetUnitPlayerKey(unit)
     if not key then return end
@@ -6606,6 +6614,15 @@ local function AddPrestigeLevelToTooltip(tooltip, unit)
         end
     end
 
+    if existingLine then
+        -- Replace the temporary waiting message in-place when the peer replies.
+        if existingText and existingText:find("waiting for addon data", 1, true)
+            and type(existingLine.SetText) == "function" then
+            pcall(existingLine.SetText, existingLine, line)
+            if type(tooltip.Show) == "function" then pcall(tooltip.Show, tooltip) end
+        end
+        return
+    end
     if type(tooltip.AddLine) == "function" then
         local addOK = pcall(tooltip.AddLine, tooltip, line)
         if addOK and type(tooltip.Show) == "function" then pcall(tooltip.Show, tooltip) end
