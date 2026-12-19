@@ -674,6 +674,25 @@ require(
 )
 
 
+# Zone quest titles are unique to Classic zones; only the two continents
+# retain the Loremaster naming convention. Expansion continents are excluded.
+require(
+    'local CLASSIC_QUEST_CONTINENTS = {' in source
+    and '["Eastern Kingdoms"] = true' in source
+    and '["Kalimdor"] = true' in source
+    and 'local function IsClassicQuestContinent(continentName)' in source
+    and 'if IsClassicQuestContinent(continentName) then' in source
+    and 'name = "Loremaster of " .. continent.name' in source
+    and 'name = GetQuestLocationAchievementName(location.name)' in source
+    and '["Stranglethorn Vale"] = "Secrets Beneath the Canopy"' in source
+    and '["Duskwood"] = "Shadows Over Duskwood"' in source
+    and '["Tanaris"] = "The Sands of Time"' in source
+    and '["Felwood"] = "Whispers of the Ancient Forest"' in source
+    and '["Winterspring"] = "The Frozen Frontier"' in source
+    and '"Loremaster: " .. location.name' not in source,
+    "zone quest achievements use distinct Classic-themed titles and only Eastern Kingdoms/Kalimdor use Loremaster",
+)
+
 require(
     "local QUEST_LOCATION_BY_ID = {}" in source
     and "local function BuildQuestLocationCatalog(profile)" in source
