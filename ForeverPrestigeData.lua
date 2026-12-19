@@ -110,7 +110,14 @@ local DOMAINS = {
     seenCreatures = true,
 }
 
+local function IsSecretValue(value)
+    if type(issecretvalue) ~= "function" then return false end
+    local ok, secret = pcall(issecretvalue, value)
+    return not ok or secret == true
+end
+
 local function ValidID(value)
+    if IsSecretValue(value) then return nil end
     local id = tonumber(value)
     if not id or id <= 0 or id ~= math.floor(id) then return nil end
     return id
@@ -1010,7 +1017,8 @@ function API.GetDomains()
 end
 
 local function CreatureIDFromGUID(guid)
-    if type(guid) ~= "string" then return nil end
+    -- Restricted unit GUIDs must never reach Lua string operations.
+    if IsSecretValue(guid) or type(guid) ~= "string" or guid == "" then return nil end
     -- Classic/Forever creature GUID: Creature-0-...-<NPC ID>-...
     local id = guid:match("^Creature%-.-%-(%d+)%-")
         or guid:match("^Vehicle%-.-%-(%d+)%-")
@@ -1269,15 +1277,23 @@ local function RecordSeenCreatureGUID(guid, unit)
     local metadata = {}
     if unit and type(UnitName) == "function" then
         local ok, name = pcall(UnitName, unit)
-        if ok and type(name) == "string" then metadata.name = name end
+        if ok and not IsSecretValue(name) and type(name) == "string" then
+            metadata.name = name
+        end
     end
     if unit and type(UnitLevel) == "function" then
         local ok, level = pcall(UnitLevel, unit)
-        if ok and tonumber(level) and tonumber(level) > 0 then metadata.level = tonumber(level) end
+        if ok and not IsSecretValue(level) then
+            local numericLevel = tonumber(level)
+            if numericLevel and numericLevel > 0 then metadata.level = numericLevel end
+        end
     end
     if unit and type(UnitClassification) == "function" then
         local ok, classification = pcall(UnitClassification, unit)
-        if ok and type(classification) == "string" then metadata.classification = classification end
+        if ok and not IsSecretValue(classification)
+            and type(classification) == "string" then
+            metadata.classification = classification
+        end
     end
     return API.RecordID("seenCreatures", id, metadata)
 end
