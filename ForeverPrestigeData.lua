@@ -311,7 +311,7 @@ local function AddTransmogAchievements(achievementList)
             "TRANSMOG_APPEARANCE_TOTAL_" .. target,
             "Interface\\Icons\\INV_Chest_Cloth_17",
             "Wardrobe Collection: " .. target .. " Collected",
-            "Collect " .. target .. " unique armor appearances across all armor slots.",
+            "Collect " .. target .. " unique appearances across all armor and weapon slots.",
             "transmogTotal",
             target,
             nil,
@@ -481,10 +481,14 @@ local function ReadNativePetCollection()
         end
     end
 
+    local store = GetStore()
     local collected, maximum = 0, 0
     for speciesID in pairs(catalog) do
         maximum = maximum + 1
-        if ownedSpecies[speciesID] then collected = collected + 1 end
+        if ownedSpecies[speciesID]
+            or (store and store.ids.pets[tostring(speciesID)]) then
+            collected = collected + 1
+        end
     end
     if maximum <= 0 then return nil end
     return { collected = collected, maximum = maximum }
@@ -500,10 +504,12 @@ local function BuildRecipeCatalog()
     for rawID, record in pairs(NorgannonDB.recipes) do
         local recipeID = ValidID(rawID)
         local skillLineID = type(record) == "table" and ValidID(record.skill) or nil
-        if recipeID and skillLineID then
-            catalog.byID[recipeID] = skillLineID
-            catalog.maximumBySkill[skillLineID] = (catalog.maximumBySkill[skillLineID] or 0) + 1
+        if recipeID then
+            catalog.byID[recipeID] = skillLineID or 0
             catalog.totalMaximum = catalog.totalMaximum + 1
+            if skillLineID then
+                catalog.maximumBySkill[skillLineID] = (catalog.maximumBySkill[skillLineID] or 0) + 1
+            end
         end
     end
     if catalog.totalMaximum <= 0 then return nil end
@@ -541,9 +547,11 @@ local function ReadRecipeCollection()
     for rawID in pairs(store.ids.recipes or {}) do
         local recipeID = ValidID(rawID)
         local skillLineID = recipeID and catalog.byID[recipeID]
-        if skillLineID then
+        if skillLineID ~= nil then
             collectedTotal = collectedTotal + 1
-            collectedBySkill[skillLineID] = (collectedBySkill[skillLineID] or 0) + 1
+            if skillLineID > 0 then
+                collectedBySkill[skillLineID] = (collectedBySkill[skillLineID] or 0) + 1
+            end
         end
     end
 
@@ -647,7 +655,7 @@ local function AddCollectionMilestones(achievementList, idPrefix, label, descrip
                 id = id,
                 icon = icon,
                 category = "Collection",
-                name = label .. ": " .. target .. " Collected",
+                name = label .. ": " .. target,
                 description = description .. " (" .. target .. ").",
                 type = "stat",
                 stat = stat,
@@ -682,7 +690,7 @@ local function AddExtendedCollectionAchievements(achievementList, snapshot)
     if snapshot.pets then
         AddMilestones(
             "COLLECTION_BATTLE_PETS_", "Battle Pet Collector",
-            "Collect unique obtainable battle-pet species",
+            "Collect unique obtainable pet species and vanity companions",
             "collectionBattlePets", snapshot.pets.maximum,
             "Interface\\Icons\\INV_Box_PetCarrier_01", "Battle Pets"
         )
