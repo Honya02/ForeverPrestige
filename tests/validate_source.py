@@ -360,10 +360,11 @@ require(
     and "dataUniqueBosses" in data_source
     and "transmogHead" in data_source
     and "transmogTotal" in data_source
-    and 'if domain == "items" then TrackTransmogItem(id) end' in data_source
+    and "function API.RefreshTransmogCollection()" in data_source
+    and 'elseif event == "TRANSMOG_COLLECTION_UPDATED" then' in data_source
     and "pcall(CheckAchievements, ForeverPrestigeDB)" in data_source
     and "ForeverPrestigeData.AttachAchievements(ACHIEVEMENTS)" in source,
-    "slot-based armor collection is backfilled and attached to the existing achievement engine",
+    "native appearance collection counts refresh and feed the existing achievement engine",
 )
 
 
