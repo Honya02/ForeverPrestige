@@ -681,11 +681,11 @@ require(
 )
 require(
     "function API.RefreshCollectionAchievements()" in data_source
-    and "C_MountJournal.GetMountIDs" in data_source
-    and "C_MountJournal.GetMountInfoByID" in data_source
+    and "journal.GetMountIDs" in data_source
+    and "journal.GetMountInfoByID" in data_source
     and "C_PetJournal.GetOwnedPetIDs" in data_source
     and "C_PetJournal.GetPetInfoTableByPetID" in data_source
-    and "C_PetJournal.GetPetInfoTableBySpeciesID" in data_source
+    and "journal.GetPetInfoTableBySpeciesID" in data_source
     and "C_TradeSkillUI.GetProfessionSpells" in data_source
     and "C_Reputation.GetFactionDataByIndex" in data_source
     and "COLLECTION_REPUTATION_EXALTED_" in data_source
