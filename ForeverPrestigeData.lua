@@ -604,6 +604,10 @@ local function ReadRecipeCollection()
         local recipeID = ValidID(rawID)
         if recipeID and catalog.byID[recipeID] ~= nil then
             knownRecipeIDs[recipeID] = true
+            API.RecordID("recipes", recipeID, {
+                skillLine = catalog.byID[recipeID] > 0 and catalog.byID[recipeID] or nil,
+                source = "spellbook-history",
+            })
         end
     end
     for rawID in pairs(store.ids.recipes or {}) do
