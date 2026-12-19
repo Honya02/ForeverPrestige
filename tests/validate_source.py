@@ -383,8 +383,9 @@ require(
 require(
     'NORGANNONDB_COMMIT="d3d144a8b2d32ae7fb6a0390141f35b3aa55d216"' in release_workflow
     and "codeload.github.com/zmarotrix/NorgannonDB/tar.gz/$NORGANNONDB_COMMIT" in release_workflow
-    and "dist/ForeverPrestige/NorgannonDB/LICENSE" in release_workflow
-    and "dist/ForeverPrestige/NorgannonDB/NOTICE.md" in release_workflow
+    and "NorgannonDB-src/LICENSE" in release_workflow
+    and "NorgannonDB-src/NOTICE.md" in release_workflow
+    and "dist/ForeverPrestige/NorgannonDB/" in release_workflow
     and "NorgannonDB.toc" in release_workflow,
     "release packaging bundles a pinned NorgannonDB source copy with its GPL and upstream notices",
 )
