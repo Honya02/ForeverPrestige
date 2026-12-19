@@ -844,6 +844,7 @@ require(
     and icon_header[2] == 2
     and int.from_bytes(icon_header[12:14], "little") == 128
     and int.from_bytes(icon_header[14:16], "little") == 128
-    and icon_header[16] == 24,
+    and icon_header[16] == 24
+    and Path("icon.tga").stat().st_size == 18 + 128 * 128 * 3,
     "addon logo uses a visible header anchor and an uncompressed 128x128 TGA texture",
 )
