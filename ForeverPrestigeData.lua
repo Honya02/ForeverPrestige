@@ -368,7 +368,9 @@ local function ReadNativeMountCollection()
     local ok, mountIDs = pcall(journal.GetMountIDs)
     if not ok or type(mountIDs) ~= "table" then return nil end
 
-    local collected, maximum = 0, 0
+    local store = GetStore()
+    local historical = store and store.ids.mounts or {}
+    local collectedIDs, maximum = {}, 0
     for _, mountID in ipairs(mountIDs) do
         mountID = ValidID(mountID)
         if mountID then
@@ -377,7 +379,7 @@ local function ReadNativeMountCollection()
             if infoOK then
                 maximum = maximum + 1
                 if isCollected == true then
-                    collected = collected + 1
+                    collectedIDs[mountID] = true
                     API.RecordID("mounts", mountID, {
                         name = type(name) == "string" and name or nil,
                         spellID = ValidID(spellID),
@@ -387,6 +389,16 @@ local function ReadNativeMountCollection()
         end
     end
 
+    -- Saved IDs are lifetime discoveries; do not erase progress if a mount
+    -- later becomes unavailable or is removed from the current journal.
+    for rawID in pairs(historical) do
+        local mountID = ValidID(rawID)
+        if mountID then collectedIDs[mountID] = true end
+    end
+
+    local collected = 0
+    for _ in pairs(collectedIDs) do collected = collected + 1 end
+    maximum = math.max(maximum, collected)
     if maximum <= 0 then return nil end
     return { collected = collected, maximum = maximum }
 end
@@ -503,6 +515,12 @@ local function ReadNativePetCollection()
         end
     end
 
+    local store = GetStore()
+    for rawID in pairs(store and store.ids.pets or {}) do
+        local speciesID = ValidID(rawID)
+        if speciesID and catalog[speciesID] then ownedSpecies[speciesID] = true end
+    end
+
     local collected, maximum = 0, 0
     for speciesID in pairs(catalog) do
         maximum = maximum + 1
@@ -556,13 +574,58 @@ local function ProfessionNameForSkillLine(skillLineID)
     return name
 end
 
+local function IsRecipeSpellKnown(recipeID, tradeskill)
+    if type(IsPlayerSpell) == "function" then
+        local ok, known = pcall(IsPlayerSpell, recipeID)
+        if ok and known == true then return true end
+    end
+    if type(IsSpellKnown) == "function" then
+        local ok, known = pcall(IsSpellKnown, recipeID)
+        if ok and known == true then return true end
+    end
+    if type(tradeskill) == "table" and type(tradeskill.GetRecipeInfo) == "function" then
+        local ok, info = pcall(tradeskill.GetRecipeInfo, recipeID)
+        if ok and type(info) == "table" and info.learned == true then return true end
+    end
+    return false
+end
+
 local function ReadRecipeCollection()
     local catalog = BuildRecipeCatalog()
     local store = GetStore()
     if not catalog or not store then return nil end
 
-    local collectedBySkill, knownRecipeIDs = {}, {}
     local tradeskill = C_TradeSkillUI
+    local knownRecipeIDs = {}
+
+    -- The spellbook tracker has already accumulated recipe spell IDs over time.
+    -- Keep those lifetime records even if a profession or recipe is later lost.
+    for rawID in pairs(store.ids.spells or {}) do
+        local recipeID = ValidID(rawID)
+        if recipeID and catalog.byID[recipeID] ~= nil then
+            knownRecipeIDs[recipeID] = true
+        end
+    end
+    for rawID in pairs(store.ids.recipes or {}) do
+        local recipeID = ValidID(rawID)
+        if recipeID and catalog.byID[recipeID] ~= nil then
+            knownRecipeIDs[recipeID] = true
+        end
+    end
+
+    -- Backfill every recipe from NorgannonDB directly against the player's
+    -- known spellbook. Do not depend on the currently-open profession UI.
+    for recipeID in pairs(catalog.byID) do
+        if IsRecipeSpellKnown(recipeID, tradeskill) then
+            knownRecipeIDs[recipeID] = true
+            API.RecordID("recipes", recipeID, {
+                skillLine = catalog.byID[recipeID] > 0 and catalog.byID[recipeID] or nil,
+                source = "known-recipe-spell",
+            })
+        end
+    end
+
+    -- The native profession API is an additional source, not the only source.
     if type(tradeskill) == "table"
         and type(tradeskill.GetAllProfessionTradeSkillLines) == "function"
         and type(tradeskill.GetProfessionInfoBySkillLineID) == "function"
@@ -581,18 +644,12 @@ local function ReadRecipeCollection()
                         if spellsOK and type(recipeIDs) == "table" then
                             for _, rawRecipeID in ipairs(recipeIDs) do
                                 local recipeID = ValidID(rawRecipeID)
-                                local recipeSkillLine = recipeID and catalog.byID[recipeID]
-                                if recipeSkillLine ~= nil then
+                                if recipeID and catalog.byID[recipeID] ~= nil then
                                     knownRecipeIDs[recipeID] = true
-                                    local groupSkillLine = recipeSkillLine > 0
-                                        and recipeSkillLine or skillLineID
-                                    if catalog.maximumBySkill[groupSkillLine] then
-                                        collectedBySkill[groupSkillLine] =
-                                            (collectedBySkill[groupSkillLine] or 0) + 1
-                                    end
                                     API.RecordID("recipes", recipeID, {
                                         profession = professionID,
                                         skillLine = skillLineID,
+                                        source = "profession-api",
                                     })
                                 end
                             end
@@ -601,23 +658,16 @@ local function ReadRecipeCollection()
                 end
             end
         end
-    else
-        -- Compatibility fallback: use the persistent registry only when the native
-        -- profession recipe APIs are unavailable on this client build.
-        for rawID in pairs(store.ids.recipes or {}) do
-            local recipeID = ValidID(rawID)
-            if recipeID and catalog.byID[recipeID] ~= nil then
-                knownRecipeIDs[recipeID] = true
-                local skillLineID = catalog.byID[recipeID]
-                if skillLineID > 0 and catalog.maximumBySkill[skillLineID] then
-                    collectedBySkill[skillLineID] = (collectedBySkill[skillLineID] or 0) + 1
-                end
-            end
-        end
     end
 
-    local collectedTotal = 0
-    for _ in pairs(knownRecipeIDs) do collectedTotal = collectedTotal + 1 end
+    local collectedBySkill, collectedTotal = {}, 0
+    for recipeID in pairs(knownRecipeIDs) do
+        collectedTotal = collectedTotal + 1
+        local skillLineID = catalog.byID[recipeID]
+        if skillLineID and skillLineID > 0 then
+            collectedBySkill[skillLineID] = (collectedBySkill[skillLineID] or 0) + 1
+        end
+    end
 
     local names = {}
     for skillLineID in pairs(catalog.maximumBySkill) do
@@ -632,17 +682,41 @@ local function ReadRecipeCollection()
         names = names,
     }
 end
-
 local function ReadReputationCollection()
     local reputation = C_Reputation
-    if type(reputation) ~= "table"
-        or type(reputation.GetNumFactions) ~= "function"
-        or type(reputation.GetFactionDataByIndex) ~= "function" then
-        return nil
-    end
+    local store = GetStore()
+    if not store then return nil end
 
-    local ok, count = pcall(reputation.GetNumFactions)
-    if not ok then return nil end
+    if type(reputation) == "table"
+        and type(reputation.GetNumFactions) == "function"
+        and type(reputation.GetFactionDataByIndex) == "function" then
+        local ok, count = pcall(reputation.GetNumFactions)
+        if ok then
+            for index = 1, tonumber(count) or 0 do
+                local infoOK, info = pcall(reputation.GetFactionDataByIndex, index)
+                if infoOK and type(info) == "table" and not info.isHeader then
+                    local factionID = ValidID(info.factionID)
+                    if factionID then
+                        local key = tostring(factionID)
+                        local previous = store.metadata["factions:" .. key] or {}
+                        local reaction = tonumber(info.reaction) or 0
+                        local highestReaction = math.max(
+                            tonumber(previous.highestReaction) or tonumber(previous.reaction) or 0,
+                            reaction
+                        )
+                        API.RecordID("factions", factionID, {
+                            name = type(info.name) == "string" and info.name or previous.name,
+                            reaction = reaction,
+                            highestReaction = highestReaction,
+                            currentStanding = tonumber(info.currentStanding),
+                            currentReactionThreshold = tonumber(info.currentReactionThreshold),
+                            nextReactionThreshold = tonumber(info.nextReactionThreshold),
+                        })
+                    end
+                end
+            end
+        end
+    end
 
     local snapshot = {
         maximum = 0,
@@ -651,33 +725,23 @@ local function ReadReputationCollection()
         revered = 0,
         exalted = 0,
     }
-
-    for index = 1, tonumber(count) or 0 do
-        local infoOK, info = pcall(reputation.GetFactionDataByIndex, index)
-        if infoOK and type(info) == "table" and not info.isHeader then
-            local factionID = ValidID(info.factionID)
-            if factionID then
-                snapshot.maximum = snapshot.maximum + 1
-                local reaction = tonumber(info.reaction) or 0
-                if reaction >= 5 then snapshot.friendly = snapshot.friendly + 1 end
-                if reaction >= 6 then snapshot.honored = snapshot.honored + 1 end
-                if reaction >= 7 then snapshot.revered = snapshot.revered + 1 end
-                if reaction >= 8 then snapshot.exalted = snapshot.exalted + 1 end
-                API.RecordID("factions", factionID, {
-                    name = type(info.name) == "string" and info.name or nil,
-                    reaction = reaction,
-                    currentStanding = tonumber(info.currentStanding),
-                    currentReactionThreshold = tonumber(info.currentReactionThreshold),
-                    nextReactionThreshold = tonumber(info.nextReactionThreshold),
-                })
-            end
+    for rawID in pairs(store.ids.factions or {}) do
+        local factionID = ValidID(rawID)
+        if factionID then
+            snapshot.maximum = snapshot.maximum + 1
+            local metadata = store.metadata["factions:" .. tostring(factionID)] or {}
+            local highestReaction = tonumber(metadata.highestReaction)
+                or tonumber(metadata.reaction) or 0
+            if highestReaction >= 5 then snapshot.friendly = snapshot.friendly + 1 end
+            if highestReaction >= 6 then snapshot.honored = snapshot.honored + 1 end
+            if highestReaction >= 7 then snapshot.revered = snapshot.revered + 1 end
+            if highestReaction >= 8 then snapshot.exalted = snapshot.exalted + 1 end
         end
     end
 
     if snapshot.maximum <= 0 then return nil end
     return snapshot
 end
-
 local function AddCollectionMilestones(achievementList, idPrefix, label, description,
     stat, maximum, icon, group, overall)
     local added = 0
@@ -738,7 +802,7 @@ local function AddExtendedCollectionAchievements(achievementList, snapshot)
             "COLLECTION_RECIPES_", "Recipe Collector",
             "Learn unique recipes from the WoW Forever profession database",
             "collectionRecipesTotal", snapshot.recipes.maximum,
-            "Interface\\Icons\\Trade_Engineering", "Recipes"
+            "Interface\\Icons\\Trade_Engineering", "Tradecrafts"
         )
         for skillLineID, maximum in pairs(snapshot.recipes.maximumBySkill) do
             local professionName = snapshot.recipes.names[skillLineID]
@@ -750,7 +814,7 @@ local function AddExtendedCollectionAchievements(achievementList, snapshot)
                     "collectionRecipes_" .. skillLineID,
                     maximum,
                     PROFESSION_ICON_BY_SKILL_LINE[skillLineID] or "Interface\\Icons\\Trade_Engineering",
-                    professionName
+                    "Tradecrafts"
                 )
             end
         end
@@ -1122,44 +1186,46 @@ local function RecordKnownSkillsAndProfessions()
 end
 
 local function RecordKnownProfessionRecipes()
-    if type(C_TradeSkillUI) ~= "table"
-        or type(C_TradeSkillUI.GetAllProfessionTradeSkillLines) ~= "function"
-        or type(C_TradeSkillUI.GetProfessionInfoBySkillLineID) ~= "function"
-        or type(C_TradeSkillUI.GetProfessionSpells) ~= "function" then return 0 end
+    local catalog = BuildRecipeCatalog()
+    if not catalog then return 0 end
 
-    local ok, skillLines = pcall(C_TradeSkillUI.GetAllProfessionTradeSkillLines)
-    if not ok or type(skillLines) ~= "table" then return 0 end
     local added = 0
-    for _, skillLineID in ipairs(skillLines) do
-        skillLineID = ValidID(skillLineID)
-        if skillLineID then
-            local infoOK, info = pcall(C_TradeSkillUI.GetProfessionInfoBySkillLineID, skillLineID)
-            if infoOK and type(info) == "table" then
-                local professionID = ValidID(info.professionID)
-                if professionID then
-                    API.RecordID("professions", professionID, {
-                        name = type(info.professionName) == "string" and info.professionName or nil,
-                        skillLine = skillLineID,
-                    })
-                    local spellsOK, recipeIDs = pcall(
-                        C_TradeSkillUI.GetProfessionSpells, professionID, skillLineID
-                    )
-                    if spellsOK and type(recipeIDs) == "table" then
-                        for _, recipeID in ipairs(recipeIDs) do
-                            if API.RecordID("recipes", recipeID, {
-                                profession = professionID,
+    local tradeskill = C_TradeSkillUI
+    for recipeID, skillLineID in pairs(catalog.byID) do
+        if IsRecipeSpellKnown(recipeID, tradeskill) then
+            if API.RecordID("recipes", recipeID, {
+                skillLine = skillLineID > 0 and skillLineID or nil,
+                source = "known-recipe-spell",
+            }) then
+                added = added + 1
+            end
+        end
+    end
+
+    if type(tradeskill) == "table"
+        and type(tradeskill.GetAllProfessionTradeSkillLines) == "function"
+        and type(tradeskill.GetProfessionInfoBySkillLineID) == "function" then
+        local ok, skillLines = pcall(tradeskill.GetAllProfessionTradeSkillLines)
+        if ok and type(skillLines) == "table" then
+            for _, rawSkillLineID in ipairs(skillLines) do
+                local skillLineID = ValidID(rawSkillLineID)
+                if skillLineID then
+                    local infoOK, info = pcall(tradeskill.GetProfessionInfoBySkillLineID, skillLineID)
+                    if infoOK and type(info) == "table" then
+                        local professionID = ValidID(info.professionID)
+                        if professionID then
+                            API.RecordID("professions", professionID, {
+                                name = type(info.professionName) == "string" and info.professionName or nil,
                                 skillLine = skillLineID,
-                            }) then added = added + 1 end
+                            })
                         end
                     end
                 end
             end
         end
     end
-
     return added
 end
-
 local function RecordKnownFactions()
     if type(C_Reputation) ~= "table"
         or type(C_Reputation.GetNumFactions) ~= "function"
@@ -1170,9 +1236,19 @@ local function RecordKnownFactions()
     for index = 1, tonumber(count) or 0 do
         local infoOK, info = pcall(C_Reputation.GetFactionDataByIndex, index)
         if infoOK and type(info) == "table" and ValidID(info.factionID) then
-            if API.RecordID("factions", info.factionID, {
+            local factionID = ValidID(info.factionID)
+            local key = tostring(factionID)
+            local store = GetStore()
+            local previous = store and store.metadata["factions:" .. key] or {}
+            local reaction = tonumber(info.reaction) or 0
+            local highestReaction = math.max(
+                tonumber(previous.highestReaction) or tonumber(previous.reaction) or 0,
+                reaction
+            )
+            if API.RecordID("factions", factionID, {
                 name = type(info.name) == "string" and info.name or nil,
-                reaction = tonumber(info.reaction),
+                reaction = reaction,
+                highestReaction = highestReaction,
                 currentStanding = tonumber(info.currentStanding),
                 currentReactionThreshold = tonumber(info.currentReactionThreshold),
                 nextReactionThreshold = tonumber(info.nextReactionThreshold),
