@@ -78,8 +78,8 @@ require(
 tooltip_hook = source.split("local function InstallPrestigeTooltipSharing", 1)[1].split(
     "local eventFrame = CreateFrame", 1
 )[0]
-tooltip_add = source.split("local function HasPrestigeTooltipLine", 1)[1].split(
-    "local function RefreshPrestigeTooltipForSender", 1
+tooltip_add = source.split("local function FindPrestigeTooltipLine", 1)[1].split(
+    "local function AddPrestigeLevelToTooltip", 1
 )[0]
 require(
     'pcall(hook, GameTooltip, "OnUpdate", EnsureCurrentUnitTooltip)' in tooltip_hook
