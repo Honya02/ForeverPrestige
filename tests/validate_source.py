@@ -81,6 +81,14 @@ require(
     and 'GameTooltip:HookScript(' not in source,
     "optional tooltip integration cannot abort addon initialization through unsupported HookScript calls",
 )
+tooltip_refresh = source.split("local function RefreshPrestigeTooltipForSender", 1)[1].split(
+    "local function InstallPrestigeTooltipSharing", 1
+)[0]
+require(
+    "GameTooltip.__foreverPrestigeUnit = nil" in tooltip_refresh
+    and tooltip_refresh.index("GameTooltip.__foreverPrestigeUnit = nil") < tooltip_refresh.index("GameTooltip:SetUnit(unit)"),
+    "a received peer Prestige Level clears the tooltip guard before rebuilding the hovered player's tooltip",
+)
 
 hud_icon_fn = source.split("local function CreatePrestigeHUD", 1)[1].split(
     "local function SetPrestigeHUDMoveMode", 1

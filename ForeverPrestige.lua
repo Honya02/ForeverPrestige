@@ -6558,6 +6558,10 @@ local function RefreshPrestigeTooltipForSender(sender)
     if unit and UnitExists(unit) and UnitIsPlayer(unit) then
         local key = GetUnitPlayerKey(unit)
         if PlayerKeysMatch(key, sender) then
+            -- The first hover may have added the "waiting for addon data" line.
+            -- Clear the per-unit guard before rebuilding the tooltip so the
+            -- received peer level can replace that placeholder immediately.
+            GameTooltip.__foreverPrestigeUnit = nil
             GameTooltip:SetUnit(unit)
         end
     end
