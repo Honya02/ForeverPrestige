@@ -2208,6 +2208,9 @@ local function BackfillRecentAchievementHistory(profile)
 end
 
 CheckAchievements = function(profile)
+    profile = type(profile) == "table" and profile or {}
+    profile.achievements = type(profile.achievements) == "table" and profile.achievements or {}
+    profile.stats = type(profile.stats) == "table" and profile.stats or {}
     EnsureFuturePrestigeAchievements(profile)
     EnsureAchievementIcons()
     local unlockedSomething = true
@@ -6439,7 +6442,7 @@ SlashCmdList["FOREVERPRESTIGE"] = function(message)
 
         elseif testCommand == "quest" then
             profile.testQuestCounter =
-                profile.testQuestCounter + 1
+                (tonumber(profile.testQuestCounter) or 0) + 1
 
             RegisterQuest(
                 profile,
@@ -6484,15 +6487,19 @@ local PRESTIGE_PEERS = {}
 local PRESTIGE_REQUESTS = {}
 
 local function NormalizePlayerKey(name, realm)
-    if not name or name == "" then return nil end
-    local fullName = tostring(name)
-    if realm and realm ~= "" then fullName = fullName .. "-" .. tostring(realm) end
+    if IsSecretValue(name) or IsSecretValue(realm) then return nil end
+    if type(name) ~= "string" or name == "" then return nil end
+    local fullName = name
+    if type(realm) == "string" and realm ~= "" then
+        fullName = fullName .. "-" .. realm
+    end
     return string.lower(fullName)
 end
 
 local function GetUnitPlayerKey(unit)
-    if not UnitName then return nil end
-    local name, realm = UnitName(unit)
+    if type(UnitName) ~= "function" then return nil end
+    local ok, name, realm = pcall(UnitName, unit)
+    if not ok then return nil end
     return NormalizePlayerKey(name, realm)
 end
 
@@ -6520,12 +6527,14 @@ local function RequestPeerPrestige(unit, key)
     local lastRequest = PRESTIGE_REQUESTS[key] or 0
     if lastRequest > 0 and now - lastRequest < 15 then return end
     PRESTIGE_REQUESTS[key] = now
-    local name, realm = UnitName(unit)
-    local target = name
-    if realm and realm ~= "" then target = name .. "-" .. realm end
-    if target and target ~= "" then
-        SendPrestigeAddonMessage("Q", target)
+    local ok, name, realm = pcall(UnitName, unit)
+    if not ok or IsSecretValue(name) or IsSecretValue(realm)
+        or type(name) ~= "string" or name == "" then
+        return
     end
+    local target = name
+    if type(realm) == "string" and realm ~= "" then target = name .. "-" .. realm end
+    SendPrestigeAddonMessage("Q", target)
 end
 
 local function HasPrestigeTooltipLine(tooltip)
