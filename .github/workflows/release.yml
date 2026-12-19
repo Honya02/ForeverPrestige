@@ -105,7 +105,7 @@ jobs:
           # Keep its add-on folder separate and preserve its GPL and upstream notices.
           NORGANNONDB_COMMIT="d3d144a8b2d32ae7fb6a0390141f35b3aa55d216"
           curl --fail --location --silent --show-error "https://codeload.github.com/zmarotrix/NorgannonDB/tar.gz/$NORGANNONDB_COMMIT" --output /tmp/NorgannonDB.tar.gz
-          mkdir -p /tmp/NorgannonDB-src dist/ForeverPrestige/NorgannonDB
+          mkdir -p /tmp/NorgannonDB-src dist/NorgannonDB
           tar -xzf /tmp/NorgannonDB.tar.gz -C /tmp/NorgannonDB-src --strip-components=1
           cp /tmp/NorgannonDB-src/NorgannonDB.toc /tmp/NorgannonDB-src/LICENSE /tmp/NorgannonDB-src/NOTICE.md /tmp/NorgannonDB-src/README.md dist/NorgannonDB/
           cp -R /tmp/NorgannonDB-src/core /tmp/NorgannonDB-src/data /tmp/NorgannonDB-src/locales /tmp/NorgannonDB-src/media dist/NorgannonDB/
