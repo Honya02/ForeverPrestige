@@ -1,8 +1,9 @@
 ## Interface: 16001
 ## Title: ForeverPrestige
 ## Notes: Prestige progression beyond level 60
+## IconTexture: Interface\AddOns\ForeverPrestige\icon.tga
 ## Author: ForeverPrestige
-## Version: 0.8.0.118
+## Version: 0.8.0.119
 ## SavedVariables: ForeverPrestigeAccountDB
 ## SavedVariablesPerCharacter: ForeverPrestigeDB
 ## Dependencies: NorgannonDB
