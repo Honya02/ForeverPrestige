@@ -668,9 +668,10 @@ require(
 # The expanded ID-backed milestones have their own visible category filter.
 require(
     "Collection =" in source
-    and '{ key = "Collection", label = "Collection" }' in source
-    and 'if filterKey == "All" or achievement.category == filterKey then' in source,
-    "Collection milestones have a dedicated visible filter in the achievements UI",
+    and 'local MAIN_ORDER = { "Questing", "Combat", "Exploration", "Dungeons & Raids", "Prestige", "Legacy", "Collection" }' in source
+    and "local function SubcategoryOf(a)" in source
+    and "local function BuildIndex()" in source,
+    "Collection milestones have their own category in the achievements category tree",
 )
 
 

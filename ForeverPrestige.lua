@@ -2830,6 +2830,8 @@ local function BuildQuestLocationCatalog(profile)
                     id = id,
                     icon = "Interface\\Icons\\INV_Misc_Map_01",
                     category = "Questing",
+                    continent = (QUEST_CONTINENT_CATALOG[location.continentKey or ""] or {}).name,
+                    zone = location.name,
                     name = GetQuestLocationAchievementName(location.name),
                     description = "Complete all " .. FormatNumber(location.total)
                         .. " eligible quests in " .. location.name .. ".",
@@ -2858,6 +2860,7 @@ local function BuildQuestLocationCatalog(profile)
                     id = id,
                     icon = "Interface\\Icons\\Achievement_Quests_Completed_08",
                     category = "Questing",
+                    continent = continent.name,
                     name = "Loremaster of " .. continent.name,
                     description = "Complete all " .. FormatNumber(continent.total)
                         .. " eligible quests across " .. continent.name .. ".",
@@ -5515,50 +5518,175 @@ local function BuildOverviewPage(page)
 end
 
 local function BuildAchievementsPage(page)
-    local filterKey = "All"
+    local selMain, selSub = "ALL", nil
     local pageNumber = 1
-    local FILTERS = {
-        { key = "All", label = "All" },
-        { key = "Questing", label = "Questing" },
-        { key = "Prestige", label = "Prestige" },
-        { key = "Combat", label = "Combat" },
-        { key = "Dungeons & Raids", label = "Dungeons" },
-        { key = "Exploration", label = "Explore" },
-        { key = "Legacy", label = "Legacy" },
-        { key = "Collection", label = "Collection" },
-    }
     local ROW_STEP = 84
     local ROW_HEIGHT = 76
+    local LIST_TOP = 54
     local PROGRESS_BLUE = { 0.10, 0.46, 0.96 }
     local MAX_ROWS = 30
+    local TREE_WIDTH = 200
 
-    local title = Text(page, 13, T.accent, "LEFT")
-    title:SetPoint("TOPLEFT", page, "TOPLEFT", 2, -2)
-    title:SetText("MILESTONES & FEATS")
-    OnAccent(function(r, g, b) title:SetTextColor(r, g, b, 1) end)
-    local count = Text(page, 11, T.muted, "RIGHT")
-    count:SetPoint("TOPRIGHT", page, "TOPRIGHT", -2, -3)
+    local MAIN_ORDER = { "Questing", "Combat", "Exploration", "Dungeons & Raids", "Prestige", "Legacy", "Collection" }
+    local SUB_ORDER = {
+        Questing = { "Quest Types", "Repeatable Quests", "Eastern Kingdoms", "Kalimdor" },
+        Combat = { "Creatures", "Elites", "Rares", "Bosses" },
+    }
+    local QUEST_TYPE_STATS = {
+        questProfession = true, questDungeon = true, questRaid = true, questGroup = true,
+        questPvP = true, questHeroic = true, questLegendary = true,
+    }
+    local COMBAT_SUB = {
+        normalKills = "Creatures", eliteKills = "Elites", rareEliteKills = "Elites",
+        rareKills = "Rares", worldBossKills = "Bosses",
+    }
+    local COLLECTION_SUB = { QUESTS = "Quests", CREATURES = "Creatures", ITEMS = "Items", ZONES = "Zones",
+        INSTANCES = "Instances", OBJECTS = "Objects", FACTIONS = "Factions", RECIPES = "Recipes" }
+    local dungeonGroups = {}
 
-    local chips = {}
-    local previous
-    for _, filter in ipairs(FILTERS) do
-        local chip = Button(page, filter.label, 70, 22, nil)
-        chip.filter = filter.key
-        chip:SetWidth(math.max(54, (chip.label:GetStringWidth() or 40) + 22))
-        if previous then
-            chip:SetPoint("LEFT", previous, "RIGHT", 4, 0)
-        else
-            chip:SetPoint("TOPLEFT", page, "TOPLEFT", 0, -26)
+    local function DungeonGroup(achievementID)
+        local key = tostring(achievementID)
+        if dungeonGroups[key] == nil then
+            local name = false
+            if type(GetAchievementInfo) == "function" then
+                local ok, _, groupName = pcall(GetAchievementInfo, tonumber(achievementID))
+                if ok and type(groupName) == "string" and groupName ~= "" then name = groupName end
+            end
+            dungeonGroups[key] = name
         end
-        previous = chip
-        chips[#chips + 1] = chip
+        return dungeonGroups[key] or "Dungeon Challenges"
     end
+
+    -- Which subcategory (inside the main category) an achievement belongs to.
+    -- nil means it is a general achievement of the main category.
+    local function SubcategoryOf(a)
+        local category = a.category
+        if category == "Questing" then
+            if a.continent then return a.continent end
+            if type(a.id) == "string" and a.id:find("^QUEST_LOCATION_") then return "Other Zones" end
+            if QUEST_TYPE_STATS[a.stat] then return "Quest Types" end
+            if a.stat == "repeatableQuests" or a.stat == "repeatableQuestCompletions" then return "Repeatable Quests" end
+        elseif category == "Combat" then
+            return COMBAT_SUB[a.stat]
+        elseif category == "Legacy" then
+            local meta = ForeverPrestigeAccountDB and ForeverPrestigeAccountDB.legacyAchievementMeta
+            meta = meta and a.nativeAchievementID and meta[tostring(a.nativeAchievementID)]
+            return meta and meta.nativeCategory or nil
+        elseif category == "Dungeons & Raids" then
+            if a.criterionID then
+                local criteria = ForeverPrestigeAccountDB and ForeverPrestigeAccountDB.legacyDungeonCriteria
+                local entry = criteria and criteria[tostring(a.criterionID)]
+                return entry and entry.achievementID and DungeonGroup(entry.achievementID) or "Dungeon Challenges"
+            end
+        elseif category == "Collection" then
+            local domain = type(a.id) == "string" and a.id:match("^DATA_(%u+)_")
+            return domain and (COLLECTION_SUB[domain] or domain) or nil
+        end
+        return nil
+    end
+
+    local function OrderOf(list, key)
+        for index, value in ipairs(list or {}) do if value == key then return index end end
+        return 1000
+    end
+
+    local function BuildIndex()
+        local profile = ForeverPrestigeDB
+        local mains, byKey = {}, {}
+        for _, a in ipairs(ACHIEVEMENTS) do
+            local key = a.category or "Other"
+            local main = byKey[key]
+            if not main then
+                main = { key = key, direct = {}, subs = {}, subList = {}, all = {}, done = 0, directDone = 0 }
+                byKey[key] = main
+                mains[#mains + 1] = main
+            end
+            local isDone = profile.achievements[a.id] and true or false
+            main.all[#main.all + 1] = a
+            if isDone then main.done = main.done + 1 end
+            local subKey = SubcategoryOf(a)
+            if subKey then
+                local sub = main.subs[subKey]
+                if not sub then
+                    sub = { key = subKey, list = {}, done = 0 }
+                    main.subs[subKey] = sub
+                    main.subList[#main.subList + 1] = sub
+                end
+                sub.list[#sub.list + 1] = a
+                if isDone then sub.done = sub.done + 1 end
+            else
+                main.direct[#main.direct + 1] = a
+                if isDone then main.directDone = main.directDone + 1 end
+            end
+        end
+        table.sort(mains, function(x, y)
+            local ox, oy = OrderOf(MAIN_ORDER, x.key), OrderOf(MAIN_ORDER, y.key)
+            if ox ~= oy then return ox < oy end
+            return x.key < y.key
+        end)
+        for _, main in ipairs(mains) do
+            local order = SUB_ORDER[main.key]
+            table.sort(main.subList, function(x, y)
+                local ox, oy = OrderOf(order, x.key), OrderOf(order, y.key)
+                if ox ~= oy then return ox < oy end
+                return string.lower(x.key) < string.lower(y.key)
+            end)
+            for _, sub in ipairs(main.subList) do
+                local zoneList = false
+                for _, a in ipairs(sub.list) do if a.zone then zoneList = true break end end
+                if zoneList then
+                    table.sort(sub.list, function(x, y)
+                        local cx = type(x.id) == "string" and x.id:find("^QUEST_CONTINENT_") and 0 or 1
+                        local cy = type(y.id) == "string" and y.id:find("^QUEST_CONTINENT_") and 0 or 1
+                        if cx ~= cy then return cx < cy end
+                        return string.lower(x.name or "") < string.lower(y.name or "")
+                    end)
+                end
+            end
+        end
+        return mains, byKey
+    end
+
+    -- Left: category tree (main categories expand into subcategories).
+    local tree = CreateFrame("Frame", nil, page)
+    tree:SetWidth(TREE_WIDTH)
+    tree:SetPoint("TOPLEFT", page, "TOPLEFT", 0, 0)
+    tree:SetPoint("BOTTOMLEFT", page, "BOTTOMLEFT", 0, 0)
+    tree.bg = Tex(tree, "BACKGROUND", T.panel)
+    tree.bg:SetAllPoints(tree)
+    AddBorder(tree, T.border, 1)
+    local treeArea = ScrollArea(tree)
+    treeArea.scroll:SetPoint("TOPLEFT", tree, "TOPLEFT", 1, -4)
+    treeArea.scroll:SetPoint("BOTTOMRIGHT", tree, "BOTTOMRIGHT", -1, 4)
+    local treeRows = {}
+
+    -- Right: achievement list.
+    local list = CreateFrame("Frame", nil, page)
+    list:SetPoint("TOPLEFT", tree, "TOPRIGHT", 12, 0)
+    list:SetPoint("BOTTOMRIGHT", page, "BOTTOMRIGHT", 0, 0)
+
+    local title = Text(list, 14, T.accent, "LEFT")
+    title:SetPoint("TOPLEFT", list, "TOPLEFT", 2, -2)
+    OnAccent(function(r, g, b) title:SetTextColor(r, g, b, 1) end)
+    local summaryBar = CreateFrame("StatusBar", nil, list)
+    summaryBar:SetHeight(16)
+    summaryBar:SetPoint("TOPLEFT", list, "TOPLEFT", 0, -24)
+    summaryBar:SetPoint("TOPRIGHT", list, "TOPRIGHT", 0, -24)
+    summaryBar:SetStatusBarTexture(WHITE)
+    summaryBar:SetStatusBarColor(PROGRESS_BLUE[1], PROGRESS_BLUE[2], PROGRESS_BLUE[3], 1)
+    summaryBar:SetMinMaxValues(0, 1)
+    summaryBar:SetValue(0)
+    summaryBar.bg = Tex(summaryBar, "BACKGROUND", { 0.035, 0.04, 0.05, 1 })
+    summaryBar.bg:SetAllPoints(summaryBar)
+    AddBorder(summaryBar, { 0, 0, 0, 1 }, 1)
+    local count = Text(summaryBar, 11, T.text, "CENTER")
+    count:SetPoint("CENTER", summaryBar, "CENTER", 0, 0)
 
     local rows = {}
     for index = 1, MAX_ROWS do
-        local row = Card(page, ROW_HEIGHT)
-        row:SetPoint("TOPLEFT", page, "TOPLEFT", 0, -58 - (index - 1) * ROW_STEP)
-        row:SetPoint("TOPRIGHT", page, "TOPRIGHT", 0, -58 - (index - 1) * ROW_STEP)
+        local row = Card(list, ROW_HEIGHT)
+        row:SetPoint("TOPLEFT", list, "TOPLEFT", 0, -LIST_TOP - (index - 1) * ROW_STEP)
+        row:SetPoint("TOPRIGHT", list, "TOPRIGHT", 0, -LIST_TOP - (index - 1) * ROW_STEP)
         row:EnableMouse(true)
 
         row.stripe = Tex(row, "ARTWORK", T.accent)
@@ -5639,41 +5767,113 @@ local function BuildAchievementsPage(page)
         rows[index] = row
     end
 
-    local label = Text(page, 11, T.muted, "CENTER")
-    label:SetPoint("BOTTOM", page, "BOTTOM", 0, 6)
-    local prev = Button(page, "<", 30, 22, function()
+    local label = Text(list, 11, T.muted, "CENTER")
+    label:SetPoint("BOTTOM", list, "BOTTOM", 0, 6)
+    local prev = Button(list, "<", 30, 22, function()
         pageNumber = math.max(1, pageNumber - 1)
         refreshers.achievements()
     end)
-    prev:SetPoint("BOTTOMLEFT", page, "BOTTOMLEFT", 0, 0)
-    local nextButton = Button(page, ">", 30, 22, function()
+    prev:SetPoint("BOTTOMLEFT", list, "BOTTOMLEFT", 0, 0)
+    local nextButton = Button(list, ">", 30, 22, function()
         pageNumber = pageNumber + 1
         refreshers.achievements()
     end)
-    nextButton:SetPoint("BOTTOMRIGHT", page, "BOTTOMRIGHT", 0, 0)
+    nextButton:SetPoint("BOTTOMRIGHT", list, "BOTTOMRIGHT", 0, 0)
 
     local function VisibleRows()
-        return math.max(1, math.min(MAX_ROWS, math.floor(((page:GetHeight() or 400) - 58 - 30) / ROW_STEP)))
+        return math.max(1, math.min(MAX_ROWS, math.floor(((list:GetHeight() or 400) - LIST_TOP - 30) / ROW_STEP)))
     end
 
     refreshers.achievements = function()
         local profile = ForeverPrestigeDB
-        for _, chip in ipairs(chips) do
-            chip.selected = chip.filter == filterKey
-            if chip.selected then
-                chip:SetBorderColor(T.accent[1], T.accent[2], T.accent[3], 1)
-                chip.label:SetTextColor(T.accent[1], T.accent[2], T.accent[3], 1)
+        local mains, byKey = BuildIndex()
+
+        -- Current selection -> list of achievements and its heading.
+        local filtered, heading = ACHIEVEMENTS, "All Achievements"
+        local mainInfo = byKey[selMain]
+        if selMain ~= "ALL" and not mainInfo then selMain, selSub = "ALL", nil end
+        if mainInfo then
+            heading = mainInfo.key
+            if selSub and mainInfo.subs[selSub] then
+                filtered = mainInfo.subs[selSub].list
+                heading = mainInfo.key .. "  >  " .. selSub
             else
-                chip:SetBorderColor(T.border[1], T.border[2], T.border[3], 1)
-                chip.label:SetTextColor(T.text[1], T.text[2], T.text[3], 1)
+                selSub = nil
+                filtered = (#mainInfo.direct > 0 or #mainInfo.subList == 0) and mainInfo.direct or mainInfo.all
             end
         end
-        local filtered = {}
-        for _, achievement in ipairs(ACHIEVEMENTS) do
-            if filterKey == "All" or achievement.category == filterKey then
-                filtered[#filtered + 1] = achievement
+
+        -- Tree
+        local y = 0
+        local rowIndex = 0
+        local function TreeRow()
+            rowIndex = rowIndex + 1
+            local row = treeRows[rowIndex]
+            if not row then
+                row = CreateFrame("Button", nil, treeArea.content)
+                row.bg = Tex(row, "BACKGROUND", T.panelHi)
+                row.bg:SetAllPoints(row)
+                row.bar = Tex(row, "ARTWORK", T.accent)
+                row.bar:SetPoint("TOPLEFT", row, "TOPLEFT", 0, 0)
+                row.bar:SetPoint("BOTTOMLEFT", row, "BOTTOMLEFT", 0, 0)
+                row.bar:SetWidth(3)
+                OnAccent(function(r, g, b) row.bar:SetVertexColor(r, g, b, 1) end)
+                row.label = Text(row, 12, T.text, "LEFT")
+                row.label:SetPoint("LEFT", row, "LEFT", 12, 0)
+                row.label:SetPoint("RIGHT", row, "RIGHT", -54, 0)
+                row.label:SetWordWrap(false)
+                row.count = Text(row, 10, T.muted, "RIGHT")
+                row.count:SetPoint("RIGHT", row, "RIGHT", -8, 0)
+                row:SetScript("OnEnter", function(self) if not self.active then self.bg:SetAlpha(0.7) end end)
+                row:SetScript("OnLeave", function(self) if not self.active then self.bg:SetAlpha(0) end end)
+                row:SetScript("OnClick", function(self)
+                    selMain, selSub = self.mainKey, self.subKey
+                    pageNumber = 1
+                    treeArea.Reset()
+                    refreshers.achievements()
+                end)
+                treeRows[rowIndex] = row
+            end
+            return row
+        end
+        local function Place(row, mainKey, subKey, text, done, total, indent, height, active)
+            row.mainKey, row.subKey, row.active = mainKey, subKey, active
+            row:ClearAllPoints()
+            row:SetPoint("TOPLEFT", treeArea.content, "TOPLEFT", 0, -y)
+            row:SetPoint("TOPRIGHT", treeArea.content, "TOPRIGHT", 0, -y)
+            row:SetHeight(height)
+            row.label:ClearAllPoints()
+            row.label:SetPoint("LEFT", row, "LEFT", 12 + indent, 0)
+            row.label:SetPoint("RIGHT", row, "RIGHT", -54, 0)
+            row.label:SetText(text)
+            row.count:SetText(done .. "/" .. total)
+            row.bg:SetAlpha(active and 1 or 0)
+            if active then row.bar:Show() else row.bar:Hide() end
+            if active then
+                row.label:SetTextColor(T.accent[1], T.accent[2], T.accent[3], 1)
+            elseif indent > 0 then
+                row.label:SetTextColor(T.muted[1] + 0.25, T.muted[2] + 0.25, T.muted[3] + 0.25, 1)
+            else
+                row.label:SetTextColor(T.text[1], T.text[2], T.text[3], 1)
+            end
+            row:Show()
+            y = y + height
+        end
+        local totalDone = 0
+        for _, a in ipairs(ACHIEVEMENTS) do if profile.achievements[a.id] then totalDone = totalDone + 1 end end
+        Place(TreeRow(), "ALL", nil, "All Achievements", totalDone, #ACHIEVEMENTS, 0, 28, selMain == "ALL")
+        for _, main in ipairs(mains) do
+            Place(TreeRow(), main.key, nil, main.key, main.done, #main.all, 0, 28, selMain == main.key and selSub == nil)
+            if selMain == main.key then
+                for _, sub in ipairs(main.subList) do
+                    Place(TreeRow(), main.key, sub.key, sub.key, sub.done, #sub.list, 14, 24, selSub == sub.key)
+                end
             end
         end
+        for index = rowIndex + 1, #treeRows do treeRows[index]:Hide() end
+        treeArea.content:SetHeight(y + 4)
+        treeArea.Update()
+
         local visible = VisibleRows()
         local totalPages = math.max(1, math.ceil(#filtered / visible))
         pageNumber = math.min(pageNumber, totalPages)
@@ -5682,7 +5882,10 @@ local function BuildAchievementsPage(page)
         for _, achievement in ipairs(filtered) do
             if profile.achievements[achievement.id] then unlocked = unlocked + 1 end
         end
-        count:SetText(unlocked .. " / " .. #filtered .. " completed")
+        title:SetText(heading)
+        summaryBar:SetMinMaxValues(0, math.max(1, #filtered))
+        summaryBar:SetValue(unlocked)
+        count:SetText(unlocked .. " / " .. #filtered)
         for index, row in ipairs(rows) do
             local achievement = index <= visible and filtered[first + index - 1] or nil
             if achievement then
@@ -5750,13 +5953,6 @@ local function BuildAchievementsPage(page)
         if pageNumber >= totalPages then nextButton:Disable() else nextButton:Enable() end
     end
 
-    for _, chip in ipairs(chips) do
-        chip:SetScript("OnClick", function(self)
-            filterKey = self.filter
-            pageNumber = 1
-            refreshers.achievements()
-        end)
-    end
     page:SetScript("OnSizeChanged", function()
         if page:IsShown() then refreshers.achievements() end
     end)
