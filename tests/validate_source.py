@@ -680,6 +680,22 @@ require(
     "profession IDs and available learned recipe spell IDs are imported through the trade-skill API",
 )
 require(
+    "function API.RefreshCollectionAchievements()" in data_source
+    and "C_MountJournal.GetMountIDs" in data_source
+    and "C_MountJournal.GetMountInfoByID" in data_source
+    and "C_PetJournal.GetOwnedPetIDs" in data_source
+    and "C_PetJournal.GetPetInfoTableByPetID" in data_source
+    and "C_PetJournal.GetPetInfoTableBySpeciesID" in data_source
+    and "C_TradeSkillUI.GetProfessionSpells" in data_source
+    and "C_Reputation.GetFactionDataByIndex" in data_source
+    and "COLLECTION_REPUTATION_EXALTED_" in data_source
+    and "COLLECTION_TOTAL_" in data_source
+    and "GetAllRecipeIDs" not in data_source
+    and "GetPetInfoByPetID" not in data_source,
+    "mounts, battle pets, recipes, professions, reputation tiers and overall collection use documented Forever APIs",
+)
+
+require(
     "local function RecordKnownFactions()" in data_source
     and "C_Reputation.GetNumFactions" in data_source
     and "C_Reputation.GetFactionDataByIndex" in data_source
@@ -729,7 +745,10 @@ require(
     and "Wands" in source
     and "One-Handed Axes" in source
     and "Off-hand Items" in source
-    and "Paired Weapons" in source,
+    and "Paired Weapons" in source
+    and "Battle Pets" in source
+    and "Reputation" in source
+    and "a.collectionGroup" in source,
     "Collection shows separate armor, weapon, off-hand and overall wardrobe categories",
 )
 
