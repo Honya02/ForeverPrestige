@@ -4041,7 +4041,10 @@ local menu
 local function CloseMenu()
     if menu then
         menu:Hide()
-        menu.catcher:Hide()
+        if menu.catcher then
+            menu.catcher:EnableMouse(false)
+            menu.catcher:Hide()
+        end
     end
 end
 
@@ -4057,9 +4060,10 @@ local function BuildMenu()
     menu.offset = 0
 
     menu.catcher = CreateFrame("Button", nil, UIParent)
-    menu.catcher:SetFrameStrata("FULLSCREEN_DIALOG")
-    menu.catcher:SetFrameLevel(190)
+    menu.catcher:SetFrameStrata("DIALOG")
+    menu.catcher:SetFrameLevel(1)
     menu.catcher:SetAllPoints(UIParent)
+    menu.catcher:EnableMouse(false)
     menu.catcher:Hide()
     menu.catcher:SetScript("OnClick", CloseMenu)
 
@@ -4159,7 +4163,10 @@ local function OpenMenu(anchor, items, selected, onPick)
     menu:ClearAllPoints()
     menu:SetPoint("TOPLEFT", anchor, "BOTTOMLEFT", 0, -2)
     menu:Render()
-    menu.catcher:Show()
+    -- Do not show the fullscreen catcher: on Forever it can remain above
+    -- the settings window and swallow every click. The menu itself is the
+    -- only interactive overlay; clicks outside it pass through normally.
+    menu.catcher:Hide()
     menu:Show()
 end
 
