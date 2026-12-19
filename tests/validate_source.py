@@ -88,7 +88,7 @@ require(
     and "FindPrestigeTooltipLine" in source
     and 'text:find("Prestige Level:", 1, true)' in tooltip_add
     and "waiting for addon data" in tooltip_add
-    and 'AddPrestigeLevelToTooltip(tooltip, unit)' in tooltip_hook,
+    and 'pcall(AddPrestigeLevelToTooltip, tooltip, unit)' in tooltip_hook,
     "Prestige tooltip uses a throttled safe hook and replaces temporary peer placeholders",
 )
 tooltip_refresh = source.split("local function RefreshPrestigeTooltipForSender", 1)[1].split(
