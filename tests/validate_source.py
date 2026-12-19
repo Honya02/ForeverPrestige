@@ -244,8 +244,8 @@ require(
     "picker.func = Apply" in color_picker_fn
     and "picker.opacityFunc = Apply" in color_picker_fn
     and "picker.cancelFunc = Cancel" in color_picker_fn
-    and "picker:Show()" in color_picker_fn
-    and "picker:Hide()" in color_picker_fn
+    and "pcall(picker.Show, picker)" in color_picker_fn
+    and "pcall(picker.Hide, picker)" in color_picker_fn
     and "SetupColorPickerAndShow" not in color_picker_fn,
     "WoW Forever color picker uses working legacy apply and explicit cancel callbacks",
 )
