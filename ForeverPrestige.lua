@@ -6528,11 +6528,26 @@ local function RequestPeerPrestige(unit, key)
     end
 end
 
+local function HasPrestigeTooltipLine(tooltip)
+    if not tooltip or not tooltip.GetName or not tooltip.NumLines then return false end
+    local name = tooltip:GetName()
+    if not name then return false end
+    for index = 1, tooltip:NumLines() do
+        local line = _G[name .. "TextLeft" .. index]
+        local text = line and line.GetText and line:GetText()
+        if text and text:find("Prestige Level:", 1, true) then
+            return true
+        end
+    end
+    return false
+end
+
 local function AddPrestigeLevelToTooltip(tooltip, unit)
     if not tooltip or not unit or not UnitExists(unit) or not UnitIsPlayer(unit) then return end
+    if HasPrestigeTooltipLine(tooltip) then return end
     local key = GetUnitPlayerKey(unit)
-    if not key or tooltip.__foreverPrestigeUnit == key then return end
-    tooltip.__foreverPrestigeUnit = key
+    if not key then return end
+
     if UnitIsUnit and UnitIsUnit(unit, "player") then
         tooltip:AddLine("Prestige Level: |cffffd36b" .. FormatNumber(ForeverPrestigeDB.prestigeLevel or 0) .. "|r")
     else
@@ -6571,28 +6586,40 @@ local function InstallPrestigeTooltipSharing()
     local register = C_ChatInfo and C_ChatInfo.RegisterAddonMessagePrefix or RegisterAddonMessagePrefix
     if type(register) == "function" then pcall(register, PRESTIGE_COMM_PREFIX) end
 
-    if GameTooltip then
-        -- OnTooltipSetUnit runs after Blizzard has finished populating the
-        -- unit tooltip. Append synchronously here: a deferred SetUnit hook can
-        -- race with the unit-frame tooltip's own refresh and get cleared.
-        if type(GameTooltip.HookScript) == "function" then
-            local scriptHookOK, scriptHookError = pcall(function()
-                GameTooltip:HookScript("OnTooltipSetUnit", function(tooltip)
-                    if not tooltip or not tooltip.IsShown or not tooltip:IsShown() then return end
-                    -- Blizzard can rebuild the same unit tooltip while hovered.
-                    -- Reset the guard each time because its lines may have been cleared.
-                    tooltip.__foreverPrestigeUnit = nil
-                    local unit
-                    if tooltip.GetUnit then
-                        local _, currentUnit = tooltip:GetUnit()
-                        unit = currentUnit
-                    end
-                    AddPrestigeLevelToTooltip(tooltip, unit)
-                end)
-            end)
-            if not scriptHookOK then
-                Print("Tooltip script hook unavailable: " .. tostring(scriptHookError))
+    if GameTooltip and type(GameTooltip.HookScript) == "function" then
+        local function EnsureCurrentUnitTooltip(tooltip)
+            if not tooltip or not tooltip.IsShown or not tooltip:IsShown() then return end
+            local unit
+            if tooltip.GetUnit then
+                local _, currentUnit = tooltip:GetUnit()
+                unit = currentUnit
             end
+            unit = unit or tooltip.__foreverPrestigeCurrentUnit
+            if not unit then return end
+            tooltip.__foreverPrestigeCurrentUnit = unit
+            AddPrestigeLevelToTooltip(tooltip, unit)
+        end
+
+        local scriptHookOK, scriptHookError = pcall(function()
+            -- First try immediately after Blizzard builds the unit tooltip.
+            GameTooltip:HookScript("OnTooltipSetUnit", function(tooltip)
+                tooltip.__foreverPrestigeCurrentUnit = nil
+                local unit
+                if tooltip.GetUnit then
+                    local _, currentUnit = tooltip:GetUnit()
+                    unit = currentUnit
+                end
+                tooltip.__foreverPrestigeCurrentUnit = unit
+                EnsureCurrentUnitTooltip(tooltip)
+            end)
+
+            -- Some unit-frame code rebuilds/clears GameTooltip after
+            -- OnTooltipSetUnit. Re-check the rendered lines while it is shown
+            -- and restore the line on the next frame if Blizzard removed it.
+            GameTooltip:HookScript("OnUpdate", EnsureCurrentUnitTooltip)
+        end)
+        if not scriptHookOK then
+            Print("Tooltip script hook unavailable: " .. tostring(scriptHookError))
         end
     end
 end
