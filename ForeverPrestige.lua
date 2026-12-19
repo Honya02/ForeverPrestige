@@ -5363,7 +5363,9 @@ local function BuildAchievementsPage(page)
         { key = "Legacy", label = "Legacy" },
         { key = "Collection", label = "Collection" },
     }
-    local ROW_STEP = 50
+    local ROW_STEP = 84
+    local ROW_HEIGHT = 76
+    local PROGRESS_BLUE = { 0.10, 0.46, 0.96 }
     local MAX_ROWS = 30
 
     local title = Text(page, 13, T.accent, "LEFT")
@@ -5390,26 +5392,86 @@ local function BuildAchievementsPage(page)
 
     local rows = {}
     for index = 1, MAX_ROWS do
-        local row = Card(page, 44)
+        local row = Card(page, ROW_HEIGHT)
         row:SetPoint("TOPLEFT", page, "TOPLEFT", 0, -58 - (index - 1) * ROW_STEP)
         row:SetPoint("TOPRIGHT", page, "TOPRIGHT", 0, -58 - (index - 1) * ROW_STEP)
-        row.bg:SetVertexColor(index % 2 == 0 and T.panel[1] or T.panelHi[1] * 0.8,
-            index % 2 == 0 and T.panel[2] or T.panelHi[2] * 0.8,
-            index % 2 == 0 and T.panel[3] or T.panelHi[3] * 0.8, 1)
-        row.icon = row:CreateTexture(nil, "ARTWORK")
-        row.icon:SetSize(32, 32)
-        row.icon:SetPoint("LEFT", row, "LEFT", 8, 0)
+        row:EnableMouse(true)
+
+        row.stripe = Tex(row, "ARTWORK", T.accent)
+        row.stripe:SetPoint("TOPLEFT", row, "TOPLEFT", 0, 0)
+        row.stripe:SetPoint("BOTTOMLEFT", row, "BOTTOMLEFT", 0, 0)
+        row.stripe:SetWidth(3)
+
+        -- Large framed icon, like the retail achievement frame.
+        row.iconFrame = CreateFrame("Frame", nil, row)
+        row.iconFrame:SetSize(58, 58)
+        row.iconFrame:SetPoint("LEFT", row, "LEFT", 14, 0)
+        row.iconFrame.bg = Tex(row.iconFrame, "BACKGROUND", { 0.02, 0.02, 0.025, 1 })
+        row.iconFrame.bg:SetAllPoints(row.iconFrame)
+        AddBorder(row.iconFrame, T.line, 2)
+        row.icon = row.iconFrame:CreateTexture(nil, "ARTWORK")
+        row.icon:SetPoint("TOPLEFT", row.iconFrame, "TOPLEFT", 3, -3)
+        row.icon:SetPoint("BOTTOMRIGHT", row.iconFrame, "BOTTOMRIGHT", -3, 3)
         row.icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
-        row.name = Text(row, 12, T.text, "LEFT")
-        row.name:SetPoint("TOPLEFT", row, "TOPLEFT", 50, -8)
-        row.name:SetPoint("RIGHT", row, "RIGHT", -130, 0)
+
+        row.name = Text(row, 14, T.text, "LEFT")
+        row.name:SetPoint("TOPLEFT", row.iconFrame, "TOPRIGHT", 14, -1)
+        row.name:SetPoint("RIGHT", row, "RIGHT", -120, 0)
         row.name:SetWordWrap(false)
-        row.description = Text(row, 10, T.muted, "LEFT")
-        row.description:SetPoint("BOTTOMLEFT", row, "BOTTOMLEFT", 50, 8)
-        row.description:SetPoint("RIGHT", row, "RIGHT", -130, 0)
-        row.description:SetWordWrap(false)
-        row.progress = Text(row, 11, T.accent, "RIGHT")
-        row.progress:SetPoint("RIGHT", row, "RIGHT", -10, 0)
+
+        row.status = Text(row, 11, T.green, "RIGHT")
+        row.status:SetPoint("TOPRIGHT", row, "TOPRIGHT", -14, -10)
+
+        row.description = Text(row, 11, T.muted, "LEFT")
+        row.description:SetPoint("TOPLEFT", row.name, "BOTTOMLEFT", 0, -5)
+        row.description:SetPoint("RIGHT", row, "RIGHT", -14, 0)
+        row.description:SetHeight(28)
+        row.description:SetJustifyV("TOP")
+        row.description:SetWordWrap(true)
+        if row.description.SetMaxLines then row.description:SetMaxLines(2) end
+
+        -- Progress bar along the bottom with the count on the right.
+        row.bar = CreateFrame("StatusBar", nil, row)
+        row.bar:SetHeight(14)
+        row.bar:SetPoint("BOTTOMLEFT", row.iconFrame, "BOTTOMRIGHT", 14, 0)
+        row.bar:SetPoint("BOTTOMRIGHT", row, "BOTTOMRIGHT", -130, 11)
+        row.bar:SetStatusBarTexture(WHITE)
+        row.bar:SetMinMaxValues(0, 1)
+        row.bar:SetValue(0)
+        row.bar.bg = Tex(row.bar, "BACKGROUND", { 0.035, 0.04, 0.05, 1 })
+        row.bar.bg:SetAllPoints(row.bar)
+        AddBorder(row.bar, { 0.0, 0.0, 0.0, 1 }, 1)
+        row.bar.shine = Tex(row.bar, "OVERLAY", { 1, 1, 1, 0.12 })
+        row.bar.shine:SetPoint("TOPLEFT", row.bar, "TOPLEFT", 1, -1)
+        row.bar.shine:SetPoint("TOPRIGHT", row.bar, "TOPRIGHT", -1, -1)
+        row.bar.shine:SetHeight(5)
+
+        row.count = Text(row, 13, T.accent, "RIGHT")
+        row.count:SetPoint("RIGHT", row, "RIGHT", -14, 0)
+        row.count:SetPoint("BOTTOM", row.bar, "BOTTOM", 0, -1)
+
+        row:SetScript("OnEnter", function(self)
+            self:SetBorderColor(T.accent[1], T.accent[2], T.accent[3], 1)
+            local achievement = self.achievement
+            if achievement and GameTooltip then
+                GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+                GameTooltip:SetText(achievement.name, 1, 0.82, 0.42)
+                GameTooltip:AddLine(achievement.description or "", 0.9, 0.9, 0.9, true)
+                if self.targetValue and self.targetValue > 1 then
+                    GameTooltip:AddLine(" ")
+                    GameTooltip:AddLine("Progress: " .. FormatNumber(self.progressValue or 0) .. " / " .. FormatNumber(self.targetValue), 0.4, 0.7, 1)
+                end
+                GameTooltip:Show()
+            end
+        end)
+        row:SetScript("OnLeave", function(self)
+            if self.completed then
+                self:SetBorderColor(T.accent[1] * 0.6, T.accent[2] * 0.6, T.accent[3] * 0.6, 1)
+            else
+                self:SetBorderColor(T.border[1], T.border[2], T.border[3], 1)
+            end
+            if GameTooltip then GameTooltip:Hide() end
+        end)
         rows[index] = row
     end
 
@@ -5460,8 +5522,9 @@ local function BuildAchievementsPage(page)
         for index, row in ipairs(rows) do
             local achievement = index <= visible and filtered[first + index - 1] or nil
             if achievement then
-                local progress = GetAchievementProgress(profile, achievement)
-                local done = profile.achievements[achievement.id]
+                local progress = tonumber(GetAchievementProgress(profile, achievement)) or 0
+                local target = math.max(1, tonumber(achievement.target) or 1)
+                local done = profile.achievements[achievement.id] and true or false
                 local icon = achievement.icon
                 if type(icon) ~= "string" or icon == ""
                     or icon:find("Interface\\Icons\\Achievement_", 1, true) then
@@ -5469,15 +5532,49 @@ local function BuildAchievementsPage(page)
                         or CATEGORY_ICONS[achievement.category]
                         or ACHIEVEMENT_ICON_FALLBACKS.Questing
                 end
+                row.achievement = achievement
+                row.completed = done
+                row.progressValue = progress
+                row.targetValue = target
                 row.icon:SetTexture(icon)
-                row.name:SetText((done and "|cff70d080+|r " or "") .. achievement.name)
-                row.description:SetText(achievement.description)
+                if row.icon.SetDesaturated then row.icon:SetDesaturated(not done) end
+                row.icon:SetAlpha(done and 1 or 0.75)
+                row.name:SetText(achievement.name)
+                row.description:SetText(achievement.description or "")
+
+                local hasNumbers = target > 1
                 if done then
-                    row.progress:SetText("COMPLETE")
-                    row.progress:SetTextColor(T.green[1], T.green[2], T.green[3], 1)
+                    row.name:SetTextColor(T.accent[1], T.accent[2], T.accent[3], 1)
+                    row.stripe:Show()
+                    row.iconFrame:SetBorderColor(T.accent[1], T.accent[2], T.accent[3], 1)
+                    row:SetBorderColor(T.accent[1] * 0.6, T.accent[2] * 0.6, T.accent[3] * 0.6, 1)
+                    row.status:SetText("COMPLETED")
+                    row.status:SetTextColor(T.green[1], T.green[2], T.green[3], 1)
                 else
-                    row.progress:SetText(FormatNumber(math.min(progress, achievement.target)) .. " / " .. FormatNumber(achievement.target))
-                    row.progress:SetTextColor(T.accent[1], T.accent[2], T.accent[3], 1)
+                    row.name:SetTextColor(T.text[1], T.text[2], T.text[3], 1)
+                    row.stripe:Hide()
+                    row.iconFrame:SetBorderColor(T.line[1], T.line[2], T.line[3], 1)
+                    row:SetBorderColor(T.border[1], T.border[2], T.border[3], 1)
+                    row.status:SetText(hasNumbers and "" or "Not completed")
+                    row.status:SetTextColor(T.muted[1], T.muted[2], T.muted[3], 1)
+                end
+
+                if hasNumbers then
+                    local shown = done and target or math.min(progress, target)
+                    row.bar:SetMinMaxValues(0, target)
+                    row.bar:SetValue(shown)
+                    if done then
+                        row.bar:SetStatusBarColor(T.green[1] * 0.85, T.green[2] * 0.85, T.green[3] * 0.85, 1)
+                    else
+                        row.bar:SetStatusBarColor(PROGRESS_BLUE[1], PROGRESS_BLUE[2], PROGRESS_BLUE[3], 1)
+                    end
+                    row.count:SetText(FormatNumber(shown) .. " / " .. FormatNumber(target))
+                    row.count:SetTextColor(done and T.green[1] or T.accent[1], done and T.green[2] or T.accent[2], done and T.green[3] or T.accent[3], 1)
+                    row.bar:Show()
+                    row.count:Show()
+                else
+                    row.bar:Hide()
+                    row.count:Hide()
                 end
                 row:Show()
             else
