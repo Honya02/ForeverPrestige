@@ -542,6 +542,24 @@ require(
     and "category = 10" in data_source
     and "category = 11" in data_source
     and "category = 3" in data_source
+    and "category = 12" in data_source
+    and "category = 13" in data_source
+    and "category = 14" in data_source
+    and "category = 15" in data_source
+    and "category = 16" in data_source
+    and "category = 17" in data_source
+    and "category = 18" in data_source
+    and "category = 19" in data_source
+    and "category = 20" in data_source
+    and "category = 21" in data_source
+    and "category = 22" in data_source
+    and "category = 23" in data_source
+    and "category = 24" in data_source
+    and "category = 25" in data_source
+    and "category = 26" in data_source
+    and "category = 27" in data_source
+    and "category = 28" in data_source
+    and "category = 29" in data_source
     and "collection.GetCategoryTotal" in data_source
     and "collection.GetCategoryCollectedCount" in data_source
     and "local function ReadNativeTransmogCollection()" in data_source
@@ -708,7 +726,11 @@ require(
     and "local TRANSMOG_SUBCATEGORIES = {" in source
     and "if a.transmogSlot then return TRANSMOG_SUBCATEGORIES[a.transmogSlot] end" in source
     and "if a.transmogOverall then return \"Overall\" end" in source,
-    "Collection shows separate armor-slot categories and one overall wardrobe category",
+    and "Wands" in source
+    and "One-Handed Axes" in source
+    and "Off-hand Items" in source
+    and "Paired Weapons" in source
+    "Collection shows separate armor, weapon, off-hand and overall wardrobe categories",
 )
 
 
