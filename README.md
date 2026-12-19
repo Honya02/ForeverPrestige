@@ -1,5 +1,9 @@
 # ForeverPrestige
 
+<p align="center">
+  <img src="https://raw.githubusercontent.com/Honya02/ForeverPrestige/main/icon.png" alt="ForeverPrestige logo" width="128" />
+</p>
+
 **Keep progressing beyond level 60.**
 
 A prestige, achievement and collection addon for WoW Forever.

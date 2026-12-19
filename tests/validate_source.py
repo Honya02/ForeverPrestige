@@ -822,3 +822,15 @@ require(
     and "local locationChanged = SyncQuestLocations(profile)" in source,
     "historical unique quest IDs are backfilled into zone and continent completion without duplicate credit",
 )
+
+
+# Logo assets must be included in the shipped addon, not only in the source repository.
+workflow = Path(".github/workflows/release.yml").read_text(encoding="utf-8")
+toc = Path("ForeverPrestige_Forever.toc").read_text(encoding="utf-8")
+require(
+    Path("icon.tga").is_file()
+    and Path("icon.png").is_file()
+    and '## IconTexture: Interface\\\\AddOns\\\\ForeverPrestige\\\\icon.tga' in toc
+    and "THIRD_PARTY_NOTICES.md icon.tga icon.png dist/ForeverPrestige/" in workflow,
+    "logo assets are declared in the TOC and included in the packaged addon folder",
+)
