@@ -561,17 +561,63 @@ local function ReadRecipeCollection()
     local store = GetStore()
     if not catalog or not store then return nil end
 
-    local collectedBySkill, collectedTotal = {}, 0
-    for rawID in pairs(store.ids.recipes or {}) do
-        local recipeID = ValidID(rawID)
-        local skillLineID = recipeID and catalog.byID[recipeID]
-        if skillLineID ~= nil then
-            collectedTotal = collectedTotal + 1
-            if skillLineID > 0 then
-                collectedBySkill[skillLineID] = (collectedBySkill[skillLineID] or 0) + 1
+    local collectedBySkill, knownRecipeIDs = {}, {}
+    local tradeskill = C_TradeSkillUI
+    if type(tradeskill) == "table"
+        and type(tradeskill.GetAllProfessionTradeSkillLines) == "function"
+        and type(tradeskill.GetProfessionInfoBySkillLineID) == "function"
+        and type(tradeskill.GetProfessionSpells) == "function" then
+        local ok, skillLines = pcall(tradeskill.GetAllProfessionTradeSkillLines)
+        if ok and type(skillLines) == "table" then
+            for _, rawSkillLineID in ipairs(skillLines) do
+                local skillLineID = ValidID(rawSkillLineID)
+                if skillLineID then
+                    local infoOK, info = pcall(tradeskill.GetProfessionInfoBySkillLineID, skillLineID)
+                    local professionID = infoOK and type(info) == "table"
+                        and ValidID(info.professionID) or nil
+                    if professionID then
+                        local spellsOK, recipeIDs =
+                            pcall(tradeskill.GetProfessionSpells, professionID, skillLineID)
+                        if spellsOK and type(recipeIDs) == "table" then
+                            for _, rawRecipeID in ipairs(recipeIDs) do
+                                local recipeID = ValidID(rawRecipeID)
+                                local recipeSkillLine = recipeID and catalog.byID[recipeID]
+                                if recipeSkillLine ~= nil then
+                                    knownRecipeIDs[recipeID] = true
+                                    local groupSkillLine = recipeSkillLine > 0
+                                        and recipeSkillLine or skillLineID
+                                    if catalog.maximumBySkill[groupSkillLine] then
+                                        collectedBySkill[groupSkillLine] =
+                                            (collectedBySkill[groupSkillLine] or 0) + 1
+                                    end
+                                    API.RecordID("recipes", recipeID, {
+                                        profession = professionID,
+                                        skillLine = skillLineID,
+                                    })
+                                end
+                            end
+                        end
+                    end
+                end
+            end
+        end
+    else
+        -- Compatibility fallback: use the persistent registry only when the native
+        -- profession recipe APIs are unavailable on this client build.
+        for rawID in pairs(store.ids.recipes or {}) do
+            local recipeID = ValidID(rawID)
+            if recipeID and catalog.byID[recipeID] ~= nil then
+                knownRecipeIDs[recipeID] = true
+                local skillLineID = catalog.byID[recipeID]
+                if skillLineID > 0 and catalog.maximumBySkill[skillLineID] then
+                    collectedBySkill[skillLineID] = (collectedBySkill[skillLineID] or 0) + 1
+                end
             end
         end
     end
+
+    local collectedTotal = 0
+    for _ in pairs(knownRecipeIDs) do collectedTotal = collectedTotal + 1 end
 
     local names = {}
     for skillLineID in pairs(catalog.maximumBySkill) do
