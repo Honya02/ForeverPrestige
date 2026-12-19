@@ -5531,7 +5531,7 @@ local function BuildAchievementsPage(page)
     local SUB_ORDER = {
         Questing = { "Quest Types", "Repeatable Quests", "Eastern Kingdoms", "Kalimdor" },
         Combat = { "Creatures", "Elites", "Rares", "Bosses" },
-        Collection = { "Head", "Shoulders", "Chest", "Wrists", "Hands", "Waist", "Legs", "Feet", "Back", "Wands", "One-Handed Axes", "One-Handed Swords", "One-Handed Maces", "Daggers", "Fist Weapons", "Shields", "Off-hand Items", "Two-Handed Axes", "Two-Handed Swords", "Two-Handed Maces", "Staves", "Polearms", "Bows", "Guns", "Crossbows", "Warglaives", "Paired Weapons", "Overall" },
+        Collection = { "Head", "Shoulders", "Chest", "Wrists", "Hands", "Waist", "Legs", "Feet", "Back", "Wands", "One-Handed Axes", "One-Handed Swords", "One-Handed Maces", "Daggers", "Fist Weapons", "Shields", "Off-hand Items", "Two-Handed Axes", "Two-Handed Swords", "Two-Handed Maces", "Staves", "Polearms", "Bows", "Guns", "Crossbows", "Warglaives", "Paired Weapons", "Mounts", "Battle Pets", "Recipes", "Professions", "Reputation", "Overall" },
     }
     local QUEST_TYPE_STATS = {
         questProfession = true, questDungeon = true, questRaid = true, questGroup = true,
@@ -5601,7 +5601,8 @@ local function BuildAchievementsPage(page)
             end
         elseif category == "Collection" then
             if a.transmogSlot then return TRANSMOG_SUBCATEGORIES[a.transmogSlot] end
-            if a.transmogOverall then return "Overall" end
+            if a.collectionGroup then return a.collectionGroup end
+            if a.transmogOverall or a.collectionOverall then return "Overall" end
         end
         return nil
     end
