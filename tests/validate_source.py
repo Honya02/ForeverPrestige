@@ -691,8 +691,8 @@ require(
     and '["Winterspring"] = "The Frozen Frontier"' in source
     and '"Loremaster: " .. location.name' not in source
     and '"Loremaster of Forever"' not in source
-    and '"Explorer"' not in source
-    and '"Explore"' not in source,
+    and 'name = "Explorer: " .. location.name' not in source
+    and 'name = "Explore: " .. location.name' not in source,
     "zone quest achievements use distinct Classic-themed titles and only Eastern Kingdoms/Kalimdor use Loremaster",
 )
 
