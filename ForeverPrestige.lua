@@ -2673,7 +2673,10 @@ local function BuildQuestLocationCatalog(profile)
                 }
             end
         end
-        SyncQuestLocations(profile)
+        local historicalLocationsChanged = SyncQuestLocations(profile)
+        if historicalLocationsChanged then
+            CheckAchievements(profile)
+        end
     end
     return next(QUEST_LOCATION_BY_ID) ~= nil
 end
