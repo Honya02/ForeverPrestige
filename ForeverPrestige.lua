@@ -6599,6 +6599,20 @@ local function InstallPrestigeTooltipSharing()
                 Print("Tooltip sharing unavailable: " .. tostring(hookError))
             end
         end
+
+        -- Some Blizzard unit-frame handlers finish populating the tooltip
+        -- through this script after SetUnit has returned. Hook it as a second,
+        -- guarded path so the player's own unit frame receives the same line.
+        if type(GameTooltip.HookScript) == "function" then
+            local scriptHookOK, scriptHookError = pcall(function()
+                GameTooltip:HookScript("OnTooltipSetUnit", function(tooltip)
+                    QueuePrestigeTooltipUpdate(tooltip)
+                end)
+            end)
+            if not scriptHookOK then
+                Print("Tooltip script hook unavailable: " .. tostring(scriptHookError))
+            end
+        end
     end
 end
 
