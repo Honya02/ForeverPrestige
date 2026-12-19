@@ -664,10 +664,10 @@ local function AddExtendedCollectionAchievements(achievementList, snapshot)
 
     if snapshot.pets then
         AddMilestones(
-            "COLLECTION_BATTLE_PETS_", "Battle Pet Collector",
+            "COLLECTION_PETS_", "Pet Collector",
             "Collect unique obtainable pet species and vanity companions",
-            "collectionBattlePets", snapshot.pets.maximum,
-            "Interface\\Icons\\INV_Box_PetCarrier_01", "Battle Pets"
+            "collectionPets", snapshot.pets.maximum,
+            "Interface\\Icons\\INV_Box_PetCarrier_01", "Pets"
         )
     end
 
@@ -752,7 +752,7 @@ function API.RefreshCollectionAchievements()
     local stats = type(ForeverPrestigeDB) == "table" and ForeverPrestigeDB.stats
     if stats then
         if snapshot.mounts then stats.collectionMounts = snapshot.mounts.collected end
-        if snapshot.pets then stats.collectionBattlePets = snapshot.pets.collected end
+        if snapshot.pets then stats.collectionPets = snapshot.pets.collected end
         if snapshot.recipes then
             stats.collectionRecipesTotal = snapshot.recipes.collected
             for skillLineID in pairs(snapshot.recipes.maximumBySkill) do
@@ -803,8 +803,9 @@ function API.AttachAchievements(achievementList)
     if type(achievementList) ~= "table" then return 0 end
     API._collectionAchievementList = achievementList
     API._transmogAchievementList = achievementList
+    local before = #achievementList
     API.RefreshCollectionAchievements()
-    return #achievementList
+    return #achievementList - before
 end
 
 function API.RefreshTransmogCollection()
