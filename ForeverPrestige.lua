@@ -2443,6 +2443,7 @@ end
 local QUEST_LOCATION_BY_ID = {}
 local QUEST_LOCATION_CATALOG = {}
 local QUEST_CONTINENT_CATALOG = {}
+local SyncQuestLocations
 
 local function HasQuestMaskBit(mask, bitValue)
     mask = tonumber(mask) or 0
@@ -2535,7 +2536,8 @@ local function BuildQuestLocationCatalog(profile)
     end
 
     local raceMask = db.enums and db.enums.raceMaskById
-        and raceID and tonumber(db.enums.raceMaskById[raceID])
+        and raceID and tonumber(db.enums.raceMaskById[raceID]
+            or db.enums.raceMaskById[tostring(raceID)])
     local classMask = classID and classID > 0 and (2 ^ (classID - 1)) or nil
     local mapLookup = db.maps and db.maps.areaToUiMap
 
@@ -2546,7 +2548,15 @@ local function BuildQuestLocationCatalog(profile)
             if type(quest) == "table" and quest.hidden ~= true then
                 local areaID = tonumber(quest.zoneOrSort)
                 local flags = tonumber(quest.flags) or 0
-                local repeatable = math.floor(flags / 1) % 2 >= 1
+                local specialFlags = tonumber(quest.specialFlags) or 0
+                local repeatable = HasQuestMaskBit(flags, 1)
+                    or HasQuestMaskBit(specialFlags, 1)
+                if not repeatable and type(C_QuestLog) == "table"
+                    and type(C_QuestLog.IsRepeatableQuest) == "function" then
+                    local repeatableOK, clientRepeatable =
+                        pcall(C_QuestLog.IsRepeatableQuest, questID)
+                    repeatable = repeatableOK and clientRepeatable == true
+                end
                 local raceOK = true
                 local classOK = true
                 local requiredRaces = tonumber(quest.races) or 0
@@ -2560,7 +2570,9 @@ local function BuildQuestLocationCatalog(profile)
 
                 if areaID and areaID > 0 and not repeatable and raceOK and classOK then
                     local zone = GetQuestDatabaseRecord(db, "zones", areaID)
-                    local mapID = mapLookup and tonumber(mapLookup[areaID])
+                    local mapID = mapLookup and tonumber(
+                        mapLookup[areaID] or mapLookup[tostring(areaID)]
+                    )
                     if not mapID and type(zone) == "table" then
                         mapID = tonumber(zone.uiMapId)
                     end
@@ -2690,7 +2702,7 @@ local function TrackQuestLocation(profile, questID)
     return true
 end
 
-function SyncQuestLocations(profile)
+SyncQuestLocations = function(profile)
     if not profile or type(profile.completedQuestIDs) ~= "table" then return false end
     local changed = false
     for questKey in pairs(profile.completedQuestIDs) do
