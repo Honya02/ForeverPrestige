@@ -2642,20 +2642,19 @@ local function BuildQuestLocationCatalog(profile)
                         local zoneName = mapInfo and mapInfo.name
                             or (type(zone) == "table" and zone.name)
                             or ("Zone " .. tostring(areaID))
-                        location = {
-                            key = locationKey,
-                            name = zoneName,
-                            mapID = mapID,
-                            areaID = areaID,
-                            total = 0,
-                        }
                         local continentKey, continentName =
                             ResolveQuestContinent(db, mapID, areaID)
                         if IsClassicQuestContinent(continentName) then
-                            location.continentKey = continentKey
-                            location.continentName = continentName
+                            location = {
+                                key = locationKey,
+                                name = zoneName,
+                                mapID = mapID,
+                                areaID = areaID,
+                                continentKey = continentKey,
+                                continentName = continentName,
+                                total = 0,
+                            }
                             QUEST_LOCATION_CATALOG[locationKey] = location
-                        if continentKey then
                             local continent = QUEST_CONTINENT_CATALOG[continentKey]
                             if not continent then
                                 continent = {
@@ -2665,16 +2664,13 @@ local function BuildQuestLocationCatalog(profile)
                                 }
                                 QUEST_CONTINENT_CATALOG[continentKey] = continent
                             end
-                            end
                         end
-                        if location then
-                            location.total = location.total + 1
-                            QUEST_LOCATION_BY_ID[questID] = locationKey
-                            if location.continentKey then
-                                local continent = QUEST_CONTINENT_CATALOG[location.continentKey]
-                                if continent then continent.total = continent.total + 1 end
-                            end
-                        end
+                    end
+                    if location then
+                        location.total = location.total + 1
+                        QUEST_LOCATION_BY_ID[questID] = locationKey
+                        local continent = QUEST_CONTINENT_CATALOG[location.continentKey]
+                        if continent then continent.total = continent.total + 1 end
                     end
                 end
             end
