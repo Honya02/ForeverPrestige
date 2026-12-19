@@ -834,3 +834,16 @@ require(
     and "THIRD_PARTY_NOTICES.md icon.tga icon.png dist/ForeverPrestige/" in workflow,
     "logo assets are declared in the TOC and included in the packaged addon folder",
 )
+
+
+# The in-window logo must sit in the header, and the TGA must use the broadly supported uncompressed format.
+icon_header = Path("icon.tga").read_bytes()[:18]
+require(
+    'logo:SetPoint("TOPLEFT", frame, "TOPLEFT", 13, -11)' in source
+    and len(icon_header) == 18
+    and icon_header[2] == 2
+    and int.from_bytes(icon_header[12:14], "little") == 128
+    and int.from_bytes(icon_header[14:16], "little") == 128
+    and icon_header[16] == 24,
+    "addon logo uses a visible header anchor and an uncompressed 128x128 TGA texture",
+)

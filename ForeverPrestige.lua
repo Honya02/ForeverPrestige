@@ -6148,7 +6148,7 @@ local function BuildWindow()
     local logo = frame:CreateTexture(nil, "ARTWORK")
     logo:SetTexture("Interface\\AddOns\\ForeverPrestige\\icon.tga")
     logo:SetSize(22, 22)
-    logo:SetPoint("LEFT", frame, "LEFT", 13, -1)
+    logo:SetPoint("TOPLEFT", frame, "TOPLEFT", 13, -11)
 
     local title = Text(frame, 16, T.accent, "LEFT")
     title:SetPoint("TOPLEFT", frame, "TOPLEFT", 42, -14)
