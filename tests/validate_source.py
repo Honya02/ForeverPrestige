@@ -722,14 +722,14 @@ require(
 require(
     "Collection =" in source
     and 'local MAIN_ORDER = { "Questing", "Combat", "Exploration", "Dungeons & Raids", "Prestige", "Legacy", "Collection" }' in source
-    and 'Collection = { "Head", "Shoulders", "Chest", "Wrists", "Hands", "Waist", "Legs", "Feet", "Back", "Overall" }' in source
+    and 'Collection = { "Head", "Shoulders", "Chest", "Wrists", "Hands", "Waist", "Legs", "Feet", "Back", "Wands", "One-Handed Axes", "One-Handed Swords", "One-Handed Maces", "Daggers", "Fist Weapons", "Shields", "Off-hand Items", "Two-Handed Axes", "Two-Handed Swords", "Two-Handed Maces", "Staves", "Polearms", "Bows", "Guns", "Crossbows", "Warglaives", "Paired Weapons", "Overall" }' in source
     and "local TRANSMOG_SUBCATEGORIES = {" in source
     and "if a.transmogSlot then return TRANSMOG_SUBCATEGORIES[a.transmogSlot] end" in source
-    and "if a.transmogOverall then return \"Overall\" end" in source,
+    and "if a.transmogOverall then return \"Overall\" end" in source
     and "Wands" in source
     and "One-Handed Axes" in source
     and "Off-hand Items" in source
-    and "Paired Weapons" in source
+    and "Paired Weapons" in source,
     "Collection shows separate armor, weapon, off-hand and overall wardrobe categories",
 )
 
