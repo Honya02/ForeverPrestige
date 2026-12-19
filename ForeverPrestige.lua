@@ -83,7 +83,7 @@ local ACHIEVEMENTS = {
     },
     {
         id = "QUEST_3500",
-        icon = "Interface\\Icons\\Achievement_Quests_Completed_08",
+        icon = "Interface\\Icons\\INV_Misc_Book_11",
         category = "Questing",
         name = "Quest Champion",
         description = "Complete 3,500 unique quests.",
@@ -105,7 +105,7 @@ local ACHIEVEMENTS = {
     },
     {
         id = "QUEST_6000",
-        icon = "Interface\\Icons\\Achievement_Quests_Completed_07",
+        icon = "Interface\\Icons\\INV_Misc_Book_07",
         category = "Questing",
         name = "The Eternal Questmaster",
         description = "Complete 6,000 unique quests.",
@@ -134,7 +134,7 @@ local ACHIEVEMENTS = {
     },
     {
         id = "QUEST_DUNGEON_10",
-        icon = "Interface\\Icons\\Achievement_Dungeon_ClassicDungeonMaster",
+        icon = "Interface\\Icons\\INV_Misc_Key_03",
         category = "Questing",
         name = "Dungeon Delver 10",
         description = "Complete 10 unique dungeon quests in WoW Forever.",
@@ -145,7 +145,7 @@ local ACHIEVEMENTS = {
     },
     {
         id = "QUEST_RAID_5",
-        icon = "Interface\\Icons\\Achievement_Boss_Ragnaros",
+        icon = "Interface\\Icons\\INV_Misc_MonsterScales_15",
         category = "Questing",
         name = "Raid Campaigner 5",
         description = "Complete 5 unique raid quests in WoW Forever.",
@@ -156,7 +156,7 @@ local ACHIEVEMENTS = {
     },
     {
         id = "QUEST_GROUP_10",
-        icon = "Interface\\Icons\\Achievement_GuildPerk_EverybodysFriend",
+        icon = "Interface\\Icons\\Ability_Warrior_BattleShout",
         category = "Questing",
         name = "Strength in Numbers 10",
         description = "Complete 10 unique group quests in WoW Forever.",
@@ -167,7 +167,7 @@ local ACHIEVEMENTS = {
     },
     {
         id = "QUEST_PVP_10",
-        icon = "Interface\\Icons\\Achievement_PVP_A_01",
+        icon = "Interface\\Icons\\Ability_Rogue_Ambush",
         category = "Questing",
         name = "Call to Arms 10",
         description = "Complete 10 unique PvP quests in WoW Forever.",
@@ -178,7 +178,7 @@ local ACHIEVEMENTS = {
     },
     {
         id = "QUEST_HEROIC_5",
-        icon = "Interface\\Icons\\Achievement_Dungeon_Heroic",
+        icon = "Interface\\Icons\\INV_Misc_Key_03",
         category = "Questing",
         name = "Heroic Undertakings 5",
         description = "Complete 5 unique heroic quests in WoW Forever.",
@@ -189,7 +189,7 @@ local ACHIEVEMENTS = {
     },
     {
         id = "QUEST_LEGENDARY_1",
-        icon = "Interface\\Icons\\Achievement_Quests_Completed_08",
+        icon = "Interface\\Icons\\INV_Misc_Gem_Diamond_01",
         category = "Questing",
         name = "Legendary Deeds 1",
         description = "Complete 1 unique legendary quests in WoW Forever.",
@@ -246,7 +246,7 @@ local ACHIEVEMENTS = {
     },
     {
         id = "QUEST_REPEATABLE_TURNINS_10",
-        icon = "Interface\\Icons\\Achievement_Quests_Completed_08",
+        icon = "Interface\\Icons\\INV_Misc_Note_01",
         category = "Questing",
         name = "Back Again",
         description = "Turn in repeatable quests 10 times.",
@@ -257,7 +257,7 @@ local ACHIEVEMENTS = {
     },
     {
         id = "QUEST_REPEATABLE_TURNINS_25",
-        icon = "Interface\\Icons\\Achievement_Quests_Completed_07",
+        icon = "Interface\\Icons\\INV_Scroll_02",
         category = "Questing",
         name = "A Regular Customer",
         description = "Turn in repeatable quests 25 times.",
@@ -290,7 +290,7 @@ local ACHIEVEMENTS = {
     },
     {
         id = "QUEST_REPEATABLE_TURNINS_250",
-        icon = "Interface\\Icons\\Achievement_Quests_Completed_08",
+        icon = "Interface\\Icons\\INV_Misc_Book_09",
         category = "Questing",
         name = "Never Miss a Reset",
         description = "Turn in repeatable quests 250 times.",
@@ -301,7 +301,7 @@ local ACHIEVEMENTS = {
     },
     {
         id = "QUEST_REPEATABLE_TURNINS_500",
-        icon = "Interface\\Icons\\Achievement_Quests_Completed_07",
+        icon = "Interface\\Icons\\INV_Misc_Book_11",
         category = "Questing",
         name = "Endless Errands",
         description = "Turn in repeatable quests 500 times.",
@@ -314,7 +314,7 @@ local ACHIEVEMENTS = {
     -- PRESTIGE
     {
         id = "PRESTIGE_1",
-        icon = "Interface\\Icons\\Achievement_Level_10",
+        icon = "Interface\\Icons\\INV_Misc_Gem_Amethyst_01",
         category = "Prestige",
         name = "The Beginning",
         description = "Reach Prestige 1.",
@@ -324,7 +324,7 @@ local ACHIEVEMENTS = {
     },
     {
         id = "PRESTIGE_10",
-        icon = "Interface\\Icons\\Achievement_Level_20",
+        icon = "Interface\\Icons\\INV_Misc_Gem_Ruby_01",
         category = "Prestige",
         name = "Rising Star",
         description = "Reach Prestige 10.",
@@ -334,7 +334,7 @@ local ACHIEVEMENTS = {
     },
     {
         id = "PRESTIGE_50",
-        icon = "Interface\\Icons\\Achievement_Level_30",
+        icon = "Interface\\Icons\\INV_Misc_Gem_Emerald_01",
         category = "Prestige",
         name = "Prestige Veteran",
         description = "Reach Prestige 50.",
@@ -344,7 +344,7 @@ local ACHIEVEMENTS = {
     },
     {
         id = "PRESTIGE_100",
-        icon = "Interface\\Icons\\Achievement_Level_40",
+        icon = "Interface\\Icons\\INV_Misc_Gem_Sapphire_01",
         category = "Prestige",
         name = "Prestige Champion",
         description = "Reach Prestige 100.",
@@ -354,7 +354,7 @@ local ACHIEVEMENTS = {
     },
     {
         id = "PRESTIGE_250",
-        icon = "Interface\\Icons\\Achievement_Level_50",
+        icon = "Interface\\Icons\\INV_Misc_Gem_Diamond_01",
         category = "Prestige",
         name = "Prestige Elite",
         description = "Reach Prestige 250.",
@@ -364,7 +364,7 @@ local ACHIEVEMENTS = {
     },
     {
         id = "PRESTIGE_500",
-        icon = "Interface\\Icons\\Achievement_Level_50",
+        icon = "Interface\\Icons\\INV_Misc_Gem_Diamond_01",
         category = "Prestige",
         name = "Prestige Master",
         description = "Reach Prestige 500.",
@@ -374,7 +374,7 @@ local ACHIEVEMENTS = {
     },
     {
         id = "PRESTIGE_750",
-        icon = "Interface\\Icons\\Achievement_Level_60",
+        icon = "Interface\\Icons\\INV_Misc_Gem_Crystal_01",
         category = "Prestige",
         name = "Prestige Grandmaster",
         description = "Reach Prestige 750.",
@@ -384,7 +384,7 @@ local ACHIEVEMENTS = {
     },
     {
         id = "PRESTIGE_1000",
-        icon = "Interface\\Icons\\Achievement_Level_60",
+        icon = "Interface\\Icons\\INV_Misc_Gem_Diamond_01",
         category = "Prestige",
         name = "Prestige Legend",
         description = "Reach Prestige 1,000.",
@@ -394,7 +394,7 @@ local ACHIEVEMENTS = {
     },
     {
         id = "PRESTIGE_1250",
-        icon = "Interface\\Icons\\Achievement_Level_70",
+        icon = "Interface\\Icons\\INV_Misc_Gem_Amethyst_01",
         category = "Prestige",
         name = "Prestige Mythic",
         description = "Reach Prestige 1,250.",
@@ -404,7 +404,7 @@ local ACHIEVEMENTS = {
     },
     {
         id = "PRESTIGE_1500",
-        icon = "Interface\\Icons\\Achievement_Leader",
+        icon = "Interface\\Icons\\INV_Misc_Gem_Ruby_01",
         category = "Prestige",
         name = "Prestige Ascendant",
         description = "Reach Prestige 1,500.",
@@ -414,7 +414,7 @@ local ACHIEVEMENTS = {
     },
     {
         id = "PRESTIGE_2500",
-        icon = "Interface\\Icons\\Achievement_Level_70",
+        icon = "Interface\\Icons\\INV_Misc_Gem_Diamond_01",
         category = "Prestige",
         name = "Eternal",
         description = "Reach Prestige 2,500.",
@@ -424,7 +424,7 @@ local ACHIEVEMENTS = {
     },
     {
         id = "PRESTIGE_5000",
-        icon = "Interface\\Icons\\Achievement_Leader",
+        icon = "Interface\\Icons\\INV_Misc_Gem_Diamond_01",
         category = "Prestige",
         name = "Beyond Eternity",
         description = "Reach Prestige 5,000.",
@@ -522,7 +522,7 @@ local ACHIEVEMENTS = {
     },
     {
         id = "ELITEKILLS_25",
-        icon = "Interface\\Icons\\Achievement_Boss_Archimonde",
+        icon = "Interface\\Icons\\INV_Misc_MonsterScales_15",
         category = "Combat",
         name = "Elite Hunter 25",
         description = "Defeat 25 elite hunter targets.",
@@ -621,7 +621,7 @@ local ACHIEVEMENTS = {
     },
     {
         id = "WORLDBOSSKILLS_1",
-        icon = "Interface\\Icons\\Achievement_Boss_Ragnaros",
+        icon = "Interface\\Icons\\INV_Misc_MonsterScales_16",
         category = "Combat",
         name = "Boss Slayer 1",
         description = "Defeat 1 boss slayer targets.",
@@ -632,7 +632,7 @@ local ACHIEVEMENTS = {
     },
     {
         id = "WORLDBOSSKILLS_10",
-        icon = "Interface\\Icons\\Achievement_Boss_Onyxia",
+        icon = "Interface\\Icons\\INV_Misc_MonsterScales_17",
         category = "Combat",
         name = "Boss Slayer 10",
         description = "Defeat 10 boss slayer targets.",
@@ -643,7 +643,7 @@ local ACHIEVEMENTS = {
     },
     {
         id = "WORLDBOSSKILLS_25",
-        icon = "Interface\\Icons\\Achievement_Boss_Nefarian",
+        icon = "Interface\\Icons\\INV_Misc_MonsterScales_18",
         category = "Combat",
         name = "Boss Slayer 25",
         description = "Defeat 25 boss slayer targets.",
@@ -654,7 +654,7 @@ local ACHIEVEMENTS = {
     },
     {
         id = "WORLDBOSSKILLS_50",
-        icon = "Interface\\Icons\\Achievement_Boss_KelThuzad",
+        icon = "Interface\\Icons\\INV_Misc_MonsterScales_14",
         category = "Combat",
         name = "Boss Slayer 50",
         description = "Defeat 50 boss slayer targets.",
@@ -665,7 +665,7 @@ local ACHIEVEMENTS = {
     },
     {
         id = "ZONES_5",
-        icon = "Interface\\Icons\\Achievement_ExploreEasternKingdoms",
+        icon = "Interface\\Icons\\INV_Misc_Map_01",
         category = "Exploration",
         name = "Wanderer 5",
         description = "Visit 5 different zones.",
@@ -676,7 +676,7 @@ local ACHIEVEMENTS = {
     },
     {
         id = "ZONES_10",
-        icon = "Interface\\Icons\\Achievement_ExploreKalimdor",
+        icon = "Interface\\Icons\\INV_Misc_Map_01",
         category = "Exploration",
         name = "Wanderer 10",
         description = "Visit 10 different zones.",
@@ -711,7 +711,7 @@ local ACHIEVEMENTS = {
     },
     {
         id = "ZONES_100",
-        icon = "Interface\\Icons\\Achievement_Explorer",
+        icon = "Interface\\Icons\\INV_Misc_Map_01",
         category = "Exploration",
         name = "Wanderer 100",
         description = "Visit 100 different zones.",
@@ -722,7 +722,7 @@ local ACHIEVEMENTS = {
     },
     {
         id = "LEGACY_1",
-        icon = "Interface\\Icons\\Achievement_General",
+        icon = "Interface\\Icons\\INV_Misc_Book_09",
         category = "Legacy",
         name = "Legacy 1",
         description = "Have 1 native WoW Forever achievements completed.",
@@ -733,7 +733,7 @@ local ACHIEVEMENTS = {
     },
     {
         id = "LEGACY_10",
-        icon = "Interface\\Icons\\Achievement_Arena_2v2_7",
+        icon = "Interface\\Icons\\INV_Misc_Key_03",
         category = "Legacy",
         name = "Legacy 10",
         description = "Have 10 native WoW Forever achievements completed.",
@@ -744,7 +744,7 @@ local ACHIEVEMENTS = {
     },
     {
         id = "LEGACY_25",
-        icon = "Interface\\Icons\\Achievement_Arena_3v3_7",
+        icon = "Interface\\Icons\\INV_Misc_Book_11",
         category = "Legacy",
         name = "Legacy 25",
         description = "Have 25 native WoW Forever achievements completed.",
@@ -755,7 +755,7 @@ local ACHIEVEMENTS = {
     },
     {
         id = "LEGACY_50",
-        icon = "Interface\\Icons\\Achievement_PVP_A_16",
+        icon = "Interface\\Icons\\INV_Misc_Book_07",
         category = "Legacy",
         name = "Legacy 50",
         description = "Have 50 native WoW Forever achievements completed.",
@@ -766,7 +766,7 @@ local ACHIEVEMENTS = {
     },
     {
         id = "LEGACY_100",
-        icon = "Interface\\Icons\\Achievement_PVP_H_16",
+        icon = "Interface\\Icons\\INV_Misc_Book_09",
         category = "Legacy",
         name = "Legacy 100",
         description = "Have 100 native WoW Forever achievements completed.",
@@ -777,7 +777,7 @@ local ACHIEVEMENTS = {
     },
     {
         id = "LEGACY_250",
-        icon = "Interface\\Icons\\Achievement_Leader",
+        icon = "Interface\\Icons\\INV_Misc_Gem_Diamond_01",
         category = "Legacy",
         name = "Legacy 250",
         description = "Have 250 native WoW Forever achievements completed.",
@@ -788,7 +788,7 @@ local ACHIEVEMENTS = {
     },
     {
         id = "LEGACY_500",
-        icon = "Interface\\Icons\\Achievement_Gladiator_01",
+        icon = "Interface\\Icons\\INV_Misc_Gem_Amethyst_01",
         category = "Legacy",
         name = "Legacy 500",
         description = "Have 500 native WoW Forever achievements completed.",
@@ -799,7 +799,7 @@ local ACHIEVEMENTS = {
     },
     {
         id = "LEGACY_DUNGEONS_1",
-        icon = "Interface\\Icons\\Achievement_Dungeon",
+        icon = "Interface\\Icons\\INV_Misc_Key_03",
         category = "Dungeons & Raids",
         name = "First Spelunker Step",
         description = "Complete your first native Legacy dungeon challenge objective.",
@@ -810,7 +810,7 @@ local ACHIEVEMENTS = {
     },
     {
         id = "LEGACY_DUNGEONS_5",
-        icon = "Interface\\Icons\\Achievement_Dungeon_ClassicDungeonMaster",
+        icon = "Interface\\Icons\\INV_Misc_Key_03",
         category = "Dungeons & Raids",
         name = "Dungeon Delver",
         description = "Complete 5 native Legacy dungeon challenge objectives.",
@@ -821,7 +821,7 @@ local ACHIEVEMENTS = {
     },
     {
         id = "LEGACY_DUNGEONS_10",
-        icon = "Interface\\Icons\\Achievement_Dungeon_ClassicRaider",
+        icon = "Interface\\Icons\\INV_Misc_Key_03",
         category = "Dungeons & Raids",
         name = "Seasoned Delver",
         description = "Complete 10 native Legacy dungeon challenge objectives.",
@@ -832,7 +832,7 @@ local ACHIEVEMENTS = {
     },
     {
         id = "LEGACY_DUNGEONS_20",
-        icon = "Interface\\Icons\\Achievement_Dungeon_OutlandDungeonMaster",
+        icon = "Interface\\Icons\\INV_Misc_Key_03",
         category = "Dungeons & Raids",
         name = "Veteran Delver",
         description = "Complete 20 native Legacy dungeon challenge objectives.",
@@ -843,7 +843,7 @@ local ACHIEVEMENTS = {
     },
     {
         id = "LEGACY_DUNGEONS_30",
-        icon = "Interface\\Icons\\Achievement_Dungeon_NorthrendDungeonMaster",
+        icon = "Interface\\Icons\\INV_Misc_Key_03",
         category = "Dungeons & Raids",
         name = "Master Delver",
         description = "Complete 30 native Legacy dungeon challenge objectives.",
@@ -854,7 +854,7 @@ local ACHIEVEMENTS = {
     },
     {
         id = "LEGACY_1000",
-        icon = "Interface\\Icons\\Achievement_GuildPerk_EverybodysFriend",
+        icon = "Interface\\Icons\\INV_Misc_Book_11",
         category = "Legacy",
         name = "Legacy 1000",
         description = "Have 1000 native WoW Forever achievements completed.",
@@ -2148,7 +2148,7 @@ local function EnsureFuturePrestigeAchievements(profile)
         if not PRESTIGE_ACHIEVEMENT_IDS[id] then
             table.insert(ACHIEVEMENTS, {
                 id = id,
-                icon = "Interface\\Icons\\Achievement_Leader",
+                icon = "Interface\\Icons\\INV_Misc_Gem_Diamond_01",
                 category = "Prestige",
                 name = "Prestige " .. FormatNumber(target),
                 description = "Reach Prestige " .. FormatNumber(target) .. ".",
@@ -2331,7 +2331,7 @@ local function AddNativeAchievementByID(achievementID, forceCompleted)
     end
     if type(meta.icon) ~= "number"
         and (type(meta.icon) ~= "string" or meta.icon == "") then
-        meta.icon = "Interface\\Icons\\Achievement_General"
+        meta.icon = "Interface\\Icons\\INV_Misc_Book_09"
     end
     meta.description = type(description) == "string" and description
         or "Complete this native WoW Forever Legacy challenge."
@@ -2462,7 +2462,7 @@ local function ImportNativeLegacyAchievements(earnedAchievementID)
                         if not exists then
                             ACHIEVEMENTS[#ACHIEVEMENTS + 1] = {
                                 id = definitionID,
-                                icon = parentIcon or "Interface/Icons/Achievement_Dungeon",
+                                icon = parentIcon or "Interface\\Icons\\INV_Misc_Key_03",
                                 category = "Dungeons & Raids",
                                 name = criteriaName,
                                 description = "Complete " .. criteriaName
@@ -2858,7 +2858,7 @@ local function BuildQuestLocationCatalog(profile)
             if not exists then
                 ACHIEVEMENTS[#ACHIEVEMENTS + 1] = {
                     id = id,
-                    icon = "Interface\\Icons\\Achievement_Quests_Completed_08",
+                    icon = "Interface\\Icons\\INV_Misc_Book_09",
                     category = "Questing",
                     continent = continent.name,
                     name = "Loremaster of " .. continent.name,
