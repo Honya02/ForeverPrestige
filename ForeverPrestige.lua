@@ -1992,8 +1992,10 @@ local function SetPrestigeHUDMoveMode(widget, enabled)
         -- Keep the existing anchor (including PlayerFrame attachment) intact.
         -- StartMoving handles the drag; converting GetCenter() here caused
         -- scale-dependent offsets and sent the HUD to the screen corner.
-        widget:SetFrameStrata("FULLSCREEN_DIALOG")
-        widget:SetFrameLevel(100)
+        -- Keep the movable HUD below the settings window. Raising it to
+        -- FULLSCREEN_DIALOG made the transparent HUD frame sit above the
+        -- settings panel and intercept the Lock button's mouse click.
+        widget:SetFrameStrata("HIGH")
         widget:SetAlpha(0.9)
     else
         widget:StopMovingOrSizing()
@@ -4348,37 +4350,58 @@ local function Dropdown(parent, label, getItems, get, set)
 end
 
 local function OpenColorPicker(r, g, b, a, hasAlpha, onChange)
-    if not ColorPickerFrame then return end
-    pcall(function() ColorPickerFrame:SetFrameStrata("FULLSCREEN_DIALOG") end)
+    local picker = ColorPickerFrame
+    if not picker or type(onChange) ~= "function" then return end
+
+    -- WoW Forever 1.60.1 uses the legacy ColorPickerFrame callback contract.
+    -- SetupColorPickerAndShow is present on some client builds but its callback
+    -- behavior differs; using it here caused changes/cancel to stop responding.
     local function Apply()
-        local nr, ng, nb = ColorPickerFrame:GetColorRGB()
-        local na = a
+        if type(picker.GetColorRGB) ~= "function" then return end
+        local ok, nr, ng, nb = pcall(picker.GetColorRGB, picker)
+        if not ok or type(nr) ~= "number" or type(ng) ~= "number" or type(nb) ~= "number" then
+            return
+        end
+
+        local na = a or 1
         if hasAlpha then
-            if ColorPickerFrame.GetColorAlpha then
-                na = ColorPickerFrame:GetColorAlpha()
-            elseif OpacitySliderFrame then
-                na = 1 - OpacitySliderFrame:GetValue()
+            if type(picker.GetColorAlpha) == "function" then
+                local alphaOK, alpha = pcall(picker.GetColorAlpha, picker)
+                if alphaOK and type(alpha) == "number" then na = alpha end
+            elseif OpacitySliderFrame and type(OpacitySliderFrame.GetValue) == "function" then
+                local alphaOK, opacity = pcall(OpacitySliderFrame.GetValue, OpacitySliderFrame)
+                if alphaOK and type(opacity) == "number" then na = 1 - opacity end
             end
         end
-        onChange(nr, ng, nb, na)
+        pcall(onChange, nr, ng, nb, na)
     end
-    if ColorPickerFrame.SetupColorPickerAndShow then
-        ColorPickerFrame:SetupColorPickerAndShow({
-            r = r, g = g, b = b, opacity = a, hasOpacity = hasAlpha and true or false,
-            swatchFunc = Apply, opacityFunc = Apply,
-            cancelFunc = function() onChange(r, g, b, a) end,
-        })
-    else
-        ColorPickerFrame.hasOpacity = hasAlpha and true or false
-        ColorPickerFrame.opacity = 1 - (a or 1)
-        ColorPickerFrame.previousValues = { r, g, b, a }
-        ColorPickerFrame.func = Apply
-        ColorPickerFrame.opacityFunc = Apply
-        ColorPickerFrame.cancelFunc = function() onChange(r, g, b, a) end
-        if ColorPickerFrame.SetColorRGB then ColorPickerFrame:SetColorRGB(r, g, b) end
-        ColorPickerFrame:Hide()
-        ColorPickerFrame:Show()
+
+    local function Cancel()
+        pcall(onChange, r, g, b, a or 1)
+        if type(picker.Hide) == "function" then pcall(picker.Hide, picker) end
     end
+
+    pcall(function()
+        picker:SetFrameStrata("FULLSCREEN_DIALOG")
+        -- Stay above the settings window and any transparent menu catcher.
+        if picker.SetFrameLevel and UIParent and UIParent.GetFrameLevel then
+            picker:SetFrameLevel(UIParent:GetFrameLevel() + 200)
+        end
+        picker:EnableMouse(true)
+    end)
+
+    picker.hasOpacity = hasAlpha and true or false
+    picker.opacity = 1 - (a or 1)
+    picker.previousValues = { r, g, b, a or 1 }
+    picker.func = Apply
+    picker.opacityFunc = Apply
+    picker.cancelFunc = Cancel
+
+    if type(picker.SetColorRGB) == "function" then
+        pcall(picker.SetColorRGB, picker, r, g, b)
+    end
+    if type(picker.Hide) == "function" then pcall(picker.Hide, picker) end
+    if type(picker.Show) == "function" then pcall(picker.Show, picker) end
 end
 
 local function Swatch(parent, label, get, set, hasAlpha)
