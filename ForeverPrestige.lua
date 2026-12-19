@@ -6586,13 +6586,18 @@ local function AddPrestigeLevelToTooltip(tooltip, unit)
     if not playerOK or IsSecretValue(isPlayer) or not isPlayer then return end
     local existingLine, existingText = FindPrestigeTooltipLine(tooltip)
 
-    local key = GetUnitPlayerKey(unit)
-    if not key then return end
-
+    -- Detect the local player before requiring a readable character name.
+    -- Some client builds expose restricted UnitName values even for own frames.
     local isSelf = false
     if type(UnitIsUnit) == "function" then
         local sameOK, same = pcall(UnitIsUnit, unit, "player")
         isSelf = sameOK and not IsSecretValue(same) and same == true
+    end
+
+    local key
+    if not isSelf then
+        key = GetUnitPlayerKey(unit)
+        if not key then return end
     end
 
     local line
@@ -6649,8 +6654,20 @@ local function InstallPrestigeTooltipSharing()
     if type(register) == "function" then pcall(register, PRESTIGE_COMM_PREFIX) end
     if not GameTooltip or type(GameTooltip.HookScript) ~= "function" then return end
 
-    -- The Forever client does not consistently expose OnTooltipSetUnit as a
-    -- hookable script. A throttled OnUpdate check runs only while visible.
+    -- Capture the unit directly from SetUnit. GetUnit() is not consistently
+    -- populated on Forever's unit-frame tooltips, so relying on it alone makes
+    -- the line silently disappear.
+    local function CaptureTooltipUnit(tooltip, unit)
+        if not tooltip or IsSecretValue(unit) or type(unit) ~= "string" then return end
+        tooltip.__foreverPrestigeCurrentUnit = unit
+    end
+
+    if type(hooksecurefunc) == "function" and type(GameTooltip.SetUnit) == "function" then
+        pcall(hooksecurefunc, GameTooltip, "SetUnit", CaptureTooltipUnit)
+    end
+
+    -- The tooltip may be rebuilt after SetUnit; poll only while it is visible
+    -- and re-add the line after Blizzard finishes refreshing its contents.
     local elapsed = 0
     local function EnsureCurrentUnitTooltip(tooltip, delta)
         if not tooltip or type(tooltip.IsShown) ~= "function" then return end
@@ -6663,14 +6680,13 @@ local function InstallPrestigeTooltipSharing()
             return
         end
 
-        local unit
-        if type(tooltip.GetUnit) == "function" then
+        local unit = tooltip.__foreverPrestigeCurrentUnit
+        if not unit and type(tooltip.GetUnit) == "function" then
             local unitOK, _, currentUnit = pcall(tooltip.GetUnit, tooltip)
             if unitOK and not IsSecretValue(currentUnit) and type(currentUnit) == "string" then
                 unit = currentUnit
             end
         end
-        unit = unit or tooltip.__foreverPrestigeCurrentUnit
         if not unit or IsSecretValue(unit) then return end
         tooltip.__foreverPrestigeCurrentUnit = unit
         pcall(AddPrestigeLevelToTooltip, tooltip, unit)
@@ -6678,6 +6694,11 @@ local function InstallPrestigeTooltipSharing()
 
     local hook = GameTooltip.HookScript
     local hookOK = pcall(hook, GameTooltip, "OnUpdate", EnsureCurrentUnitTooltip)
+    if type(GameTooltip.HookScript) == "function" then
+        pcall(GameTooltip.HookScript, GameTooltip, "OnHide", function(tooltip)
+            tooltip.__foreverPrestigeCurrentUnit = nil
+        end)
+    end
     if not hookOK and type(Print) == "function" then
         pcall(Print, "Prestige tooltip sharing unavailable on this client.")
     end
