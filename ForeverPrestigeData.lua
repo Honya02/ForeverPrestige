@@ -322,40 +322,7 @@ local function AddTransmogAchievements(achievementList)
     return added
 end
 
-function API.AttachAchievements(achievementList)
-    if type(achievementList) ~= "table" then return 0 end
-    API._transmogAchievementList = achievementList
 
-    local snapshot = ReadNativeTransmogCollection()
-    if not snapshot then return 0 end
-
-    ApplyNativeTransmogStats(snapshot)
-    local added = AddTransmogAchievements(achievementList)
-
-    if type(CheckAchievements) == "function" and type(ForeverPrestigeDB) == "table" then
-        pcall(CheckAchievements, ForeverPrestigeDB)
-    end
-    return added
-end
-
-function API.RefreshTransmogCollection()
-    local achievementList = API._transmogAchievementList
-    if type(achievementList) ~= "table" then return false end
-
-    local snapshot = ReadNativeTransmogCollection()
-    if not snapshot then return false end
-
-    ApplyNativeTransmogStats(snapshot)
-    AddTransmogAchievements(achievementList)
-
-    if type(CheckAchievements) == "function" and type(ForeverPrestigeDB) == "table" then
-        pcall(CheckAchievements, ForeverPrestigeDB)
-    end
-    if type(RefreshPrestigeUI) == "function" then
-        pcall(RefreshPrestigeUI)
-    end
-    return true
-end
 
 
 local PET_SPECIES_CATALOG
