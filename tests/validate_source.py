@@ -690,6 +690,7 @@ require(
     and 'GetNumCompanions, "CRITTER"' in data_source
     and "PET_JOURNAL_PET_DELETED" in data_source
     and "C_TradeSkillUI.GetProfessionSpells" in data_source
+    and "knownRecipeIDs[recipeID] = true" in data_source
     and "catalog.byID[recipeID] = skillLineID or 0" in data_source
     and "C_Reputation.GetFactionDataByIndex" in data_source
     and "COLLECTION_REPUTATION_" in data_source
