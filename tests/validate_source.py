@@ -228,6 +228,27 @@ require(
     and move_toggle_fn.count("CreatePrestigeHUD()") == 1,
     "Move/Lock never rebuilds an existing HUD widget and overwrite its live dragged position",
 )
+move_mode_fn = source.split("local function SetPrestigeHUDMoveMode", 1)[1].split(
+    "local function SavePrestigeHUDPosition", 1
+)[0]
+require(
+    'widget:SetFrameStrata("HIGH")' in move_mode_fn
+    and 'widget:SetFrameStrata("FULLSCREEN_DIALOG")' not in move_mode_fn
+    and "widget:SetFrameLevel(100)" not in move_mode_fn,
+    "Movable HUD stays below the settings dialog so its Lock button remains clickable",
+)
+color_picker_fn = source.split("local function OpenColorPicker", 1)[1].split(
+    "local function Swatch", 1
+)[0]
+require(
+    "picker.func = Apply" in color_picker_fn
+    and "picker.opacityFunc = Apply" in color_picker_fn
+    and "picker.cancelFunc = Cancel" in color_picker_fn
+    and "picker:Show()" in color_picker_fn
+    and "picker:Hide()" in color_picker_fn
+    and "SetupColorPickerAndShow" not in color_picker_fn,
+    "WoW Forever color picker uses working legacy apply and explicit cancel callbacks",
+)
 
 
 
