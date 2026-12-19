@@ -926,3 +926,37 @@ require(
     "profile.achievements = type(profile.achievements) == \"table\"" in source,
     "achievement checking tolerates profiles without initialized achievement tables",
 )
+
+
+profile_init = source.split("local function InitializeProfile", 1)[1].split(
+    "local function InitializeDatabase", 1
+)[0]
+require(
+    'type(profile.achievements) == "table"' in profile_init
+    and 'type(profile.stats) == "table"' in profile_init
+    and 'type(profile.settings) == "table"' in profile_init
+    and 'type(profile.history) == "table"' in profile_init,
+    "profile migration repairs missing or malformed nested SavedVariables tables",
+)
+require(
+    "type(ForeverPrestigeAccountDB.achievementClaims) == \"table\"" in source
+    and "type(ForeverPrestigeAccountDB.legacyAchievementIDs) == \"table\"" in source,
+    "achievement checking initializes account-wide nested SavedVariables safely",
+)
+tooltip_block = source.split("local function HasPrestigeTooltipLine", 1)[1].split(
+    "local eventFrame = CreateFrame", 1
+)[0]
+require(
+    'GameTooltip:HookScript("OnTooltipSetUnit"' not in tooltip_block
+    and 'pcall(hook, GameTooltip, "OnUpdate", EnsureCurrentUnitTooltip)' in tooltip_block
+    and "elapsed < 0.12" in tooltip_block
+    and "pcall(UnitExists, unit)" in tooltip_block
+    and "pcall(UnitIsPlayer, unit)" in tooltip_block,
+    "tooltip sharing uses a throttled supported hook and guards restricted unit values",
+)
+require(
+    "IsSecretValue(message)" in data_source
+    and "IsSecretValue(id)" in data_source
+    and "IsSecretValue(v)" in data_source,
+    "data ingestion rejects restricted item links, IDs and metadata values",
+)
