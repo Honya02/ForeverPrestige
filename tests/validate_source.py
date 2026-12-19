@@ -830,7 +830,7 @@ toc = Path("ForeverPrestige_Forever.toc").read_text(encoding="utf-8")
 require(
     Path("icon.tga").is_file()
     and Path("icon.png").is_file()
-    and '## IconTexture: Interface\\\\AddOns\\\\ForeverPrestige\\\\icon.tga' in toc
+    and '## IconTexture: Interface\\AddOns\\ForeverPrestige\\icon.tga' in toc
     and "THIRD_PARTY_NOTICES.md icon.tga icon.png dist/ForeverPrestige/" in workflow,
     "logo assets are declared in the TOC and included in the packaged addon folder",
 )
