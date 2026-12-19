@@ -391,8 +391,12 @@ local function ReadNativeMountCollection()
     return { collected = collected, maximum = maximum }
 end
 
+local PET_SPECIES_CATALOG_BUILDING = false
+
 local function BuildPetSpeciesCatalog()
     if PET_SPECIES_CATALOG_READY then return PET_SPECIES_CATALOG end
+    if PET_SPECIES_CATALOG_BUILDING then return nil end
+
     local journal = C_PetJournal
     if type(journal) ~= "table"
         or type(journal.GetPetInfoTableBySpeciesID) ~= "function"
@@ -401,20 +405,51 @@ local function BuildPetSpeciesCatalog()
         return nil
     end
 
-    local catalog = {}
+    local candidates = {}
     for rawID in pairs(NorgannonDB.npcs) do
         local speciesID = ValidID(rawID)
-        if speciesID then
+        if speciesID then candidates[#candidates + 1] = speciesID end
+    end
+    table.sort(candidates)
+
+    local catalog = {}
+    local index = 1
+    PET_SPECIES_CATALOG_BUILDING = true
+
+    local function ProcessBatch()
+        local last = math.min(index + 299, #candidates)
+        for candidateIndex = index, last do
+            local speciesID = candidates[candidateIndex]
             local ok, info = pcall(journal.GetPetInfoTableBySpeciesID, speciesID)
             if ok and type(info) == "table" and info.obtainable == true then
                 catalog[speciesID] = true
             end
         end
+        index = last + 1
+
+        if index <= #candidates then
+            if C_Timer and type(C_Timer.After) == "function" then
+                C_Timer.After(0, ProcessBatch)
+            else
+                while index <= #candidates do ProcessBatch() end
+            end
+            return
+        end
+
+        PET_SPECIES_CATALOG = catalog
+        PET_SPECIES_CATALOG_READY = true
+        PET_SPECIES_CATALOG_BUILDING = false
+        if type(API.RefreshCollectionAchievements) == "function" then
+            API.RefreshCollectionAchievements()
+        end
     end
 
-    PET_SPECIES_CATALOG = catalog
-    PET_SPECIES_CATALOG_READY = true
-    return catalog
+    if C_Timer and type(C_Timer.After) == "function" then
+        C_Timer.After(0, ProcessBatch)
+    else
+        ProcessBatch()
+    end
+    return nil
 end
 
 local function ReadNativePetCollection()
