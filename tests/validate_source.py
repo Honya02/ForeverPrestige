@@ -836,15 +836,38 @@ require(
 )
 
 
-# The in-window logo must sit in the header, and the TGA must use the broadly supported uncompressed format.
-icon_header = Path("icon.tga").read_bytes()[:18]
+# Validate the actual TGA RLE stream, not just its header or file size.
+icon_data = Path("icon.tga").read_bytes()
+icon_header = icon_data[:18]
+
+
+def valid_tga_rle(data):
+    if len(data) < 18 or data[2] != 10 or data[16] != 24:
+        return False
+    width = int.from_bytes(data[12:14], "little")
+    height = int.from_bytes(data[14:16], "little")
+    if width != 128 or height != 128:
+        return False
+    offset = 18
+    pixels = 0
+    total = width * height
+    while pixels < total:
+        if offset >= len(data):
+            return False
+        packet = data[offset]
+        offset += 1
+        count = (packet & 0x7F) + 1
+        if pixels + count > total:
+            return False
+        offset += 3 if packet & 0x80 else count * 3
+        if offset > len(data):
+            return False
+        pixels += count
+    return pixels == total
+
+
 require(
     'logo:SetPoint("TOPLEFT", frame, "TOPLEFT", 13, -11)' in source
-    and len(icon_header) == 18
-    and icon_header[2] == 2
-    and int.from_bytes(icon_header[12:14], "little") == 128
-    and int.from_bytes(icon_header[14:16], "little") == 128
-    and icon_header[16] == 24
-    and Path("icon.tga").stat().st_size == 18 + 128 * 128 * 3,
-    "addon logo uses a visible header anchor and an uncompressed 128x128 TGA texture",
+    and valid_tga_rle(icon_data),
+    "addon logo uses a visible header anchor and a complete 128x128 24-bit TGA RLE image",
 )
