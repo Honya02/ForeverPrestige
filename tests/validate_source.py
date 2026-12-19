@@ -217,10 +217,10 @@ import re
 # rely exclusively on metadata APIs declared by the WoW Forever 1.60.1 client.
 quest_defs = source.split("-- QUESTING", 1)[1].split("-- PRESTIGE", 1)[0]
 quest_ids = [int(value) for value in re.findall(r'id = "QUEST_(\d+)"', quest_defs)]
-quest_targets = [10, 25, 50, 100, 250, 500, 750, 1000, 1500, 2000, 3000, 3500, 4000, 5000, 6000]
+quest_targets = [100, 250, 500, 1000, 2000, 3500, 5000, 6000]
 require(
     sorted(quest_ids) == sorted(quest_targets),
-    "Questing milestones contain one first-quest achievement and 15 unique numeric Quest ID thresholds",
+    "Questing milestones keep one clean main progression without the duplicate intermediate set",
 )
 for achievement_id in ("QUEST_FIRST",) + tuple("QUEST_" + str(value) for value in quest_targets):
     block = re.search(r'\{\s*id = "' + re.escape(achievement_id) + r'"[^}]*\}', quest_defs, re.S)
@@ -229,16 +229,15 @@ for achievement_id in ("QUEST_FIRST",) + tuple("QUEST_" + str(value) for value i
         "Questing milestone " + achievement_id + " uses the unique completed-quest counter",
     )
 
-quest_type_defs = source.split("-- Quest metadata achievements.", 1)[1].split("-- PRESTIGE", 1)[0]
+quest_type_defs = source.split("-- A small set of genuinely distinct quest types.", 1)[1].split("-- PRESTIGE", 1)[0]
 quest_type_stats = {
-    "NORMAL": ("questNormal", (25, 100, 250, 500)),
-    "PROFESSION": ("questProfession", (1, 5, 10, 25)),
-    "DUNGEON": ("questDungeon", (1, 5, 10, 25)),
-    "RAID": ("questRaid", (1, 5, 10, 25)),
-    "GROUP": ("questGroup", (1, 5, 10, 25)),
-    "PVP": ("questPvP", (1, 5, 10, 25)),
-    "HEROIC": ("questHeroic", (1, 5, 10)),
-    "LEGENDARY": ("questLegendary", (1, 5)),
+    "PROFESSION": ("questProfession", (10,)),
+    "DUNGEON": ("questDungeon", (10,)),
+    "RAID": ("questRaid", (5,)),
+    "GROUP": ("questGroup", (10,)),
+    "PVP": ("questPvP", (10,)),
+    "HEROIC": ("questHeroic", (5,)),
+    "LEGENDARY": ("questLegendary", (1,)),
 }
 for category, (stat, targets) in quest_type_stats.items():
     for target in targets:
@@ -660,4 +659,23 @@ require(
     and '{ key = "Collection", label = "Collection" }' in source
     and 'if filterKey == "All" or achievement.category == filterKey then' in source,
     "Collection milestones have a dedicated visible filter in the achievements UI",
+)
+
+
+require(
+    "local QUEST_LOCATION_BY_ID = {}" in source
+    and "local function BuildQuestLocationCatalog(profile)" in source
+    and "NorgannonDB" in source
+    and "db.quests" in source
+    and "zoneOrSort" in source
+    and "QUEST_CONTINENT_" in source
+    and "QUEST_LOCATION_" in source,
+    "zone and continent completion achievements are generated from the optional WoW Forever quest database",
+)
+require(
+    "SyncQuestLocations(profile)" in source
+    and "profile.questLocationQuestIDs[questKey]" in source
+    and "TrackQuestLocation(profile, questID)" in source
+    and "local locationChanged = SyncQuestLocations(profile)" in source,
+    "historical unique quest IDs are backfilled into zone and continent completion without duplicate credit",
 )
