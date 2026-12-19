@@ -496,8 +496,10 @@ for stat in sorted(achievement_stats):
 require(
     'icon = icon:gsub("\\\\+", "\\\\")' in source
     and "ACHIEVEMENT_ICON_FALLBACKS[achievement.category]" in source
-    and "local function EnsureAchievementIcons()" in source,
-    "achievement icon paths are normalized and missing/unsupported textures receive category fallbacks",
+    and "local function EnsureAchievementIcons()" in source
+    and "Interface\\\\Icons\\\\Achievement_" not in achievement_section
+    and 'icon = "Interface\\\\Icons\\\\INV_Misc_Gem_Diamond_01"' in source,
+    "static and generated achievements use supported WoW icon textures with safe category fallbacks",
 )
 require(
     "profile.recentAchievements = profile.recentAchievements or {}" in source
