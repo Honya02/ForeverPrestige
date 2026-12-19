@@ -483,14 +483,30 @@ local function ReadNativePetCollection()
         end
     end
 
-    local store = GetStore()
+    -- Legacy vanity companions are not part of the battle-pet GUID list.
+    if type(GetNumCompanions) == "function" and type(GetCompanionInfo) == "function" then
+        local companionOK, companionCount = pcall(GetNumCompanions, "CRITTER")
+        if companionOK then
+            for index = 1, tonumber(companionCount) or 0 do
+                local infoOK, creatureID, name, spellID =
+                    pcall(GetCompanionInfo, "CRITTER", index)
+                creatureID = infoOK and ValidID(creatureID) or nil
+                if creatureID then
+                    if catalog[creatureID] then ownedSpecies[creatureID] = true end
+                    API.RecordID("pets", creatureID, {
+                        name = type(name) == "string" and name or nil,
+                        spellID = ValidID(spellID),
+                        source = "companion",
+                    })
+                end
+            end
+        end
+    end
+
     local collected, maximum = 0, 0
     for speciesID in pairs(catalog) do
         maximum = maximum + 1
-        if ownedSpecies[speciesID]
-            or (store and store.ids.pets[tostring(speciesID)]) then
-            collected = collected + 1
-        end
+        if ownedSpecies[speciesID] then collected = collected + 1 end
     end
     if maximum <= 0 then return nil end
     return { collected = collected, maximum = maximum }
@@ -1252,7 +1268,11 @@ local function RegisterTrackingEvents()
         "NEW_PET_ADDED",
         "PET_JOURNAL_LIST_UPDATE",
         "COMPANION_LEARNED",
+        "COMPANION_UNLEARNED",
         "COMPANION_UPDATE",
+        "PET_JOURNAL_PET_DELETED",
+        "PET_JOURNAL_PET_REVOKED",
+        "PET_JOURNAL_PET_RESTORED",
         "NEW_RECIPE_LEARNED",
         "SKILL_LINES_CHANGED",
         "TRADE_SKILL_SHOW",
@@ -1377,7 +1397,9 @@ frame:SetScript("OnEvent", function(_, event, ...)
         API.RefreshCollectionAchievements()
 
     elseif event == "NEW_PET_ADDED" or event == "PET_JOURNAL_LIST_UPDATE"
-        or event == "COMPANION_LEARNED" or event == "COMPANION_UPDATE" then
+        or event == "COMPANION_LEARNED" or event == "COMPANION_UNLEARNED"
+        or event == "COMPANION_UPDATE" or event == "PET_JOURNAL_PET_DELETED"
+        or event == "PET_JOURNAL_PET_REVOKED" or event == "PET_JOURNAL_PET_RESTORED" then
         RecordKnownPets()
         API.RefreshCollectionAchievements()
 
