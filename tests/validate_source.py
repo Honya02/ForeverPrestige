@@ -748,7 +748,7 @@ require(
     and "One-Handed Axes" in source
     and "Off-hand Items" in source
     and "Paired Weapons" in source
-    and "Battle Pets" in source
+    and "Pets" in source
     and "Reputation" in source
     and "a.collectionGroup" in source,
     "Collection shows separate armor, weapon, off-hand and overall wardrobe categories",
