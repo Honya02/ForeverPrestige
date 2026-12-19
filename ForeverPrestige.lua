@@ -5518,7 +5518,7 @@ local function BuildOverviewPage(page)
 end
 
 local function BuildAchievementsPage(page)
-    local selMain, selSub = "ALL", nil
+    local selMain, selSub, selThird = "ALL", nil, nil
     local pageNumber = 1
     local ROW_STEP = 84
     local ROW_HEIGHT = 76
@@ -5531,7 +5531,7 @@ local function BuildAchievementsPage(page)
     local SUB_ORDER = {
         Questing = { "Quest Types", "Repeatable Quests", "Eastern Kingdoms", "Kalimdor" },
         Combat = { "Creatures", "Elites", "Rares", "Bosses" },
-        Collection = { "Armor", "Weapons", "Tradecrafts", "Mounts", "Pets", "Reputation", "Overall" },
+        Collection = { "Transmog", "Tradecrafts", "Mounts", "Pets", "Reputation", "Overall" },
     }
     local QUEST_TYPE_STATS = {
         questProfession = true, questDungeon = true, questRaid = true, questGroup = true,
@@ -5600,9 +5600,19 @@ local function BuildAchievementsPage(page)
                 return entry and entry.achievementID and DungeonGroup(entry.achievementID) or "Dungeon Challenges"
             end
         elseif category == "Collection" then
-            if a.transmogSlot then return TRANSMOG_SUBCATEGORIES[a.transmogSlot] end
+            if a.transmogSlot or a.transmogOverall then return "Transmog" end
             if a.collectionGroup then return a.collectionGroup end
-            if a.transmogOverall or a.collectionOverall then return "Overall" end
+            if a.collectionOverall then return "Overall" end
+        end
+        return nil
+    end
+
+    local function ThirdCategoryOf(a, subKey)
+        if subKey == "Transmog" then
+            if a.transmogSlot then return TRANSMOG_SUBCATEGORIES[a.transmogSlot] end
+            if a.transmogOverall then return "Overall" end
+        elseif subKey == "Tradecrafts" then
+            return a.collectionSubgroup
         end
         return nil
     end
@@ -5630,12 +5640,23 @@ local function BuildAchievementsPage(page)
             if subKey then
                 local sub = main.subs[subKey]
                 if not sub then
-                    sub = { key = subKey, list = {}, done = 0 }
+                    sub = { key = subKey, list = {}, done = 0, children = {}, childList = {} }
                     main.subs[subKey] = sub
                     main.subList[#main.subList + 1] = sub
                 end
                 sub.list[#sub.list + 1] = a
                 if isDone then sub.done = sub.done + 1 end
+                local childKey = ThirdCategoryOf(a, subKey)
+                if childKey then
+                    local child = sub.children[childKey]
+                    if not child then
+                        child = { key = childKey, list = {}, done = 0 }
+                        sub.children[childKey] = child
+                        sub.childList[#sub.childList + 1] = child
+                    end
+                    child.list[#child.list + 1] = a
+                    if isDone then child.done = child.done + 1 end
+                end
             else
                 main.direct[#main.direct + 1] = a
                 if isDone then main.directDone = main.directDone + 1 end
@@ -5654,6 +5675,14 @@ local function BuildAchievementsPage(page)
                 return string.lower(x.key) < string.lower(y.key)
             end)
             for _, sub in ipairs(main.subList) do
+                table.sort(sub.childList, function(x, y)
+                    if sub.key == "Transmog" then
+                        local order = { Armor = 1, Weapons = 2, Overall = 3 }
+                        local ox, oy = order[x.key] or 1000, order[y.key] or 1000
+                        if ox ~= oy then return ox < oy end
+                    end
+                    return string.lower(x.key) < string.lower(y.key)
+                end)
                 local zoneList = false
                 for _, a in ipairs(sub.list) do if a.zone then zoneList = true break end end
                 if zoneList then
@@ -5813,14 +5842,24 @@ local function BuildAchievementsPage(page)
         -- Current selection -> list of achievements and its heading.
         local filtered, heading = ACHIEVEMENTS, "All Achievements"
         local mainInfo = byKey[selMain]
-        if selMain ~= "ALL" and not mainInfo then selMain, selSub = "ALL", nil end
+        if selMain ~= "ALL" and not mainInfo then
+            selMain, selSub, selThird = "ALL", nil, nil
+        end
         if mainInfo then
             heading = mainInfo.key
-            if selSub and mainInfo.subs[selSub] then
-                filtered = mainInfo.subs[selSub].list
+            local subInfo = selSub and mainInfo.subs[selSub]
+            if subInfo then
                 heading = mainInfo.key .. "  >  " .. selSub
+                local childInfo = selThird and subInfo.children[selThird]
+                if childInfo then
+                    filtered = childInfo.list
+                    heading = heading .. "  >  " .. selThird
+                else
+                    selThird = nil
+                    filtered = subInfo.list
+                end
             else
-                selSub = nil
+                selSub, selThird = nil, nil
                 filtered = (#mainInfo.direct > 0 or #mainInfo.subList == 0) and mainInfo.direct or mainInfo.all
             end
         end
@@ -5849,7 +5888,7 @@ local function BuildAchievementsPage(page)
                 row:SetScript("OnEnter", function(self) if not self.active then self.bg:SetAlpha(0.7) end end)
                 row:SetScript("OnLeave", function(self) if not self.active then self.bg:SetAlpha(0) end end)
                 row:SetScript("OnClick", function(self)
-                    selMain, selSub = self.mainKey, self.subKey
+                    selMain, selSub, selThird = self.mainKey, self.subKey, self.thirdKey
                     pageNumber = 1
                     treeArea.Reset()
                     refreshers.achievements()
@@ -5858,8 +5897,8 @@ local function BuildAchievementsPage(page)
             end
             return row
         end
-        local function Place(row, mainKey, subKey, text, done, total, indent, height, active)
-            row.mainKey, row.subKey, row.active = mainKey, subKey, active
+        local function Place(row, mainKey, subKey, thirdKey, text, done, total, indent, height, active)
+            row.mainKey, row.subKey, row.thirdKey, row.active = mainKey, subKey, thirdKey, active
             row:ClearAllPoints()
             row:SetPoint("TOPLEFT", treeArea.content, "TOPLEFT", 0, -y)
             row:SetPoint("TOPRIGHT", treeArea.content, "TOPRIGHT", 0, -y)
@@ -5883,12 +5922,18 @@ local function BuildAchievementsPage(page)
         end
         local totalDone = 0
         for _, a in ipairs(ACHIEVEMENTS) do if profile.achievements[a.id] then totalDone = totalDone + 1 end end
-        Place(TreeRow(), "ALL", nil, "All Achievements", totalDone, #ACHIEVEMENTS, 0, 28, selMain == "ALL")
+        Place(TreeRow(), "ALL", nil, nil, "All Achievements", totalDone, #ACHIEVEMENTS, 0, 28, selMain == "ALL")
         for _, main in ipairs(mains) do
-            Place(TreeRow(), main.key, nil, main.key, main.done, #main.all, 0, 28, selMain == main.key and selSub == nil)
+            Place(TreeRow(), main.key, nil, nil, main.key, main.done, #main.all, 0, 28, selMain == main.key and selSub == nil)
             if selMain == main.key then
                 for _, sub in ipairs(main.subList) do
-                    Place(TreeRow(), main.key, sub.key, sub.key, sub.done, #sub.list, 14, 24, selSub == sub.key)
+                    Place(TreeRow(), main.key, sub.key, nil, sub.key, sub.done, #sub.list, 14, 24, selSub == sub.key and selThird == nil)
+                    if selSub == sub.key then
+                        for _, child in ipairs(sub.childList) do
+                            Place(TreeRow(), main.key, sub.key, child.key, child.key,
+                                child.done, #child.list, 28, 22, selThird == child.key)
+                        end
+                    end
                 end
             end
         end
