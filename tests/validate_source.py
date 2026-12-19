@@ -678,7 +678,7 @@ require(
     and "C_TradeSkillUI.GetProfessionInfoBySkillLineID" in data_source
     and "C_TradeSkillUI.GetProfessionSpells" in data_source
     and 'API.RecordID("recipes", recipeID' in data_source,
-    "profession IDs and available learned recipe spell IDs are imported through the trade-skill API",
+    "known profession recipes are backfilled from spellbook history and current known recipe spells",
 )
 require(
     "function API.RefreshCollectionAchievements()" in data_source
@@ -689,10 +689,14 @@ require(
     and "journal.GetPetInfoTableBySpeciesID" in data_source
     and 'GetNumCompanions, "CRITTER"' in data_source
     and "PET_JOURNAL_PET_DELETED" in data_source
-    and "C_TradeSkillUI.GetProfessionSpells" in data_source
+    and "IsPlayerSpell" in data_source
+    and "IsSpellKnown" in data_source
+    and "store.ids.spells" in data_source
     and "knownRecipeIDs[recipeID] = true" in data_source
     and "catalog.byID[recipeID] = skillLineID or 0" in data_source
     and "C_Reputation.GetFactionDataByIndex" in data_source
+    and "highestReaction" in data_source
+    and "historical" in data_source
     and "COLLECTION_REPUTATION_" in data_source
     and "COLLECTION_TOTAL_" in data_source
     and "GetAllRecipeIDs" not in data_source
@@ -743,18 +747,17 @@ require(
 require(
     "Collection =" in source
     and 'local MAIN_ORDER = { "Questing", "Combat", "Exploration", "Dungeons & Raids", "Prestige", "Legacy", "Collection" }' in source
-    and 'Collection = { "Head", "Shoulders", "Chest", "Wrists", "Hands", "Waist", "Legs", "Feet", "Back", "Wands", "One-Handed Axes", "One-Handed Swords", "One-Handed Maces", "Daggers", "Fist Weapons", "Shields", "Off-hand Items", "Two-Handed Axes", "Two-Handed Swords", "Two-Handed Maces", "Staves", "Polearms", "Bows", "Guns", "Crossbows", "Warglaives", "Paired Weapons", "Mounts", "Pets", "Recipes", "Alchemy", "Blacksmithing", "Cooking", "Enchanting", "Engineering", "First Aid", "Fishing", "Herbalism", "Leatherworking", "Mining", "Skinning", "Tailoring", "Reputation", "Overall" }' in source
+    and 'Collection = { "Armor", "Weapons", "Tradecrafts", "Mounts", "Pets", "Reputation", "Overall" }' in source
     and "local TRANSMOG_SUBCATEGORIES = {" in source
     and "if a.transmogSlot then return TRANSMOG_SUBCATEGORIES[a.transmogSlot] end" in source
     and "if a.transmogOverall or a.collectionOverall then return \"Overall\" end" in source
-    and "Wands" in source
-    and "One-Handed Axes" in source
-    and "Off-hand Items" in source
-    and "Paired Weapons" in source
+    and "Armor" in source
+    and "Weapons" in source
+    and "Tradecrafts" in source
     and "Pets" in source
     and "Reputation" in source
     and "a.collectionGroup" in source,
-    "Collection shows separate armor, weapon, off-hand and overall wardrobe categories",
+    "Collection groups armor, weapons and tradecrafts into a compact category tree",
 )
 
 
