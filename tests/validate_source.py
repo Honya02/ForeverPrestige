@@ -1004,3 +1004,17 @@ require(
     and "if not isSelf then" in tooltip_add_block,
     "own player tooltip does not depend on readable UnitName/realm values",
 )
+
+
+# Dropdowns must never activate a fullscreen click-catcher above the settings UI.
+menu_fn = source.split("local function CloseMenu", 1)[1].split(
+    "-- ---------------------------------------------------------\n-- Form widgets", 1
+)[0]
+require(
+    'menu.catcher:SetFrameStrata("DIALOG")' in menu_fn
+    and 'menu.catcher:SetFrameLevel(1)' in menu_fn
+    and "menu.catcher:EnableMouse(false)" in menu_fn
+    and "menu.catcher:Show()" not in menu_fn
+    and "menu.catcher:Hide()" in menu_fn,
+    "dropdowns cannot leave a fullscreen mouse-blocking catcher above settings",
+)
