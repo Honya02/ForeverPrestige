@@ -365,7 +365,7 @@ require(
 
 
 require(
-    "cp ForeverPrestige.lua ForeverPrestigeData.lua ForeverPrestige_Forever.toc dist/ForeverPrestige/" in Path(".github/workflows/release.yml").read_text(encoding="utf-8"),
+    "cp ForeverPrestige.lua ForeverPrestigeData.lua ForeverPrestige_Forever.toc THIRD_PARTY_NOTICES.md dist/ForeverPrestige/" in Path(".github/workflows/release.yml").read_text(encoding="utf-8"),
     "release packaging includes the ID tracking module required by the TOC",
 )
 
