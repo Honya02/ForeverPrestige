@@ -689,7 +689,10 @@ require(
     and '["Tanaris"] = "The Sands of Time"' in source
     and '["Felwood"] = "Whispers of the Ancient Forest"' in source
     and '["Winterspring"] = "The Frozen Frontier"' in source
-    and '"Loremaster: " .. location.name' not in source,
+    and '"Loremaster: " .. location.name' not in source
+    and '"Loremaster of Forever"' not in source
+    and '"Explorer"' not in source
+    and '"Explore"' not in source,
     "zone quest achievements use distinct Classic-themed titles and only Eastern Kingdoms/Kalimdor use Loremaster",
 )
 
