@@ -1,105 +1,137 @@
-ForeverPrestige
+# ForeverPrestige
 
-A long-term progression, achievement and collection addon for WoW Forever.
+**Keep progressing beyond level 60.**
+
+A prestige, achievement and collection addon for WoW Forever.
+
+---
+
+# ⚠️ BEWARE: AI MADE ADDON
+
+Yes, AI helped make this addon. I use it as a development tool to write, review and improve the code. I decide what gets built, how the systems should work and where the project goes.
+
+That doesn't mean everything AI produces is automatically correct. Bugs are possible, things can break, and sometimes debugging gets interesting.
+
+---
+
+## 📖 About
 
 ForeverPrestige is a personal project I started because I wanted something more to work towards after reaching level 60 in WoW Forever.
 
-The idea is simple: reaching max level shouldn't mean that character progression is over. I wanted to give myself long-term goals, reasons to explore the world, revisit old content, complete quests, collect items, learn professions and keep playing even when there is no immediate gear upgrade or raid progression to chase.
+I never liked the idea that reaching max level should mean that character progression is over. I wanted to give myself long-term goals, reasons to explore the world, revisit old content, complete quests, collect items, level professions and keep playing even when there is no immediate gear upgrade or raid progression to chase.
 
-What started as a simple prestige leveling system has gradually grown into a much larger addon, combining prestige progression, achievements, collection tracking, statistics and a custom interface.
+What started as a simple prestige leveling system has gradually grown into a much larger addon combining prestige progression, achievements, collection tracking, statistics and a custom interface.
 
-What does ForeverPrestige do?
+**The main idea is simple: There should always be something meaningful to work towards.**
 
-Prestige system
+## ✨ Features
 
-Continue progressing after reaching level 60.
+### 🏆 Prestige System
 
-Earn Prestige XP through various in-game activities.
+Continue progressing after reaching the normal level cap.
 
-Gain Prestige levels independently of your character's normal level.
+- Earn Prestige XP through various in-game activities.
+- Gain Prestige levels independently of your character's normal level.
+- Earn XP from quests, creature kills, professions, dungeons, raids and bosses.
+- Track your progression through a dedicated interface.
+- View your XP history and statistics.
+- Keep working towards the next Prestige level even after reaching level 60.
 
-Track your progression through a dedicated Prestige interface.
+### 🎯 Achievement System
 
-Earn XP from activities such as quests, creature kills, professions, dungeons, raids and bosses.
+A growing collection of custom achievements designed specifically around WoW Forever.
 
-Keep track of your progression and XP history.
+- Questing and exploration achievements.
+- Creature kills, combat and boss achievements.
+- Dungeon and raid achievements.
+- Profession and crafting achievements.
+- Collection and reputation achievements.
+- Multi-stage achievements with increasing milestones.
+- Prestige XP rewards for completing achievements.
+- Retroactive progress wherever available game data allows it.
 
-Achievement system
+The goal is to create achievements that actually encourage playing the game, rather than filling the interface with meaningless or repetitive objectives.
 
-A large collection of custom achievements designed around WoW Forever.
+### 📚 Collection Tracking
 
-Achievements covering quests, exploration, combat, dungeons, raids, professions and collections.
+A dedicated collection system with a multi-level category structure.
 
-Long-term progression goals with multiple milestones.
+| Category | Description |
+|---|---|
+| **Transmog** | Track collected armor and weapons, including individual equipment categories. |
+| **Tradecrafts** | Track professions and learned recipes. |
+| **Mounts** | Track collected mounts. |
+| **Pets** | Track collected companion pets. |
+| **Reputation** | Track reputation progression. |
+| **Overall** | Get an overview of your collection progress. |
 
-Rewards that contribute to your Prestige progression.
+Collection achievements use proportional milestones based on the actual available collection size instead of arbitrary fixed numbers.
 
-Achievement tracking designed to make use of available in-game data and IDs.
+This means requirements can scale with the content that is actually available in the game.
 
-Retroactive progress wherever the game or previously recorded data makes it possible.
+### 🎨 Custom Interface
 
-Collection tracking
+A dedicated interface designed to feel at home in WoW.
 
-A dedicated collection section with a multi-level category structure:
+- Overview dashboard.
+- Achievement browser with category navigation.
+- Multi-level achievement categories.
+- XP History.
+- Statistics.
+- Settings.
+- Custom achievement notifications.
+- Prestige level display.
+- Configurable and movable interface elements.
 
-Transmog – Track collected armor and weapons, with separate categories and overall progress.
+The interface is continuously being improved while keeping the familiar WoW look and feel.
 
-Tradecrafts – Track professions and learned recipes.
+## 🎮 Why?
 
-Mounts – Track collected mounts.
+I enjoy having long-term goals in MMORPGs. Sometimes I just want to log in and do something meaningful without necessarily running another dungeon or raid.
 
-Pets – Track collected companion pets.
-
-Reputation – Track reputation progression.
-
-Overall – Get an overview of your collection progress.
-
-Collection achievements use proportional milestones based on the actual available collection size rather than arbitrary fixed numbers. This means achievement requirements can scale with the content that is actually available.
-
-Custom user interface
-
-A dedicated interface with separate sections for Overview, Achievements, XP History, Statistics and Settings.
-
-Category and subcategory navigation.
-
-Custom achievement notifications.
-
-Prestige level display.
-
-Configurable interface elements.
-
-Movable and adjustable elements where supported.
-
-A visual style designed to fit naturally into WoW rather than feel like a completely separate application.
-
-Why did I make it?
-
-I enjoy having long-term goals in MMORPGs. Sometimes I want to log in and do something meaningful even when I don't feel like running another dungeon or raid.
-
-I wanted to make old content relevant again, give professions and exploration more purpose, and create a reason to collect things that I would otherwise probably ignore.
+I wanted to make old content relevant again, give professions and exploration more purpose, and create a reason to collect things I would otherwise probably ignore.
 
 ForeverPrestige is meant to reward playing the game, not just following the fastest progression path.
 
-It is still a work in progress. I regularly add new achievements, improve tracking, fix bugs and expand the amount of content the addon can recognize. Some features depend on the APIs and data available in WoW Forever, so not everything can always be tracked perfectly or retroactively.
+Whether you enjoy questing, farming, exploring, collecting, crafting or fighting bosses, there should always be another goal waiting for you.
 
-Compatibility
+## 🛠️ Development
 
-Game: WoW Forever
+ForeverPrestige is a personal, continuously evolving project.
 
-Character progression: Designed for characters who have reached level 60.
+I regularly work on:
 
-Addon: ForeverPrestige
+- Adding new achievements and progression goals.
+- Expanding collection tracking.
+- Improving retroactive progress detection.
+- Adding support for more in-game IDs and data sources.
+- Fixing tracking issues and bugs.
+- Improving the interface and usability.
+- Making the addon more reliable with every update.
 
-This addon is developed specifically with WoW Forever in mind. Compatibility with other WoW versions is not guaranteed.
+Some features depend on the APIs and data available in WoW Forever. Because of that, not everything can always be tracked perfectly or retroactively. Previously unrecorded historical data may not always be recoverable.
 
-Development
+## 📦 Compatibility
 
-This is a personal, continuously evolving project. Some parts are experimental, some features may still have limitations, and bugs are always possible.
+- **Game:** WoW Forever
+- **Designed for:** WoW Forever Classic
+- **Progression:** Prestige system designed for level 60 characters.
+- **Addon:** ForeverPrestige
 
-I use AI as a development tool to help write, review and improve the code. I still decide what I want the addon to do, how its systems should work and what direction the project should take.
+Compatibility with other WoW versions is not guaranteed.
 
-# BEWARE: AI MADE ADDON
+## 🐛 Bugs & Feedback
 
-Yes, AI helped make this addon. No, that doesn't mean everything it produces is automatically correct. Expect occasional bugs, questionable decisions and the occasional fight between me and the code.
+Found a bug? Something not tracking correctly? Have an idea for a new achievement?
 
-Use it, test it, and enjoy it. Feedback and bug reports are welcome!
+Feel free to open an issue in the GitHub repository.
+
+Feedback, suggestions and testing are always welcome.
+
+## ⚠️ Disclaimer
+
+This addon is provided as-is. It is an independent community project and is not affiliated with or endorsed by Blizzard Entertainment or the WoW Forever team.
+
+---
+
+**ForeverPrestige — Level 60 is not the end. It's the beginning of something else.**
