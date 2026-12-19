@@ -708,7 +708,8 @@ require(
     "local function RecordKnownFactions()" in data_source
     and "C_Reputation.GetNumFactions" in data_source
     and "C_Reputation.GetFactionDataByIndex" in data_source
-    and 'API.RecordID("factions", info.factionID' in data_source,
+    and 'API.RecordID("factions", factionID' in data_source
+    and "highestReaction" in data_source,
     "known faction IDs and current reputation metadata are backfilled from the reputation API",
 )
 require(
