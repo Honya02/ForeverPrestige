@@ -357,6 +357,485 @@ function API.RefreshTransmogCollection()
     return true
 end
 
+
+local PET_SPECIES_CATALOG
+local PET_SPECIES_CATALOG_READY = false
+local RECIPE_CATALOG
+local PROFESSION_NAME_BY_SKILL_LINE = {
+    [129] = "First Aid",
+    [164] = "Blacksmithing",
+    [165] = "Leatherworking",
+    [171] = "Alchemy",
+    [182] = "Herbalism",
+    [185] = "Cooking",
+    [186] = "Mining",
+    [197] = "Tailoring",
+    [202] = "Engineering",
+    [333] = "Enchanting",
+    [356] = "Fishing",
+    [393] = "Skinning",
+}
+local PROFESSION_ICON_BY_SKILL_LINE = {
+    [129] = "Interface\\Icons\\Spell_Holy_SealOfSacrifice",
+    [164] = "Interface\\Icons\\Trade_BlackSmithing",
+    [165] = "Interface\\Icons\\Trade_LeatherWorking",
+    [171] = "Interface\\Icons\\Trade_Alchemy",
+    [182] = "Interface\\Icons\\Trade_Herbalism",
+    [185] = "Interface\\Icons\\INV_Misc_Food_15",
+    [186] = "Interface\\Icons\\Trade_Mining",
+    [197] = "Interface\\Icons\\Trade_Tailoring",
+    [202] = "Interface\\Icons\\Trade_Engineering",
+    [333] = "Interface\\Icons\\Trade_Engraving",
+    [356] = "Interface\\Icons\\Trade_Fishing",
+    [393] = "Interface\\Icons\\INV_Misc_Pelt_Wolf_01",
+}
+
+local function ReadNativeMountCollection()
+    local journal = C_MountJournal
+    if type(journal) ~= "table"
+        or type(journal.GetMountIDs) ~= "function"
+        or type(journal.GetMountInfoByID) ~= "function" then
+        return nil
+    end
+
+    local ok, mountIDs = pcall(journal.GetMountIDs)
+    if not ok or type(mountIDs) ~= "table" then return nil end
+
+    local collected, maximum = 0, 0
+    for _, mountID in ipairs(mountIDs) do
+        mountID = ValidID(mountID)
+        if mountID then
+            local infoOK, name, spellID, _, _, _, _, _, _, _, isCollected =
+                pcall(journal.GetMountInfoByID, mountID)
+            if infoOK then
+                maximum = maximum + 1
+                if isCollected == true then
+                    collected = collected + 1
+                    API.RecordID("mounts", mountID, {
+                        name = type(name) == "string" and name or nil,
+                        spellID = ValidID(spellID),
+                    })
+                end
+            end
+        end
+    end
+
+    if maximum <= 0 then return nil end
+    return { collected = collected, maximum = maximum }
+end
+
+local function BuildPetSpeciesCatalog()
+    if PET_SPECIES_CATALOG_READY then return PET_SPECIES_CATALOG end
+    local journal = C_PetJournal
+    if type(journal) ~= "table"
+        or type(journal.GetPetInfoTableBySpeciesID) ~= "function"
+        or type(NorgannonDB) ~= "table"
+        or type(NorgannonDB.npcs) ~= "table" then
+        return nil
+    end
+
+    local catalog = {}
+    for rawID in pairs(NorgannonDB.npcs) do
+        local speciesID = ValidID(rawID)
+        if speciesID then
+            local ok, info = pcall(journal.GetPetInfoTableBySpeciesID, speciesID)
+            if ok and type(info) == "table" and info.obtainable == true then
+                catalog[speciesID] = true
+            end
+        end
+    end
+
+    PET_SPECIES_CATALOG = catalog
+    PET_SPECIES_CATALOG_READY = true
+    return catalog
+end
+
+local function ReadNativePetCollection()
+    local journal = C_PetJournal
+    if type(journal) ~= "table"
+        or type(journal.GetOwnedPetIDs) ~= "function"
+        or type(journal.GetPetInfoTableByPetID) ~= "function" then
+        return nil
+    end
+
+    local catalog = BuildPetSpeciesCatalog()
+    if type(catalog) ~= "table" then return nil end
+
+    local ok, petIDs = pcall(journal.GetOwnedPetIDs)
+    if not ok or type(petIDs) ~= "table" then return nil end
+
+    local ownedSpecies = {}
+    for _, petID in ipairs(petIDs) do
+        local infoOK, info = pcall(journal.GetPetInfoTableByPetID, petID)
+        if infoOK and type(info) == "table" then
+            local speciesID = ValidID(info.speciesID)
+            if speciesID and catalog[speciesID] then
+                ownedSpecies[speciesID] = true
+                API.RecordID("pets", speciesID, {
+                    name = type(info.name) == "string" and info.name or nil,
+                    speciesID = speciesID,
+                    level = tonumber(info.petLevel),
+                    source = "battle-pet",
+                })
+            end
+        end
+    end
+
+    local collected, maximum = 0, 0
+    for speciesID in pairs(catalog) do
+        maximum = maximum + 1
+        if ownedSpecies[speciesID] then collected = collected + 1 end
+    end
+    if maximum <= 0 then return nil end
+    return { collected = collected, maximum = maximum }
+end
+
+local function BuildRecipeCatalog()
+    if RECIPE_CATALOG then return RECIPE_CATALOG end
+    if type(NorgannonDB) ~= "table" or type(NorgannonDB.recipes) ~= "table" then
+        return nil
+    end
+
+    local catalog = { byID = {}, maximumBySkill = {}, totalMaximum = 0 }
+    for rawID, record in pairs(NorgannonDB.recipes) do
+        local recipeID = ValidID(rawID)
+        local skillLineID = type(record) == "table" and ValidID(record.skill) or nil
+        if recipeID and skillLineID then
+            catalog.byID[recipeID] = skillLineID
+            catalog.maximumBySkill[skillLineID] = (catalog.maximumBySkill[skillLineID] or 0) + 1
+            catalog.totalMaximum = catalog.totalMaximum + 1
+        end
+    end
+    if catalog.totalMaximum <= 0 then return nil end
+    RECIPE_CATALOG = catalog
+    return catalog
+end
+
+local function ProfessionNameForSkillLine(skillLineID)
+    local name = PROFESSION_NAME_BY_SKILL_LINE[skillLineID]
+    local tradeskill = C_TradeSkillUI
+    if type(tradeskill) == "table" then
+        if type(tradeskill.GetProfessionInfoBySkillLineID) == "function" then
+            local ok, info = pcall(tradeskill.GetProfessionInfoBySkillLineID, skillLineID)
+            if ok and type(info) == "table"
+                and type(info.professionName) == "string" and info.professionName ~= "" then
+                name = info.professionName
+            end
+        end
+        if (not name or name == "") and type(tradeskill.GetTradeSkillDisplayName) == "function" then
+            local ok, displayName = pcall(tradeskill.GetTradeSkillDisplayName, skillLineID)
+            if ok and type(displayName) == "string" and displayName ~= "" then
+                name = displayName
+            end
+        end
+    end
+    return name
+end
+
+local function ReadRecipeCollection()
+    local catalog = BuildRecipeCatalog()
+    local store = GetStore()
+    if not catalog or not store then return nil end
+
+    local collectedBySkill, collectedTotal = {}, 0
+    for rawID in pairs(store.ids.recipes or {}) do
+        local recipeID = ValidID(rawID)
+        local skillLineID = recipeID and catalog.byID[recipeID]
+        if skillLineID then
+            collectedTotal = collectedTotal + 1
+            collectedBySkill[skillLineID] = (collectedBySkill[skillLineID] or 0) + 1
+        end
+    end
+
+    local names = {}
+    for skillLineID in pairs(catalog.maximumBySkill) do
+        names[skillLineID] = ProfessionNameForSkillLine(skillLineID)
+    end
+
+    local learnedProfessions = {}
+    local tradeskill = C_TradeSkillUI
+    if type(tradeskill) == "table"
+        and type(tradeskill.GetAllProfessionTradeSkillLines) == "function" then
+        local ok, skillLines = pcall(tradeskill.GetAllProfessionTradeSkillLines)
+        if ok and type(skillLines) == "table" then
+            for _, rawSkillLineID in ipairs(skillLines) do
+                local skillLineID = ValidID(rawSkillLineID)
+                if skillLineID and catalog.maximumBySkill[skillLineID] then
+                    learnedProfessions[skillLineID] = true
+                end
+            end
+        end
+    end
+
+    local professionCount = 0
+    for skillLineID in pairs(learnedProfessions) do
+        professionCount = professionCount + 1
+    end
+
+    local professionMaximum = 0
+    for _ in pairs(catalog.maximumBySkill) do
+        professionMaximum = professionMaximum + 1
+    end
+
+    return {
+        collected = collectedTotal,
+        maximum = catalog.totalMaximum,
+        collectedBySkill = collectedBySkill,
+        maximumBySkill = catalog.maximumBySkill,
+        names = names,
+        professionsCollected = professionCount,
+        professionsMaximum = professionMaximum,
+    }
+end
+
+local function ReadReputationCollection()
+    local reputation = C_Reputation
+    if type(reputation) ~= "table"
+        or type(reputation.GetNumFactions) ~= "function"
+        or type(reputation.GetFactionDataByIndex) ~= "function" then
+        return nil
+    end
+
+    local ok, count = pcall(reputation.GetNumFactions)
+    if not ok then return nil end
+
+    local snapshot = {
+        maximum = 0,
+        friendly = 0,
+        honored = 0,
+        revered = 0,
+        exalted = 0,
+    }
+
+    for index = 1, tonumber(count) or 0 do
+        local infoOK, info = pcall(reputation.GetFactionDataByIndex, index)
+        if infoOK and type(info) == "table" and not info.isHeader then
+            local factionID = ValidID(info.factionID)
+            if factionID then
+                snapshot.maximum = snapshot.maximum + 1
+                local reaction = tonumber(info.reaction) or 0
+                if reaction >= 5 then snapshot.friendly = snapshot.friendly + 1 end
+                if reaction >= 6 then snapshot.honored = snapshot.honored + 1 end
+                if reaction >= 7 then snapshot.revered = snapshot.revered + 1 end
+                if reaction >= 8 then snapshot.exalted = snapshot.exalted + 1 end
+                API.RecordID("factions", factionID, {
+                    name = type(info.name) == "string" and info.name or nil,
+                    reaction = reaction,
+                    currentStanding = tonumber(info.currentStanding),
+                    currentReactionThreshold = tonumber(info.currentReactionThreshold),
+                    nextReactionThreshold = tonumber(info.nextReactionThreshold),
+                })
+            end
+        end
+    end
+
+    if snapshot.maximum <= 0 then return nil end
+    return snapshot
+end
+
+local function AddCollectionMilestones(achievementList, idPrefix, label, description,
+    stat, maximum, icon, group, overall)
+    local added = 0
+    for _, target in ipairs(BuildTransmogMilestones(maximum)) do
+        local id = idPrefix .. target
+        local exists = false
+        for _, current in ipairs(achievementList) do
+            if current.id == id then exists = true break end
+        end
+        if not exists then
+            achievementList[#achievementList + 1] = {
+                id = id,
+                icon = icon,
+                category = "Collection",
+                name = label .. ": " .. target .. " Collected",
+                description = description .. " (" .. target .. ").",
+                type = "stat",
+                stat = stat,
+                target = target,
+                collectionGroup = group,
+                collectionOverall = overall and true or nil,
+                reward = math.max(1000, target * 100),
+            }
+            added = added + 1
+        end
+    end
+    return added
+end
+
+local function AddExtendedCollectionAchievements(achievementList, snapshot)
+    local added = 0
+    local function AddMilestones(prefix, label, description, stat, maximum, icon, group, overall)
+        added = added + AddCollectionMilestones(
+            achievementList, prefix, label, description, stat, maximum, icon, group, overall
+        )
+    end
+
+    if snapshot.mounts then
+        AddMilestones(
+            "COLLECTION_MOUNTS_", "Mount Collector",
+            "Collect unique mounts in your WoW Forever mount journal",
+            "collectionMounts", snapshot.mounts.maximum,
+            "Interface\\Icons\\Ability_Mount_RidingHorse", "Mounts"
+        )
+    end
+
+    if snapshot.pets then
+        AddMilestones(
+            "COLLECTION_BATTLE_PETS_", "Battle Pet Collector",
+            "Collect unique obtainable battle-pet species",
+            "collectionBattlePets", snapshot.pets.maximum,
+            "Interface\\Icons\\INV_Box_PetCarrier_01", "Battle Pets"
+        )
+    end
+
+    if snapshot.recipes then
+        AddMilestones(
+            "COLLECTION_RECIPES_", "Recipe Collector",
+            "Learn unique recipes from the WoW Forever profession database",
+            "collectionRecipesTotal", snapshot.recipes.maximum,
+            "Interface\\Icons\\Trade_Engineering", "Recipes"
+        )
+        AddMilestones(
+            "COLLECTION_PROFESSIONS_", "Profession Collector",
+            "Learn recipes in distinct professions represented by the WoW Forever recipe database",
+            "collectionProfessions", snapshot.recipes.professionsMaximum,
+            "Interface\\Icons\\Trade_Alchemy", "Professions"
+        )
+        for skillLineID, maximum in pairs(snapshot.recipes.maximumBySkill) do
+            local professionName = snapshot.recipes.names[skillLineID]
+            if professionName and professionName ~= "" then
+                AddMilestones(
+                    "COLLECTION_RECIPE_" .. skillLineID .. "_",
+                    professionName .. " Recipes",
+                    "Learn unique " .. professionName .. " recipes",
+                    "collectionRecipes_" .. skillLineID,
+                    maximum,
+                    PROFESSION_ICON_BY_SKILL_LINE[skillLineID] or "Interface\\Icons\\Trade_Engineering",
+                    professionName
+                )
+            end
+        end
+    end
+
+    if snapshot.reputation then
+        local reputation = snapshot.reputation
+        AddMilestones(
+            "COLLECTION_FACTIONS_", "Faction Explorer",
+            "Discover factions in the WoW Forever reputation panel",
+            "collectionFactions", reputation.maximum,
+            "Interface\\Icons\\Achievement_Reputation_08", "Reputation"
+        )
+        local tiers = {
+            { key = "friendly", label = "Friendly Factions", stat = "collectionRepFriendly" },
+            { key = "honored", label = "Honored Factions", stat = "collectionRepHonored" },
+            { key = "revered", label = "Revered Factions", stat = "collectionRepRevered" },
+            { key = "exalted", label = "Exalted Factions", stat = "collectionRepExalted" },
+        }
+        for _, tier in ipairs(tiers) do
+            AddMilestones(
+                "COLLECTION_REPUTATION_" .. string.upper(tier.key) .. "_",
+                tier.label,
+                "Reach at least " .. string.lower(tier.key) .. " with unique factions",
+                tier.stat,
+                reputation.maximum,
+                "Interface\\Icons\\Achievement_Reputation_08",
+                "Reputation"
+            )
+        end
+    end
+
+    if snapshot.overall then
+        AddMilestones(
+            "COLLECTION_TOTAL_", "Grand Collector",
+            "Collect unique armor and weapon appearances, mounts, battle-pet species and profession recipes",
+            "collectionOverall", snapshot.overall.maximum,
+            "Interface\\Icons\\INV_Misc_Trophy_02", "Overall", true
+        )
+    end
+
+    return added
+end
+
+function API.RefreshCollectionAchievements()
+    local achievementList = API._collectionAchievementList or API._transmogAchievementList
+    if type(achievementList) ~= "table" then return false end
+
+    local snapshot = {}
+    local transmog = ReadNativeTransmogCollection()
+    if transmog then
+        ApplyNativeTransmogStats(transmog)
+        snapshot.transmog = transmog
+    end
+
+    snapshot.mounts = ReadNativeMountCollection()
+    snapshot.pets = ReadNativePetCollection()
+    snapshot.recipes = ReadRecipeCollection()
+    snapshot.reputation = ReadReputationCollection()
+
+    local stats = type(ForeverPrestigeDB) == "table" and ForeverPrestigeDB.stats
+    if stats then
+        if snapshot.mounts then stats.collectionMounts = snapshot.mounts.collected end
+        if snapshot.pets then stats.collectionBattlePets = snapshot.pets.collected end
+        if snapshot.recipes then
+            stats.collectionRecipesTotal = snapshot.recipes.collected
+            stats.collectionProfessions = snapshot.recipes.professionsCollected
+            for skillLineID in pairs(snapshot.recipes.maximumBySkill) do
+                stats["collectionRecipes_" .. skillLineID] =
+                    snapshot.recipes.collectedBySkill[skillLineID] or 0
+            end
+        end
+        if snapshot.reputation then
+            stats.collectionFactions = snapshot.reputation.maximum
+            stats.collectionRepFriendly = snapshot.reputation.friendly
+            stats.collectionRepHonored = snapshot.reputation.honored
+            stats.collectionRepRevered = snapshot.reputation.revered
+            stats.collectionRepExalted = snapshot.reputation.exalted
+        end
+    end
+
+    local overallCollected, overallMaximum = 0, 0
+    if snapshot.transmog then
+        overallCollected = overallCollected + snapshot.transmog.totalCollected
+        overallMaximum = overallMaximum + snapshot.transmog.totalMaximum
+    end
+    for _, key in ipairs({ "mounts", "pets", "recipes" }) do
+        local item = snapshot[key]
+        if item then
+            overallCollected = overallCollected + item.collected
+            overallMaximum = overallMaximum + item.maximum
+        end
+    end
+    if overallMaximum > 0 then
+        snapshot.overall = { collected = overallCollected, maximum = overallMaximum }
+        if stats then stats.collectionOverall = overallCollected end
+    end
+
+    local added = 0
+    if snapshot.transmog then added = added + AddTransmogAchievements(achievementList) end
+    added = added + AddExtendedCollectionAchievements(achievementList, snapshot)
+
+    if type(CheckAchievements) == "function" and type(ForeverPrestigeDB) == "table" then
+        pcall(CheckAchievements, ForeverPrestigeDB)
+    end
+    if type(RefreshPrestigeUI) == "function" then
+        pcall(RefreshPrestigeUI)
+    end
+    return added > 0 or snapshot.transmog ~= nil
+end
+
+function API.AttachAchievements(achievementList)
+    if type(achievementList) ~= "table" then return 0 end
+    API._collectionAchievementList = achievementList
+    API._transmogAchievementList = achievementList
+    API.RefreshCollectionAchievements()
+    return #achievementList
+end
+
+function API.RefreshTransmogCollection()
+    return API.RefreshCollectionAchievements()
+end
+
+
 -- Public API: other addon modules can register any future ID-backed activity.
 function API.RecordID(domain, value, metadata)
     if not DOMAINS[domain] then return false, "unknown domain" end
@@ -366,7 +845,19 @@ function API.RecordID(domain, value, metadata)
     if not store then return false, "profile unavailable" end
 
     local key = tostring(id)
-    if store.ids[domain][key] then return false, "already recorded" end
+    if store.ids[domain][key] then
+        if domain == "factions" and type(metadata) == "table" then
+            local safe = {}
+            for k, v in pairs(metadata) do
+                local kind = type(v)
+                if type(k) == "string" and (kind == "string" or kind == "number" or kind == "boolean") then
+                    safe[k] = v
+                end
+            end
+            if next(safe) then store.metadata[domain .. ":" .. key] = safe end
+        end
+        return false, "already recorded"
+    end
 
     store.ids[domain][key] = true
     store.counts[domain] = store.counts[domain] + 1
@@ -491,21 +982,25 @@ local PROFESSION_NAMES = {
 }
 
 local function RecordKnownMounts()
-    if type(GetNumCompanions) ~= "function" or type(GetCompanionInfo) ~= "function" then return 0 end
-    local ok, count = pcall(GetNumCompanions, "MOUNT")
-    if not ok then return 0 end
+    local journal = C_MountJournal
+    if type(journal) ~= "table"
+        or type(journal.GetMountIDs) ~= "function"
+        or type(journal.GetMountInfoByID) ~= "function" then return 0 end
+    local ok, mountIDs = pcall(journal.GetMountIDs)
+    if not ok or type(mountIDs) ~= "table" then return 0 end
     local added = 0
-    for index = 1, tonumber(count) or 0 do
-        local infoOK, creatureID, name, spellID, _, _, mountType =
-            pcall(GetCompanionInfo, "MOUNT", index)
-        if infoOK and ValidID(creatureID) then
-            local metadata = {
-                name = type(name) == "string" and name or nil,
-                spellID = ValidID(spellID),
-                mountType = tonumber(mountType),
-            }
-            if API.RecordID("mounts", creatureID, metadata) then added = added + 1 end
-            if spellID then API.RecordID("spells", spellID) end
+    for _, mountID in ipairs(mountIDs) do
+        mountID = ValidID(mountID)
+        if mountID then
+            local infoOK, name, spellID, _, _, _, _, _, _, _, isCollected =
+                pcall(journal.GetMountInfoByID, mountID)
+            if infoOK and isCollected == true then
+                if API.RecordID("mounts", mountID, {
+                    name = type(name) == "string" and name or nil,
+                    spellID = ValidID(spellID),
+                }) then added = added + 1 end
+                if spellID then API.RecordID("spells", spellID) end
+            end
         end
     end
     return added
@@ -534,18 +1029,17 @@ local function RecordKnownPets()
     -- Battle-pet journal exposes owned pet GUIDs; resolve each to its species ID.
     if type(C_PetJournal) == "table"
         and type(C_PetJournal.GetOwnedPetIDs) == "function"
-        and type(C_PetJournal.GetPetInfoByPetID) == "function" then
+        and type(C_PetJournal.GetPetInfoTableByPetID) == "function" then
         local ok, petIDs = pcall(C_PetJournal.GetOwnedPetIDs)
         if ok and type(petIDs) == "table" then
             for _, petID in ipairs(petIDs) do
-                local petOK, speciesID, customName, level, _, _, _, speciesName =
-                    pcall(C_PetJournal.GetPetInfoByPetID, petID)
-                if petOK and ValidID(speciesID) then
+                local petOK, info = pcall(C_PetJournal.GetPetInfoTableByPetID, petID)
+                if petOK and type(info) == "table" and ValidID(info.speciesID) then
+                    local speciesID = ValidID(info.speciesID)
                     if API.RecordID("pets", speciesID, {
-                        name = type(speciesName) == "string" and speciesName
-                            or (type(customName) == "string" and customName or nil),
-                        speciesID = ValidID(speciesID),
-                        level = tonumber(level),
+                        name = type(info.name) == "string" and info.name or nil,
+                        speciesID = speciesID,
+                        level = tonumber(info.petLevel),
                         source = "battle-pet",
                     }) then added = added + 1 end
                 end
@@ -624,15 +1118,6 @@ local function RecordKnownProfessionRecipes()
         end
     end
 
-    -- Some client builds expose the currently loaded recipe set directly.
-    if type(C_TradeSkillUI.GetAllRecipeIDs) == "function" then
-        local recipeOK, recipeIDs = pcall(C_TradeSkillUI.GetAllRecipeIDs)
-        if recipeOK and type(recipeIDs) == "table" then
-            for _, recipeID in ipairs(recipeIDs) do
-                if API.RecordID("recipes", recipeID) then added = added + 1 end
-            end
-        end
-    end
     return added
 end
 
@@ -789,6 +1274,9 @@ local function RegisterTrackingEvents()
         "NEW_MOUNT_ADDED",
         "NEW_PET_ADDED",
         "PET_JOURNAL_LIST_UPDATE",
+        "COMPANION_LEARNED",
+        "COMPANION_UPDATE",
+        "NEW_RECIPE_LEARNED",
         "SKILL_LINES_CHANGED",
         "TRADE_SKILL_SHOW",
         "TRADE_SKILL_LIST_UPDATE",
@@ -829,9 +1317,9 @@ frame:SetScript("OnEvent", function(_, event, ...)
                     RecordKnownFactions()
                     RecordSeenCreature("target")
                     RecordSeenCreature("mouseover")
-                    API.RefreshTransmogCollection()
-                    C_Timer.After(2, API.RefreshTransmogCollection)
-                    C_Timer.After(5, API.RefreshTransmogCollection)
+                    API.RefreshCollectionAchievements()
+                    C_Timer.After(2, API.RefreshCollectionAchievements)
+                    C_Timer.After(5, API.RefreshCollectionAchievements)
                 end)
             else
                 GetStore()
@@ -909,19 +1397,26 @@ frame:SetScript("OnEvent", function(_, event, ...)
 
     elseif event == "NEW_MOUNT_ADDED" then
         RecordKnownMounts()
+        API.RefreshCollectionAchievements()
 
-    elseif event == "NEW_PET_ADDED" or event == "PET_JOURNAL_LIST_UPDATE" then
+    elseif event == "NEW_PET_ADDED" or event == "PET_JOURNAL_LIST_UPDATE"
+        or event == "COMPANION_LEARNED" or event == "COMPANION_UPDATE" then
         RecordKnownPets()
+        API.RefreshCollectionAchievements()
 
     elseif event == "SKILL_LINES_CHANGED" then
         RecordKnownSkillsAndProfessions()
         RecordKnownProfessionRecipes()
+        API.RefreshCollectionAchievements()
 
-    elseif event == "TRADE_SKILL_SHOW" or event == "TRADE_SKILL_LIST_UPDATE" then
+    elseif event == "TRADE_SKILL_SHOW" or event == "TRADE_SKILL_LIST_UPDATE"
+        or event == "NEW_RECIPE_LEARNED" then
         RecordKnownProfessionRecipes()
+        API.RefreshCollectionAchievements()
 
     elseif event == "FACTION_STANDING_CHANGED" or event == "UPDATE_FACTION" then
         RecordKnownFactions()
+        API.RefreshCollectionAchievements()
 
     elseif event == "PLAYER_TARGET_CHANGED" then
         RecordSeenCreature("target")
@@ -945,7 +1440,7 @@ frame:SetScript("OnEvent", function(_, event, ...)
             RecordKnownSkillsAndProfessions()
             RecordKnownProfessionRecipes()
             RecordKnownFactions()
-            API.RefreshTransmogCollection()
+            API.RefreshCollectionAchievements()
         end
 
     elseif event == "TRANSMOG_COLLECTION_UPDATED" then
