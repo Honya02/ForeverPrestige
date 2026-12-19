@@ -132,21 +132,36 @@ local STAT_BY_DOMAIN = {
     seenCreatures = "dataUniqueSeenCreatures",
 }
 
-local ACHIEVEMENT_MILESTONES = {
-    { domain = "creatures", targets = { 25, 100, 250, 500, 1000 } },
-    { domain = "bosses", targets = { 1, 5, 10, 25, 50 } },
-    { domain = "items", targets = { 10, 50, 100, 250, 500 } },
-    { domain = "spells", targets = { 10, 50, 100, 250 } },
-    { domain = "zones", targets = { 5, 10, 25, 50 } },
-    { domain = "instances", targets = { 1, 5, 10, 25 } },
-    { domain = "seenCreatures", targets = { 25, 100, 250, 500 } },
-    { domain = "mounts", targets = { 1, 5, 10, 25, 50, 100 } },
-    { domain = "pets", targets = { 1, 5, 10, 25, 50, 100 } },
-    { domain = "factions", targets = { 5, 10, 20, 40 } },
-    { domain = "professions", targets = { 1, 2, 3, 5, 10 } },
-    { domain = "recipes", targets = { 10, 25, 50, 100, 250, 500 } },
-    { domain = "skills", targets = { 5, 10, 20, 40 } },
+local TRANSMOG_SLOT_ORDER = {
+    { key = "HEAD", label = "Head", stat = "transmogHead", icon = "Interface\\Icons\\INV_Helmet_03" },
+    { key = "SHOULDERS", label = "Shoulders", stat = "transmogShoulders", icon = "Interface\\Icons\\INV_Shoulder_05" },
+    { key = "CHEST", label = "Chest", stat = "transmogChest", icon = "Interface\\Icons\\INV_Chest_Chain_16" },
+    { key = "WRISTS", label = "Wrists", stat = "transmogWrists", icon = "Interface\\Icons\\INV_Bracer_14" },
+    { key = "HANDS", label = "Hands", stat = "transmogHands", icon = "Interface\\Icons\\INV_Gauntlets_25" },
+    { key = "WAIST", label = "Waist", stat = "transmogWaist", icon = "Interface\\Icons\\INV_Belt_26" },
+    { key = "LEGS", label = "Legs", stat = "transmogLegs", icon = "Interface\\Icons\\INV_Pants_06" },
+    { key = "FEET", label = "Feet", stat = "transmogFeet", icon = "Interface\\Icons\\INV_Boots_05" },
+    { key = "BACK", label = "Back", stat = "transmogBack", icon = "Interface\\Icons\\INV_Misc_Cape_02" },
 }
+
+local TRANSMOG_EQUIP_LOC_TO_SLOT = {
+    INVTYPE_HEAD = "HEAD",
+    INVTYPE_SHOULDER = "SHOULDERS",
+    INVTYPE_CHEST = "CHEST",
+    INVTYPE_ROBE = "CHEST",
+    INVTYPE_WRIST = "WRISTS",
+    INVTYPE_HAND = "HANDS",
+    INVTYPE_WAIST = "WAIST",
+    INVTYPE_LEGS = "LEGS",
+    INVTYPE_FEET = "FEET",
+    INVTYPE_CLOAK = "BACK",
+}
+
+-- These percentages intentionally produce 10, 20, 35, 60, 80, 100, 131
+-- for a slot with 131 obtainable items. The last milestone is always exact.
+local TRANSMOG_MILESTONE_PERCENTAGES = { 0.08, 0.15, 0.27, 0.46, 0.61, 0.76, 1 }
+local TRANSMOG_CATALOG = nil
+local TRANSMOG_MAX_COUNTS = {}
 
 local function SyncStats(store)
     if type(ForeverPrestigeDB) ~= "table" then return end
@@ -154,36 +169,15 @@ local function SyncStats(store)
     for domain, stat in pairs(STAT_BY_DOMAIN) do
         ForeverPrestigeDB.stats[stat] = tonumber(store.counts[domain]) or 0
     end
-end
 
-function API.AttachAchievements(achievementList)
-    if type(achievementList) ~= "table" then return 0 end
-    local added = 0
-    for _, group in ipairs(ACHIEVEMENT_MILESTONES) do
-        local stat = STAT_BY_DOMAIN[group.domain]
-        for _, target in ipairs(group.targets) do
-            local id = "DATA_" .. string.upper(group.domain) .. "_" .. target
-            local exists = false
-            for _, current in ipairs(achievementList) do
-                if current.id == id then exists = true break end
-            end
-            if not exists then
-                achievementList[#achievementList + 1] = {
-                    id = id,
-                    icon = "Interface\\\\Icons\\\\Achievement_General",
-                    category = "Collection",
-                    name = "Cataloguer: " .. string.upper(group.domain) .. " " .. target,
-                    description = "Discover " .. target .. " unique " .. group.domain .. " IDs.",
-                    type = "stat",
-                    stat = stat,
-                    target = target,
-                    reward = math.max(1000, target * 100),
-                }
-                added = added + 1
-            end
-        end
+    local transmogTotal = 0
+    for _, slot in ipairs(TRANSMOG_SLOT_ORDER) do
+        local count = tonumber(store.transmog and store.transmog.counts
+            and store.transmog.counts[slot.key]) or 0
+        ForeverPrestigeDB.stats[slot.stat] = count
+        transmogTotal = transmogTotal + count
     end
-    return added
+    ForeverPrestigeDB.stats.transmogTotal = transmogTotal
 end
 
 local function GetStore()
@@ -196,12 +190,206 @@ local function GetStore()
     store.metadata = store.metadata or {}
     store.zoneNames = store.zoneNames or {}
     store.lastUpdated = store.lastUpdated or 0
+    store.transmog = type(store.transmog) == "table" and store.transmog or {}
+    store.transmog.items = type(store.transmog.items) == "table" and store.transmog.items or {}
+    store.transmog.counts = type(store.transmog.counts) == "table" and store.transmog.counts or {}
     for domain in pairs(DOMAINS) do
         store.ids[domain] = store.ids[domain] or {}
         store.counts[domain] = tonumber(store.counts[domain]) or 0
     end
+    for _, slot in ipairs(TRANSMOG_SLOT_ORDER) do
+        store.transmog.items[slot.key] = type(store.transmog.items[slot.key]) == "table"
+            and store.transmog.items[slot.key] or {}
+        store.transmog.counts[slot.key] = tonumber(store.transmog.counts[slot.key]) or 0
+    end
     SyncStats(store)
     return store
+end
+
+local function HasEntries(value)
+    return type(value) == "table" and next(value) ~= nil
+end
+
+local function IsObtainableArmorRecord(record, craftedBy, itemID)
+    if type(record) ~= "table" or tonumber(record.class) ~= 4 then return false end
+    local name = string.lower(tostring(record.name or ""))
+    if name:match("^old") or name:find("deprecated", 1, true) then return false end
+    return HasEntries(record.drops)
+        or HasEntries(record.vendors)
+        or HasEntries(record.rewardOf)
+        or tonumber(record.pvpRank) ~= nil
+        or tonumber(record.repFaction) ~= nil
+        or (type(craftedBy) == "table"
+            and (craftedBy[itemID] ~= nil or craftedBy[tostring(itemID)] ~= nil))
+end
+
+local function BuildTransmogCatalog()
+    TRANSMOG_CATALOG = {}
+    TRANSMOG_MAX_COUNTS = {}
+    for _, slot in ipairs(TRANSMOG_SLOT_ORDER) do
+        TRANSMOG_CATALOG[slot.key] = {}
+        TRANSMOG_MAX_COUNTS[slot.key] = 0
+    end
+
+    local items = type(NorgannonDB) == "table" and NorgannonDB.items
+    local instantInfo = type(C_Item) == "table" and C_Item.GetItemInfoInstant
+    if type(items) ~= "table" or type(instantInfo) ~= "function" then return 0 end
+
+    local craftedBy = NorgannonDB.index and NorgannonDB.index.recipes
+        and NorgannonDB.index.recipes.craftedBy
+    local total = 0
+
+    for rawID in pairs(items) do
+        local itemID = ValidID(rawID)
+        if itemID then
+            local record
+            if type(NorgannonDB.Peek) == "function" then
+                local ok, result = pcall(NorgannonDB.Peek, NorgannonDB, "items", itemID)
+                if ok then record = result end
+            else
+                record = items[itemID] or items[tostring(itemID)]
+            end
+
+            if IsObtainableArmorRecord(record, craftedBy, itemID) then
+                local ok, resolvedID, _, _, equipLoc, _, classID =
+                    pcall(instantInfo, itemID)
+                if ok and tonumber(resolvedID) == itemID and tonumber(classID) == 4 then
+                    local slotKey = TRANSMOG_EQUIP_LOC_TO_SLOT[equipLoc]
+                    if slotKey then
+                        local key = tostring(itemID)
+                        if not TRANSMOG_CATALOG[slotKey][key] then
+                            TRANSMOG_CATALOG[slotKey][key] = true
+                            TRANSMOG_MAX_COUNTS[slotKey] = TRANSMOG_MAX_COUNTS[slotKey] + 1
+                            total = total + 1
+                        end
+                    end
+                end
+            end
+        end
+    end
+
+    return total
+end
+
+local function BuildTransmogMilestones(maximum)
+    local targets = {}
+    local previous = 0
+    maximum = math.max(0, math.floor(tonumber(maximum) or 0))
+    if maximum == 0 then return targets end
+
+    for _, percentage in ipairs(TRANSMOG_MILESTONE_PERCENTAGES) do
+        local target = math.floor(maximum * percentage + 0.5)
+        target = math.max(1, math.min(maximum, target))
+        if target > previous then
+            targets[#targets + 1] = target
+            previous = target
+        end
+    end
+
+    if previous < maximum then targets[#targets + 1] = maximum end
+    return targets
+end
+
+local function TrackTransmogItem(itemID)
+    local id = ValidID(itemID)
+    if not id or type(TRANSMOG_CATALOG) ~= "table" then return false end
+    local key = tostring(id)
+    local store = GetStore()
+    if not store then return false end
+
+    for _, slot in ipairs(TRANSMOG_SLOT_ORDER) do
+        if TRANSMOG_CATALOG[slot.key][key] then
+            local owned = store.transmog.items[slot.key]
+            if owned[key] then return false end
+            owned[key] = true
+            store.transmog.counts[slot.key] = (tonumber(store.transmog.counts[slot.key]) or 0) + 1
+            SyncStats(store)
+            return true
+        end
+    end
+    return false
+end
+
+local function BackfillTransmogCollection()
+    if type(TRANSMOG_CATALOG) ~= "table" then return end
+    local store = GetStore()
+    if not store then return end
+
+    for _, slot in ipairs(TRANSMOG_SLOT_ORDER) do
+        local owned = {}
+        local count = 0
+        for key in pairs(TRANSMOG_CATALOG[slot.key]) do
+            if store.ids.items[key] or store.ids.items[tonumber(key)] then
+                owned[key] = true
+                count = count + 1
+            end
+        end
+        store.transmog.items[slot.key] = owned
+        store.transmog.counts[slot.key] = count
+    end
+    SyncStats(store)
+end
+
+function API.AttachAchievements(achievementList)
+    if type(achievementList) ~= "table" then return 0 end
+    local totalMaximum = BuildTransmogCatalog()
+    if totalMaximum <= 0 then return 0 end
+
+    local added = 0
+    local function AddTransmogAchievement(id, icon, name, description, stat, target, slotKey, overall)
+        for _, current in ipairs(achievementList) do
+            if current.id == id then return end
+        end
+        achievementList[#achievementList + 1] = {
+            id = id,
+            icon = icon,
+            category = "Collection",
+            name = name,
+            description = description,
+            type = "stat",
+            stat = stat,
+            target = target,
+            transmogSlot = slotKey,
+            transmogOverall = overall and true or nil,
+            reward = math.max(1000, target * 100),
+        }
+        added = added + 1
+    end
+
+    for _, slot in ipairs(TRANSMOG_SLOT_ORDER) do
+        local maximum = TRANSMOG_MAX_COUNTS[slot.key] or 0
+        for _, target in ipairs(BuildTransmogMilestones(maximum)) do
+            AddTransmogAchievement(
+                "TRANSMOG_" .. slot.key .. "_" .. target,
+                slot.icon,
+                slot.label .. " Collection: " .. target .. " Collected",
+                "Collect " .. target .. " unique, obtainable " .. string.lower(slot.label) .. "-slot armor items.",
+                slot.stat,
+                target,
+                slot.key,
+                false
+            )
+        end
+    end
+
+    for _, target in ipairs(BuildTransmogMilestones(totalMaximum)) do
+        AddTransmogAchievement(
+            "TRANSMOG_TOTAL_" .. target,
+            "Interface\\Icons\\INV_Chest_Cloth_17",
+            "Wardrobe Collection: " .. target .. " Collected",
+            "Collect " .. target .. " unique, obtainable armor items across all armor slots.",
+            "transmogTotal",
+            target,
+            nil,
+            true
+        )
+    end
+
+    BackfillTransmogCollection()
+    if type(CheckAchievements) == "function" and type(ForeverPrestigeDB) == "table" then
+        pcall(CheckAchievements, ForeverPrestigeDB)
+    end
+    return added
 end
 
 -- Public API: other addon modules can register any future ID-backed activity.
@@ -217,6 +405,7 @@ function API.RecordID(domain, value, metadata)
 
     store.ids[domain][key] = true
     store.counts[domain] = store.counts[domain] + 1
+    if domain == "items" then TrackTransmogItem(id) end
     metadata = type(metadata) == "table" and metadata or DatabaseMetadata(domain, id)
     if type(metadata) == "table" then
         -- Keep only primitive metadata; never persist client secret values.

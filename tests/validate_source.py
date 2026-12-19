@@ -358,9 +358,12 @@ require(
     and "dataUniqueItems" in data_source
     and "dataUniqueCreatures" in data_source
     and "dataUniqueBosses" in data_source
+    and "transmogHead" in data_source
+    and "transmogTotal" in data_source
+    and 'if domain == "items" then TrackTransmogItem(id) end' in data_source
     and "pcall(CheckAchievements, ForeverPrestigeDB)" in data_source
     and "ForeverPrestigeData.AttachAchievements(ACHIEVEMENTS)" in source,
-    "ID-backed collection milestones are attached to the existing achievement engine without changing its UI",
+    "slot-based armor collection is backfilled and attached to the existing achievement engine",
 )
 
 
@@ -527,18 +530,40 @@ require(
 )
 
 data_source = Path("ForeverPrestigeData.lua").read_text(encoding="utf-8")
-milestone_section = data_source.split("local ACHIEVEMENT_MILESTONES = {", 1)[1].split(
-    "\n}\n\nlocal function SyncStats", 1
-)[0]
-milestone_groups = re.findall(r'\{\s*domain\s*=\s*"([^"]+)"[\s\S]*?targets\s*=\s*\{([^}]+)\}', milestone_section)
-dynamic_targets = sum(len(re.findall(r'\d+', targets)) for _, targets in milestone_groups)
 require(
-    len(milestone_groups) == 13 and dynamic_targets == 62
-    and 'category = "Collection"' in data_source
-    and 'type = "stat"' in data_source
-    and "stat = stat" in data_source
-    and "target = target" in data_source,
-    "all 62 dynamic ID-catalog milestones are attached to real tracked statistics",
+    "local TRANSMOG_SLOT_ORDER = {" in data_source
+    and "C_Item.GetItemInfoInstant" in data_source
+    and "local TRANSMOG_MILESTONE_PERCENTAGES = { 0.08, 0.15, 0.27, 0.46, 0.61, 0.76, 1 }" in data_source
+    and "local function BuildTransmogCatalog()" in data_source
+    and "local function BuildTransmogMilestones(maximum)" in data_source
+    and "TRANSMOG_EQUIP_LOC_TO_SLOT[equipLoc]" in data_source
+    and "IsObtainableArmorRecord(record, craftedBy, itemID)" in data_source
+    and "tonumber(classID) == 4" in data_source
+    and "function API.AttachAchievements(achievementList)" in data_source
+    and "store.transmog.items" in data_source
+    and "BackfillTransmogCollection()" in data_source
+    and "transmogTotal" in data_source
+    and "ACHIEVEMENT_MILESTONES" not in data_source
+    and "Cataloguer:" not in data_source,
+    "Collection achievements are generated from obtainable armor items and their real equipment slots",
+)
+
+def proportional_targets(maximum):
+    percentages = (0.08, 0.15, 0.27, 0.46, 0.61, 0.76, 1.0)
+    targets = []
+    previous = 0
+    for percentage in percentages:
+        target = max(1, min(maximum, int(maximum * percentage + 0.5)))
+        if target > previous:
+            targets.append(target)
+            previous = target
+    if previous < maximum:
+        targets.append(maximum)
+    return targets
+
+require(
+    proportional_targets(131) == [10, 20, 35, 60, 80, 100, 131],
+    "proportional milestones reproduce the 131-item example and end at the exact maximum",
 )
 
 
@@ -665,13 +690,15 @@ require(
 )
 
 
-# The expanded ID-backed milestones have their own visible category filter.
+# Transmog slot achievements are grouped under their matching armor-slot subcategories.
 require(
     "Collection =" in source
     and 'local MAIN_ORDER = { "Questing", "Combat", "Exploration", "Dungeons & Raids", "Prestige", "Legacy", "Collection" }' in source
-    and "local function SubcategoryOf(a)" in source
-    and "local function BuildIndex()" in source,
-    "Collection milestones have their own category in the achievements category tree",
+    and 'Collection = { "Head", "Shoulders", "Chest", "Wrists", "Hands", "Waist", "Legs", "Feet", "Back", "Overall" }' in source
+    and "local TRANSMOG_SUBCATEGORIES = {" in source
+    and "if a.transmogSlot then return TRANSMOG_SUBCATEGORIES[a.transmogSlot] end" in source
+    and "if a.transmogOverall then return \"Overall\" end" in source,
+    "Collection shows separate armor-slot categories and one overall wardrobe category",
 )
 
 

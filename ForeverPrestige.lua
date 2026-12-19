@@ -5531,6 +5531,7 @@ local function BuildAchievementsPage(page)
     local SUB_ORDER = {
         Questing = { "Quest Types", "Repeatable Quests", "Eastern Kingdoms", "Kalimdor" },
         Combat = { "Creatures", "Elites", "Rares", "Bosses" },
+        Collection = { "Head", "Shoulders", "Chest", "Wrists", "Hands", "Waist", "Legs", "Feet", "Back", "Overall" },
     }
     local QUEST_TYPE_STATS = {
         questProfession = true, questDungeon = true, questRaid = true, questGroup = true,
@@ -5540,8 +5541,10 @@ local function BuildAchievementsPage(page)
         normalKills = "Creatures", eliteKills = "Elites", rareEliteKills = "Elites",
         rareKills = "Rares", worldBossKills = "Bosses",
     }
-    local COLLECTION_SUB = { QUESTS = "Quests", CREATURES = "Creatures", ITEMS = "Items", ZONES = "Zones",
-        INSTANCES = "Instances", OBJECTS = "Objects", FACTIONS = "Factions", RECIPES = "Recipes" }
+    local TRANSMOG_SUBCATEGORIES = {
+        HEAD = "Head", SHOULDERS = "Shoulders", CHEST = "Chest", WRISTS = "Wrists",
+        HANDS = "Hands", WAIST = "Waist", LEGS = "Legs", FEET = "Feet", BACK = "Back",
+    }
     local dungeonGroups = {}
 
     local function DungeonGroup(achievementID)
@@ -5579,8 +5582,8 @@ local function BuildAchievementsPage(page)
                 return entry and entry.achievementID and DungeonGroup(entry.achievementID) or "Dungeon Challenges"
             end
         elseif category == "Collection" then
-            local domain = type(a.id) == "string" and a.id:match("^DATA_(%u+)_")
-            return domain and (COLLECTION_SUB[domain] or domain) or nil
+            if a.transmogSlot then return TRANSMOG_SUBCATEGORIES[a.transmogSlot] end
+            if a.transmogOverall then return "Overall" end
         end
         return nil
     end
