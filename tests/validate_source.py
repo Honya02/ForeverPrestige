@@ -83,6 +83,8 @@ tooltip_add = source.split("local function FindPrestigeTooltipLine", 1)[1].split
 )[0]
 require(
     'pcall(hook, GameTooltip, "OnUpdate", EnsureCurrentUnitTooltip)' in tooltip_hook
+    and 'pcall(hooksecurefunc, GameTooltip, "SetUnit", CaptureTooltipUnit)' in tooltip_hook
+    and "CaptureTooltipUnit" in tooltip_hook
     and "elapsed < 0.12" in tooltip_hook
     and "tooltip.__foreverPrestigeCurrentUnit" in tooltip_hook
     and "FindPrestigeTooltipLine" in source
@@ -970,4 +972,14 @@ require(
     and "pcall(fontString.SetFont, fontString" in hud_font_fn
     and 'type(fontString.GetStringWidth) ~= "function"' in source,
     "HUD font operations tolerate missing FontString methods on the Forever client",
+)
+
+
+tooltip_add_block = source.split("local function AddPrestigeLevelToTooltip", 1)[1].split(
+    "local function RefreshPrestigeTooltipForSender", 1
+)[0]
+require(
+    tooltip_add_block.index("UnitIsUnit") < tooltip_add_block.index("GetUnitPlayerKey")
+    and "if not isSelf then" in tooltip_add_block,
+    "own player tooltip does not depend on readable UnitName/realm values",
 )
