@@ -532,20 +532,29 @@ require(
 data_source = Path("ForeverPrestigeData.lua").read_text(encoding="utf-8")
 require(
     "local TRANSMOG_SLOT_ORDER = {" in data_source
-    and "C_Item.GetItemInfoInstant" in data_source
-    and "local TRANSMOG_MILESTONE_PERCENTAGES = { 0.08, 0.15, 0.27, 0.46, 0.61, 0.76, 1 }" in data_source
-    and "local function BuildTransmogCatalog()" in data_source
+    and "category = 1" in data_source
+    and "category = 2" in data_source
+    and "category = 4" in data_source
+    and "category = 7" in data_source
+    and "category = 8" in data_source
+    and "category = 9" in data_source
+    and "category = 10" in data_source
+    and "category = 11" in data_source
+    and "category = 3" in data_source
+    and "collection.GetCategoryTotal" in data_source
+    and "collection.GetCategoryCollectedCount" in data_source
+    and "local function ReadNativeTransmogCollection()" in data_source
     and "local function BuildTransmogMilestones(maximum)" in data_source
-    and "TRANSMOG_EQUIP_LOC_TO_SLOT[equipLoc]" in data_source
-    and "IsObtainableArmorRecord(record, craftedBy, itemID)" in data_source
-    and "tonumber(classID) == 4" in data_source
     and "function API.AttachAchievements(achievementList)" in data_source
-    and "store.transmog.items" in data_source
-    and "BackfillTransmogCollection()" in data_source
-    and "transmogTotal" in data_source
-    and "ACHIEVEMENT_MILESTONES" not in data_source
-    and "Cataloguer:" not in data_source,
-    "Collection achievements are generated from obtainable armor items and their real equipment slots",
+    and "function API.RefreshTransmogCollection()" in data_source
+    and "TRANSMOG_COLLECTION_UPDATED" in data_source
+    and "TRANSMOG_APPEARANCE_" in data_source
+    and "C_Item.GetItemInfoInstant" not in data_source
+    and "BuildTransmogCatalog" not in data_source
+    and "TrackTransmogItem" not in data_source
+    and "BackfillTransmogCollection" not in data_source
+    and "transmogTotal" in data_source,
+    "Collection achievements use native WoW Forever appearance counts and refresh on collection updates",
 )
 
 def proportional_targets(maximum):
