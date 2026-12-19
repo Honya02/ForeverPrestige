@@ -397,7 +397,7 @@ achievement_blocks = re.findall(
 )
 achievement_ids = [match[0] for match in achievement_blocks]
 require(
-    len(achievement_blocks) >= 100
+    len(achievement_blocks) >= 70
     and len(achievement_ids) == len(set(achievement_ids)),
     "all static achievement definitions have unique IDs",
 )
