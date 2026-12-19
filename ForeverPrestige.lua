@@ -2445,6 +2445,64 @@ local QUEST_LOCATION_CATALOG = {}
 local QUEST_CONTINENT_CATALOG = {}
 local SyncQuestLocations
 
+-- Zone quest achievements are deliberately limited to the two level-60
+-- continents. Keep their titles distinct and rooted in each zone's identity.
+local CLASSIC_QUEST_CONTINENTS = {
+    ["Eastern Kingdoms"] = true,
+    ["Kalimdor"] = true,
+}
+
+local CLASSIC_ZONE_ACHIEVEMENT_NAMES = {
+    ["Dun Morogh"] = "The Frostborn Oath",
+    ["Loch Modan"] = "The Loch and the Land",
+    ["Redridge Mountains"] = "The Redridge Resistance",
+    ["Duskwood"] = "Shadows Over Duskwood",
+    ["Elwynn Forest"] = "A Kingdom's Quiet Heart",
+    ["Westfall"] = "The Fields of Westfall",
+    ["Wetlands"] = "The Marshwardens",
+    ["Arathi Highlands"] = "The Arathi Legacy",
+    ["Hillsbrad Foothills"] = "The Hillsbrad Reckoning",
+    ["Alterac Mountains"] = "The Fallen Kingdom",
+    ["Silverpine Forest"] = "The Curse of Silverpine",
+    ["Tirisfal Glades"] = "Beneath the Forsaken Banners",
+    ["Western Plaguelands"] = "The Blightbound",
+    ["Eastern Plaguelands"] = "Hope Beyond the Plague",
+    ["The Hinterlands"] = "Eagles Over the Hinterlands",
+    ["Searing Gorge"] = "Forged in Searing Gorge",
+    ["Burning Steppes"] = "The Emberguard",
+    ["Badlands"] = "Dust and Dragonfire",
+    ["Swamp of Sorrows"] = "The Sorrowfen Chronicles",
+    ["Blasted Lands"] = "The Dark Portal's Shadow",
+    ["Deadwind Pass"] = "Secrets of the Deadwind",
+    ["Stranglethorn Vale"] = "Secrets Beneath the Canopy",
+    ["Durotar"] = "The Red Dust Rebellion",
+    ["Mulgore"] = "The Plains Remember",
+    ["The Barrens"] = "Where the Great Herds Roam",
+    ["Thousand Needles"] = "Beneath a Thousand Spires",
+    ["Dustwallow Marsh"] = "Secrets of the Mire",
+    ["Tanaris"] = "The Sands of Time",
+    ["Feralas"] = "The Emerald Wilds",
+    ["Desolace"] = "A Spark in the Wasteland",
+    ["Stonetalon Mountains"] = "Echoes in the Stone",
+    ["Ashenvale"] = "The War Beneath the Trees",
+    ["Darkshore"] = "Beneath the Moonlit Boughs",
+    ["Teldrassil"] = "Roots of an Ancient World",
+    ["Felwood"] = "Whispers of the Ancient Forest",
+    ["Winterspring"] = "The Frozen Frontier",
+    ["Silithus"] = "The Shifting Sands",
+    ["Un'Goro Crater"] = "The Living Crater",
+}
+
+local function IsClassicQuestContinent(continentName)
+    return type(continentName) == "string"
+        and CLASSIC_QUEST_CONTINENTS[continentName] == true
+end
+
+local function GetQuestLocationAchievementName(locationName)
+    return CLASSIC_ZONE_ACHIEVEMENT_NAMES[locationName]
+        or ("The " .. tostring(locationName) .. " Chronicle")
+end
+
 local function HasQuestMaskBit(mask, bitValue)
     mask = tonumber(mask) or 0
     bitValue = tonumber(bitValue) or 0
@@ -2593,9 +2651,10 @@ local function BuildQuestLocationCatalog(profile)
                         }
                         local continentKey, continentName =
                             ResolveQuestContinent(db, mapID, areaID)
-                        location.continentKey = continentKey
-                        location.continentName = continentName
-                        QUEST_LOCATION_CATALOG[locationKey] = location
+                        if IsClassicQuestContinent(continentName) then
+                            location.continentKey = continentKey
+                            location.continentName = continentName
+                            QUEST_LOCATION_CATALOG[locationKey] = location
                         if continentKey then
                             local continent = QUEST_CONTINENT_CATALOG[continentKey]
                             if not continent then
@@ -2606,13 +2665,16 @@ local function BuildQuestLocationCatalog(profile)
                                 }
                                 QUEST_CONTINENT_CATALOG[continentKey] = continent
                             end
+                            end
                         end
-                    end
-                    location.total = location.total + 1
-                    QUEST_LOCATION_BY_ID[questID] = locationKey
-                    if location.continentKey then
-                        local continent = QUEST_CONTINENT_CATALOG[location.continentKey]
-                        if continent then continent.total = continent.total + 1 end
+                        if location then
+                            location.total = location.total + 1
+                            QUEST_LOCATION_BY_ID[questID] = locationKey
+                            if location.continentKey then
+                                local continent = QUEST_CONTINENT_CATALOG[location.continentKey]
+                                if continent then continent.total = continent.total + 1 end
+                            end
+                        end
                     end
                 end
             end
@@ -2635,7 +2697,7 @@ local function BuildQuestLocationCatalog(profile)
                     id = id,
                     icon = "Interface\\Icons\\INV_Misc_Map_01",
                     category = "Questing",
-                    name = "Loremaster: " .. location.name,
+                    name = GetQuestLocationAchievementName(location.name),
                     description = "Complete all " .. FormatNumber(location.total)
                         .. " eligible quests in " .. location.name .. ".",
                     type = "stat",
