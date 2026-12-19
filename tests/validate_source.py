@@ -889,3 +889,40 @@ require(
     and valid_tga_rle(icon_data),
     "addon logo uses a visible header anchor and a complete 128x128 24-bit TGA RLE image",
 )
+
+
+data_source = Path("ForeverPrestigeData.lua").read_text(encoding="utf-8")
+creature_guid_fn = data_source.split("local function CreatureIDFromGUID", 1)[1].split(
+    "local function ItemIDFromLink", 1
+)[0]
+require(
+    "IsSecretValue(guid)" in creature_guid_fn
+    and 'guid:match("^Creature%-.-%-(%d+)%-")' in creature_guid_fn,
+    "creature GUID parsing rejects secret values before string matching",
+)
+seen_guid_fn = data_source.split("local function RecordSeenCreatureGUID", 1)[1].split(
+    "local function RecordSeenCreature(unit)", 1
+)[0]
+require(
+    "IsSecretValue(name)" in seen_guid_fn
+    and "IsSecretValue(level)" in seen_guid_fn
+    and "IsSecretValue(classification)" in seen_guid_fn,
+    "creature metadata ignores restricted unit name, level and classification values",
+)
+tooltip_key_fn = source.split("local function NormalizePlayerKey", 1)[1].split(
+    "local function PlayerKeysMatch", 1
+)[0]
+require(
+    "IsSecretValue(name)" in tooltip_key_fn
+    and "IsSecretValue(realm)" in tooltip_key_fn
+    and "pcall(UnitName, unit)" in tooltip_key_fn,
+    "player tooltip identity checks secret unit names and realms before string operations",
+)
+require(
+    "(tonumber(profile.testQuestCounter) or 0) + 1" in source,
+    "test quest counter safely initializes missing saved data",
+)
+require(
+    "profile.achievements = type(profile.achievements) == \"table\"" in source,
+    "achievement checking tolerates profiles without initialized achievement tables",
+)
