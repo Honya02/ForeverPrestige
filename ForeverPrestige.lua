@@ -901,16 +901,16 @@ EnsureAchievementIcons()
 -- =========================================================
 
 local function InitializeProfile(profile)
-    profile.prestigeLevel = profile.prestigeLevel or 0
-    profile.currentXP = profile.currentXP or 0
-    profile.completedQuests = profile.completedQuests or 0
-    profile.completedQuestIDs = profile.completedQuestIDs or {}
-    profile.questMetadataIDs = profile.questMetadataIDs or {}
-    profile.questLocationQuestIDs = profile.questLocationQuestIDs or {}
-    profile.repeatableQuestIDs = profile.repeatableQuestIDs or {}
-    profile.history = profile.history or {}
-    profile.achievements = profile.achievements or {}
-    profile.recentAchievements = profile.recentAchievements or {}
+    profile.prestigeLevel = math.max(0, tonumber(profile.prestigeLevel) or 0)
+    profile.currentXP = math.max(0, tonumber(profile.currentXP) or 0)
+    profile.completedQuests = math.max(0, tonumber(profile.completedQuests) or 0)
+    profile.completedQuestIDs = type(profile.completedQuestIDs) == "table" and profile.completedQuestIDs or {}
+    profile.questMetadataIDs = type(profile.questMetadataIDs) == "table" and profile.questMetadataIDs or {}
+    profile.questLocationQuestIDs = type(profile.questLocationQuestIDs) == "table" and profile.questLocationQuestIDs or {}
+    profile.repeatableQuestIDs = type(profile.repeatableQuestIDs) == "table" and profile.repeatableQuestIDs or {}
+    profile.history = type(profile.history) == "table" and profile.history or {}
+    profile.achievements = type(profile.achievements) == "table" and profile.achievements or {}
+    profile.recentAchievements = type(profile.recentAchievements) == "table" and profile.recentAchievements or {}
 
     -- One-time migration to the x100 XP scale. Keep existing progress intact.
     if (tonumber(profile.xpScaleVersion) or 0) < 2 then
@@ -923,8 +923,8 @@ local function InitializeProfile(profile)
         profile.xpScaleVersion = 2
     end
 
-    profile.stats = profile.stats or {}
-    profile.stats.dungeons = profile.stats.dungeons or 0
+    profile.stats = type(profile.stats) == "table" and profile.stats or {}
+    profile.stats.dungeons = tonumber(profile.stats.dungeons) or 0
     profile.stats.raidBosses = profile.stats.raidBosses or 0
     profile.stats.gathering = profile.stats.gathering or 0
     profile.stats.crafting = profile.stats.crafting or 0
@@ -947,16 +947,16 @@ local function InitializeProfile(profile)
     profile.stats.questLegendary = profile.stats.questLegendary or 0
     profile.stats.repeatableQuests = profile.stats.repeatableQuests or 0
     profile.stats.repeatableQuestCompletions = profile.stats.repeatableQuestCompletions or 0
-    profile.visitedZoneIDs = profile.visitedZoneIDs or {}
+    profile.visitedZoneIDs = type(profile.visitedZoneIDs) == "table" and profile.visitedZoneIDs or {}
 
     -- Recent GUIDs prevent duplicate kill events.
-    profile.recentKillGUIDs = profile.recentKillGUIDs or {}
-    profile.recentKillOrder = profile.recentKillOrder or {}
+    profile.recentKillGUIDs = type(profile.recentKillGUIDs) == "table" and profile.recentKillGUIDs or {}
+    profile.recentKillOrder = type(profile.recentKillOrder) == "table" and profile.recentKillOrder or {}
 
     -- Test profile support
-    profile.testQuestCounter = profile.testQuestCounter or 0
+    profile.testQuestCounter = math.max(0, tonumber(profile.testQuestCounter) or 0)
 
-    profile.settings = profile.settings or {}
+    profile.settings = type(profile.settings) == "table" and profile.settings or {}
     profile.settings.showAchievementToast = profile.settings.showAchievementToast ~= false
     profile.settings.showFloatingXP = profile.settings.showFloatingXP ~= false
     profile.settings.playAchievementSound = profile.settings.playAchievementSound ~= false
@@ -1931,11 +1931,11 @@ local function CreatePrestigeHUD()
 
         level.number = level:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge")
         level.number:SetPoint("CENTER", level, "CENTER", 0, 0)
-        level.number:SetJustifyH("CENTER")
-        level.number:SetJustifyV("MIDDLE")
-        level.number:SetTextColor(1, 1, 1, 1)
-        level.number:SetShadowColor(0, 0, 0, 1)
-        level.number:SetShadowOffset(1, -1)
+        if type(level.number.SetJustifyH) == "function" then level.number:SetJustifyH("CENTER") end
+        if type(level.number.SetJustifyV) == "function" then level.number:SetJustifyV("MIDDLE") end
+        if type(level.number.SetTextColor) == "function" then level.number:SetTextColor(1, 1, 1, 1) end
+        if type(level.number.SetShadowColor) == "function" then level.number:SetShadowColor(0, 0, 0, 1) end
+        if type(level.number.SetShadowOffset) == "function" then level.number:SetShadowOffset(1, -1) end
 
         level:SetScript("OnDragStart", function(self)
             if self.moveMode then self:StartMoving() end
@@ -2101,12 +2101,14 @@ end
 -- =========================================================
 
 local function GetAchievementProgress(profile, achievement)
+    if type(profile) ~= "table" or type(achievement) ~= "table" then return 0 end
+    local stats = type(profile.stats) == "table" and profile.stats or {}
     if achievement.type == "stat" then
         if achievement.stat == "completedQuests" then
             return profile.completedQuests or 0
         end
 
-        return profile.stats[achievement.stat] or 0
+        return tonumber(stats[achievement.stat]) or 0
     end
 
     if achievement.type == "prestige" then
@@ -2211,6 +2213,16 @@ CheckAchievements = function(profile)
     profile = type(profile) == "table" and profile or {}
     profile.achievements = type(profile.achievements) == "table" and profile.achievements or {}
     profile.stats = type(profile.stats) == "table" and profile.stats or {}
+    if type(ForeverPrestigeAccountDB) ~= "table" then ForeverPrestigeAccountDB = {} end
+    ForeverPrestigeAccountDB.achievementClaims =
+        type(ForeverPrestigeAccountDB.achievementClaims) == "table"
+        and ForeverPrestigeAccountDB.achievementClaims or {}
+    ForeverPrestigeAccountDB.legacyAchievementIDs =
+        type(ForeverPrestigeAccountDB.legacyAchievementIDs) == "table"
+        and ForeverPrestigeAccountDB.legacyAchievementIDs or {}
+    ForeverPrestigeAccountDB.legacyDungeonCriteria =
+        type(ForeverPrestigeAccountDB.legacyDungeonCriteria) == "table"
+        and ForeverPrestigeAccountDB.legacyDungeonCriteria or {}
     EnsureFuturePrestigeAchievements(profile)
     EnsureAchievementIcons()
     local unlockedSomething = true
@@ -6538,27 +6550,47 @@ local function RequestPeerPrestige(unit, key)
 end
 
 local function HasPrestigeTooltipLine(tooltip)
-    if not tooltip or not tooltip.GetName or not tooltip.NumLines then return false end
-    local name = tooltip:GetName()
-    if not name then return false end
-    for index = 1, tooltip:NumLines() do
+    if not tooltip or type(tooltip.GetName) ~= "function"
+        or type(tooltip.NumLines) ~= "function" then return false end
+    local ok, name = pcall(tooltip.GetName, tooltip)
+    if not ok or IsSecretValue(name) or type(name) ~= "string" or name == "" then return false end
+    local countOK, count = pcall(tooltip.NumLines, tooltip)
+    if not countOK or IsSecretValue(count) then return false end
+    for index = 1, math.min(tonumber(count) or 0, 100) do
         local line = _G[name .. "TextLeft" .. index]
-        local text = line and line.GetText and line:GetText()
-        if text and text:find("Prestige Level:", 1, true) then
-            return true
+        if line and type(line.GetText) == "function" then
+            local textOK, lineText = pcall(line.GetText, line)
+            if textOK and not IsSecretValue(lineText) and type(lineText) == "string"
+                and lineText:find("Prestige Level:", 1, true) then
+                return true
+            end
         end
     end
     return false
 end
 
 local function AddPrestigeLevelToTooltip(tooltip, unit)
-    if not tooltip or not unit or not UnitExists(unit) or not UnitIsPlayer(unit) then return end
+    if not tooltip or not unit or IsSecretValue(unit) then return end
+    if type(UnitExists) ~= "function" or type(UnitIsPlayer) ~= "function" then return end
+    local existsOK, exists = pcall(UnitExists, unit)
+    if not existsOK or IsSecretValue(exists) or not exists then return end
+    local playerOK, isPlayer = pcall(UnitIsPlayer, unit)
+    if not playerOK or IsSecretValue(isPlayer) or not isPlayer then return end
     if HasPrestigeTooltipLine(tooltip) then return end
+
     local key = GetUnitPlayerKey(unit)
     if not key then return end
 
-    if UnitIsUnit and UnitIsUnit(unit, "player") then
-        tooltip:AddLine("Prestige Level: |cffffd36b" .. FormatNumber(ForeverPrestigeDB.prestigeLevel or 0) .. "|r")
+    local isSelf = false
+    if type(UnitIsUnit) == "function" then
+        local sameOK, same = pcall(UnitIsUnit, unit, "player")
+        isSelf = sameOK and not IsSecretValue(same) and same == true
+    end
+
+    local line
+    if isSelf then
+        local profile = type(ForeverPrestigeDB) == "table" and ForeverPrestigeDB or {}
+        line = "Prestige Level: |cffffd36b" .. FormatNumber(tonumber(profile.prestigeLevel) or 0) .. "|r"
     else
         local peer = PRESTIGE_PEERS[key]
         if not peer then
@@ -6567,69 +6599,70 @@ local function AddPrestigeLevelToTooltip(tooltip, unit)
             end
         end
         if peer then
-            tooltip:AddLine("Prestige Level: |cffffd36b" .. FormatNumber(peer.level) .. "|r")
+            line = "Prestige Level: |cffffd36b" .. FormatNumber(tonumber(peer.level) or 0) .. "|r"
         else
-            tooltip:AddLine("Prestige Level: |cff888888waiting for addon data...|r")
+            line = "Prestige Level: |cff888888waiting for addon data...|r"
             RequestPeerPrestige(unit, key)
         end
     end
-    tooltip:Show()
+
+    if type(tooltip.AddLine) == "function" then
+        local addOK = pcall(tooltip.AddLine, tooltip, line)
+        if addOK and type(tooltip.Show) == "function" then pcall(tooltip.Show, tooltip) end
+    end
 end
 
 local function RefreshPrestigeTooltipForSender(sender)
-    if not GameTooltip or not GameTooltip:IsShown() or not GameTooltip.GetUnit then return end
-    local _, unit = GameTooltip:GetUnit()
-    if unit and UnitExists(unit) and UnitIsPlayer(unit) then
-        local key = GetUnitPlayerKey(unit)
-        if PlayerKeysMatch(key, sender) then
-            -- The first hover may have added the "waiting for addon data" line.
-            -- Clear the per-unit guard before rebuilding the tooltip so the
-            -- received peer level can replace that placeholder immediately.
-            GameTooltip.__foreverPrestigeUnit = nil
-            GameTooltip:SetUnit(unit)
-        end
+    if not GameTooltip or type(GameTooltip.IsShown) ~= "function"
+        or type(GameTooltip.GetUnit) ~= "function" then return end
+    local shownOK, shown = pcall(GameTooltip.IsShown, GameTooltip)
+    if not shownOK or not shown then return end
+    local unitOK, _, unit = pcall(GameTooltip.GetUnit, GameTooltip)
+    if not unitOK or not unit or IsSecretValue(unit) then return end
+    local key = GetUnitPlayerKey(unit)
+    if not PlayerKeysMatch(key, sender) then return end
+    GameTooltip.__foreverPrestigeCurrentUnit = unit
+    if type(GameTooltip.SetUnit) == "function" then
+        pcall(GameTooltip.SetUnit, GameTooltip, unit)
     end
 end
 
 local function InstallPrestigeTooltipSharing()
     local register = C_ChatInfo and C_ChatInfo.RegisterAddonMessagePrefix or RegisterAddonMessagePrefix
     if type(register) == "function" then pcall(register, PRESTIGE_COMM_PREFIX) end
+    if not GameTooltip or type(GameTooltip.HookScript) ~= "function" then return end
 
-    if GameTooltip and type(GameTooltip.HookScript) == "function" then
-        local function EnsureCurrentUnitTooltip(tooltip)
-            if not tooltip or not tooltip.IsShown or not tooltip:IsShown() then return end
-            local unit
-            if tooltip.GetUnit then
-                local _, currentUnit = tooltip:GetUnit()
+    -- The Forever client does not consistently expose OnTooltipSetUnit as a
+    -- hookable script. A throttled OnUpdate check runs only while visible.
+    local elapsed = 0
+    local function EnsureCurrentUnitTooltip(tooltip, delta)
+        if not tooltip or type(tooltip.IsShown) ~= "function" then return end
+        elapsed = elapsed + (tonumber(delta) or 0)
+        if elapsed < 0.12 then return end
+        elapsed = 0
+        local shownOK, shown = pcall(tooltip.IsShown, tooltip)
+        if not shownOK or not shown then
+            tooltip.__foreverPrestigeCurrentUnit = nil
+            return
+        end
+
+        local unit
+        if type(tooltip.GetUnit) == "function" then
+            local unitOK, _, currentUnit = pcall(tooltip.GetUnit, tooltip)
+            if unitOK and not IsSecretValue(currentUnit) and type(currentUnit) == "string" then
                 unit = currentUnit
             end
-            unit = unit or tooltip.__foreverPrestigeCurrentUnit
-            if not unit then return end
-            tooltip.__foreverPrestigeCurrentUnit = unit
-            AddPrestigeLevelToTooltip(tooltip, unit)
         end
+        unit = unit or tooltip.__foreverPrestigeCurrentUnit
+        if not unit or IsSecretValue(unit) then return end
+        tooltip.__foreverPrestigeCurrentUnit = unit
+        pcall(AddPrestigeLevelToTooltip, tooltip, unit)
+    end
 
-        local scriptHookOK, scriptHookError = pcall(function()
-            -- First try immediately after Blizzard builds the unit tooltip.
-            GameTooltip:HookScript("OnTooltipSetUnit", function(tooltip)
-                tooltip.__foreverPrestigeCurrentUnit = nil
-                local unit
-                if tooltip.GetUnit then
-                    local _, currentUnit = tooltip:GetUnit()
-                    unit = currentUnit
-                end
-                tooltip.__foreverPrestigeCurrentUnit = unit
-                EnsureCurrentUnitTooltip(tooltip)
-            end)
-
-            -- Some unit-frame code rebuilds/clears GameTooltip after
-            -- OnTooltipSetUnit. Re-check the rendered lines while it is shown
-            -- and restore the line on the next frame if Blizzard removed it.
-            GameTooltip:HookScript("OnUpdate", EnsureCurrentUnitTooltip)
-        end)
-        if not scriptHookOK then
-            Print("Tooltip script hook unavailable: " .. tostring(scriptHookError))
-        end
+    local hook = GameTooltip.HookScript
+    local hookOK = pcall(hook, GameTooltip, "OnUpdate", EnsureCurrentUnitTooltip)
+    if not hookOK and type(Print) == "function" then
+        pcall(Print, "Prestige tooltip sharing unavailable on this client.")
     end
 end
 
@@ -6688,7 +6721,8 @@ local function InitializeAddon()
         pcall(XP_FONTS.extend)
 
         stage = "Prestige HUD"
-        CreatePrestigeHUD()
+        local hudOK, hudError = pcall(CreatePrestigeHUD)
+        if not hudOK then Print("Prestige HUD unavailable: " .. tostring(hudError)) end
 
         stage = "Prestige progress"
         ReconcilePrestigeProgress(ForeverPrestigeDB)
@@ -6703,7 +6737,8 @@ local function InitializeAddon()
         SyncCompletedQuests()
 
         stage = "tooltip sharing"
-        InstallPrestigeTooltipSharing()
+        local tooltipOK, tooltipError = pcall(InstallPrestigeTooltipSharing)
+        if not tooltipOK then Print("Prestige tooltip sharing unavailable: " .. tostring(tooltipError)) end
 
         stage = "main window"
         OpenPrestigeUI()
