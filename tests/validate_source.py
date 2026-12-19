@@ -82,21 +82,21 @@ tooltip_add = source.split("local function HasPrestigeTooltipLine", 1)[1].split(
     "local function RefreshPrestigeTooltipForSender", 1
 )[0]
 require(
-    'GameTooltip:HookScript("OnTooltipSetUnit"' in tooltip_hook
-    and 'GameTooltip:HookScript("OnUpdate"' in tooltip_hook
-    and "EnsureCurrentUnitTooltip" in tooltip_hook
+    'pcall(hook, GameTooltip, "OnUpdate", EnsureCurrentUnitTooltip)' in tooltip_hook
+    and "elapsed < 0.12" in tooltip_hook
     and "tooltip.__foreverPrestigeCurrentUnit" in tooltip_hook
-    and "HasPrestigeTooltipLine" in source
+    and "FindPrestigeTooltipLine" in source
     and 'text:find("Prestige Level:", 1, true)' in tooltip_add
-    and 'AddPrestigeLevelToTooltip(tooltip, unit)' in tooltip_add,
-    "Prestige Level is restored whenever Blizzard clears the visible unit tooltip, without duplicate lines",
+    and "waiting for addon data" in tooltip_add
+    and 'AddPrestigeLevelToTooltip(tooltip, unit)' in tooltip_hook,
+    "Prestige tooltip uses a throttled safe hook and replaces temporary peer placeholders",
 )
 tooltip_refresh = source.split("local function RefreshPrestigeTooltipForSender", 1)[1].split(
     "local function InstallPrestigeTooltipSharing", 1
 )[0]
 require(
-    "GameTooltip.__foreverPrestigeUnit = nil" in tooltip_refresh
-    and tooltip_refresh.index("GameTooltip.__foreverPrestigeUnit = nil") < tooltip_refresh.index("GameTooltip:SetUnit(unit)"),
+    "GameTooltip.__foreverPrestigeCurrentUnit = unit" in tooltip_refresh
+    and "GameTooltip.SetUnit, GameTooltip, unit" in tooltip_refresh,
     "a received peer Prestige Level refreshes the hovered player's tooltip",
 )
 
@@ -959,4 +959,15 @@ require(
     and "IsSecretValue(id)" in data_source
     and "IsSecretValue(v)" in data_source,
     "data ingestion rejects restricted item links, IDs and metadata values",
+)
+
+
+hud_font_fn = source.split("local function ApplyPrestigeHUDFont", 1)[1].split(
+    "-- HUD appearance options", 1
+)[0]
+require(
+    'type(fontString.SetFont) == "function"' in hud_font_fn
+    and "pcall(fontString.SetFont, fontString" in hud_font_fn
+    and 'type(fontString.GetStringWidth) == "function"' in source,
+    "HUD font operations tolerate missing FontString methods on the Forever client",
 )
