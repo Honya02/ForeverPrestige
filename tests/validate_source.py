@@ -674,9 +674,10 @@ require(
 )
 require(
     "local function RecordKnownProfessionRecipes()" in data_source
-    and "C_TradeSkillUI.GetAllProfessionTradeSkillLines" in data_source
-    and "C_TradeSkillUI.GetProfessionInfoBySkillLineID" in data_source
-    and "C_TradeSkillUI.GetProfessionSpells" in data_source
+    and "local catalog = BuildRecipeCatalog()" in data_source
+    and "IsRecipeSpellKnown(recipeID, tradeskill)" in data_source
+    and "tradeskill.GetAllProfessionTradeSkillLines" in data_source
+    and "tradeskill.GetProfessionInfoBySkillLineID" in data_source
     and 'API.RecordID("recipes", recipeID' in data_source,
     "known profession recipes are backfilled from spellbook history and current known recipe spells",
 )
