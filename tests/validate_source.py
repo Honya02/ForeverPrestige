@@ -688,6 +688,7 @@ require(
     and "C_PetJournal.GetPetInfoTableByPetID" in data_source
     and "journal.GetPetInfoTableBySpeciesID" in data_source
     and "C_TradeSkillUI.GetProfessionSpells" in data_source
+    and "catalog.byID[recipeID] = skillLineID or 0" in data_source
     and "C_Reputation.GetFactionDataByIndex" in data_source
     and "COLLECTION_REPUTATION_EXALTED_" in data_source
     and "COLLECTION_TOTAL_" in data_source
