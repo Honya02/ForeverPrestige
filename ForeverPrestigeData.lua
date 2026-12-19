@@ -84,6 +84,7 @@ function API.IsDatabaseAvailable()
 end
 
 function API.GetDatabaseRecord(domain, id)
+    if IsSecretValue(id) then return nil end
     local validID = tonumber(id)
     if not validID or validID <= 0 or validID ~= math.floor(validID) then return nil end
     return GetDatabaseRecord(domain, validID)
@@ -965,7 +966,9 @@ function API.RecordID(domain, value, metadata)
             local safe = {}
             for k, v in pairs(metadata) do
                 local kind = type(v)
-                if type(k) == "string" and (kind == "string" or kind == "number" or kind == "boolean") then
+                if not IsSecretValue(k) and not IsSecretValue(v)
+                    and type(k) == "string"
+                    and (kind == "string" or kind == "number" or kind == "boolean") then
                     safe[k] = v
                 end
             end
@@ -982,7 +985,9 @@ function API.RecordID(domain, value, metadata)
         local safe = {}
         for k, v in pairs(metadata) do
             local kind = type(v)
-            if type(k) == "string" and (kind == "string" or kind == "number" or kind == "boolean") then
+            if not IsSecretValue(k) and not IsSecretValue(v)
+                and type(k) == "string"
+                and (kind == "string" or kind == "number" or kind == "boolean") then
                 safe[k] = v
             end
         end
@@ -1026,7 +1031,7 @@ local function CreatureIDFromGUID(guid)
 end
 
 local function ItemIDFromLink(message)
-    if type(message) ~= "string" then return nil end
+    if IsSecretValue(message) or type(message) ~= "string" then return nil end
     return ValidID(message:match("|Hitem:(%d+)"))
 end
 
@@ -1301,7 +1306,8 @@ end
 local function RecordSeenCreature(unit)
     if type(UnitGUID) ~= "function" then return false end
     local ok, guid = pcall(UnitGUID, unit)
-    return ok and RecordSeenCreatureGUID(guid, unit) or false
+    if not ok or IsSecretValue(guid) then return false end
+    return RecordSeenCreatureGUID(guid, unit)
 end
 
 local function RecordCurrentZone()
@@ -1498,11 +1504,15 @@ frame:SetScript("OnEvent", function(_, event, ...)
 
     elseif event == "ENCOUNTER_END" then
         local encounterID, encounterName, difficultyID, groupSize, success = ...
-        if tonumber(success) == 1 then
+        if not IsSecretValue(success) and tonumber(success) == 1 then
+            local safeName = not IsSecretValue(encounterName) and type(encounterName) == "string"
+                and encounterName or nil
+            local safeDifficulty = not IsSecretValue(difficultyID) and tonumber(difficultyID) or nil
+            local safeGroupSize = not IsSecretValue(groupSize) and tonumber(groupSize) or nil
             API.RecordID("bosses", encounterID, {
-                name = type(encounterName) == "string" and encounterName or nil,
-                difficulty = tonumber(difficultyID),
-                groupSize = tonumber(groupSize),
+                name = safeName,
+                difficulty = safeDifficulty,
+                groupSize = safeGroupSize,
             })
         end
 
