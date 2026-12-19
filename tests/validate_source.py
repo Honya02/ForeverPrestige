@@ -370,13 +370,23 @@ require(
 )
 
 
+addon_toc = Path("ForeverPrestige_Forever.toc").read_text(encoding="utf-8")
+release_workflow = Path(".github/workflows/release.yml").read_text(encoding="utf-8")
 require(
-    "## OptionalDeps: NorgannonDB" in Path("ForeverPrestige_Forever.toc").read_text(encoding="utf-8")
+    "## Dependencies: NorgannonDB" in addon_toc
     and "NorgannonDB.RequireSchema" in data_source
     and "NorgannonDB.Get" in data_source
     and "function API.IsDatabaseAvailable()" in data_source
     and "function API.GetDatabaseRecord(domain, id)" in data_source,
-    "NorgannonDB schema-compatible metadata enrichment is optional and never blocks addon startup",
+    "ForeverPrestige declares NorgannonDB as a required, load-before dependency",
+)
+require(
+    'NORGANNONDB_COMMIT="d3d144a8b2d32ae7fb6a0390141f35b3aa55d216"' in release_workflow
+    and "codeload.github.com/zmarotrix/NorgannonDB/tar.gz/$NORGANNONDB_COMMIT" in release_workflow
+    and "dist/ForeverPrestige/NorgannonDB/LICENSE" in release_workflow
+    and "dist/ForeverPrestige/NorgannonDB/NOTICE.md" in release_workflow
+    and "NorgannonDB.toc" in release_workflow,
+    "release packaging bundles a pinned NorgannonDB source copy with its GPL and upstream notices",
 )
 
 
