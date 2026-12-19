@@ -5531,7 +5531,7 @@ local function BuildAchievementsPage(page)
     local SUB_ORDER = {
         Questing = { "Quest Types", "Repeatable Quests", "Eastern Kingdoms", "Kalimdor" },
         Combat = { "Creatures", "Elites", "Rares", "Bosses" },
-        Collection = { "Head", "Shoulders", "Chest", "Wrists", "Hands", "Waist", "Legs", "Feet", "Back", "Wands", "One-Handed Axes", "One-Handed Swords", "One-Handed Maces", "Daggers", "Fist Weapons", "Shields", "Off-hand Items", "Two-Handed Axes", "Two-Handed Swords", "Two-Handed Maces", "Staves", "Polearms", "Bows", "Guns", "Crossbows", "Warglaives", "Paired Weapons", "Mounts", "Battle Pets", "Recipes", "Professions", "Reputation", "Overall" },
+        Collection = { "Head", "Shoulders", "Chest", "Wrists", "Hands", "Waist", "Legs", "Feet", "Back", "Wands", "One-Handed Axes", "One-Handed Swords", "One-Handed Maces", "Daggers", "Fist Weapons", "Shields", "Off-hand Items", "Two-Handed Axes", "Two-Handed Swords", "Two-Handed Maces", "Staves", "Polearms", "Bows", "Guns", "Crossbows", "Warglaives", "Paired Weapons", "Mounts", "Battle Pets", "Recipes", "Professions", "Alchemy", "Blacksmithing", "Cooking", "Enchanting", "Engineering", "First Aid", "Fishing", "Herbalism", "Leatherworking", "Mining", "Skinning", "Tailoring", "Reputation", "Overall" },
     }
     local QUEST_TYPE_STATS = {
         questProfession = true, questDungeon = true, questRaid = true, questGroup = true,
