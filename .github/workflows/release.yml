@@ -100,6 +100,69 @@ jobs:
           mkdir -p dist/ForeverPrestige
           cp ForeverPrestige.lua ForeverPrestigeData.lua ForeverPrestige_Forever.toc dist/ForeverPrestige/
           if [[ -d Textures ]]; then cp -R Textures dist/ForeverPrestige/; fi
+
+          # Bundle the exact, reviewed WoW Forever NorgannonDB source revision.
+          # Keep its addon folder separate and preserve its GPL and upstream notices.
+          NORGANNONDB_COMMIT="d3d144a8b2d32ae7fb6a0390141f35b3aa55d216"
+          curl --fail --location --silent --show-error \
+            "https://codeload.github.com/zmarotrix/NorgannonDB/tar.gz/$NORGANNONDB_COMMIT" \
+            --output /tmp/NorgannonDB.tar.gz
+          mkdir -p /tmp/NorgannonDB-src dist/ForeverPrestige/NorgannonDB
+          tar -xzf /tmp/NorgannonDB.tar.gz -C /tmp/NorgannonDB-src --strip-components=1
+          cp /tmp/NorgannonDB-src/NorgannonDB.toc \
+            /tmp/NorgannonDB-src/LICENSE \
+            /tmp/NorgannonDB-src/NOTICE.md \
+            /tmp/NorgannonDB-src/README.md \
+            dist/ForeverPrestige/NorgannonDB/
+          cp -R /tmp/NorgannonDB-src/core \
+            /tmp/NorgannonDB-src/data \
+            /tmp/NorgannonDB-src/locales \
+            /tmp/NorgannonDB-src/media \
+            dist/ForeverPrestige/NorgannonDB/
+
+          test -s dist/ForeverPrestige/NorgannonDB/NorgannonDB.toc
+          test -s dist/ForeverPrestige/NorgannonDB/LICENSE
+          test -s dist/ForeverPrestige/NorgannonDB/NOTICE.md
+          grep -q '^## Version: 1.7.1
+          unzip -t "$ZIP"
+
+          echo "tag=$TAG" >> "$GITHUB_OUTPUT"
+          echo "zip=$ZIP" >> "$GITHUB_OUTPUT"
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Create GitHub Release and upload ZIP
+        if: github.event_name == 'push'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          gh release create "${{ steps.package.outputs.tag }}" \
+            "${{ steps.package.outputs.zip }}" \
+            --target "$GITHUB_SHA" \
+            --title "ForeverPrestige ${{ steps.package.outputs.tag }}" \
+            --generate-notes
+ dist/ForeverPrestige/NorgannonDB/NorgannonDB.toc
+          grep -q '^## X-License: GPL-3.0
+          unzip -t "$ZIP"
+
+          echo "tag=$TAG" >> "$GITHUB_OUTPUT"
+          echo "zip=$ZIP" >> "$GITHUB_OUTPUT"
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Create GitHub Release and upload ZIP
+        if: github.event_name == 'push'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          gh release create "${{ steps.package.outputs.tag }}" \
+            "${{ steps.package.outputs.zip }}" \
+            --target "$GITHUB_SHA" \
+            --title "ForeverPrestige ${{ steps.package.outputs.tag }}" \
+            --generate-notes
+ dist/ForeverPrestige/NorgannonDB/NorgannonDB.toc
+          grep -q '^## Dependencies:' dist/ForeverPrestige/ForeverPrestige_Forever.toc
+
           (cd dist && zip -r "../$ZIP" ForeverPrestige)
           unzip -t "$ZIP"
 
