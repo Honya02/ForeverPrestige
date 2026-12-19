@@ -1184,6 +1184,143 @@ local function DiscoverXPFonts()
 end
 
 local XP_FONTS = DiscoverXPFonts()
+
+-- ---------------------------------------------------------
+-- Every font the client can load.
+-- WoW has no API that lists font *files*, so the list is gathered from every
+-- source that can name one: all global Font objects, LibSharedMedia (which
+-- ElvUI and most font addons register into) and the well-known Blizzard files.
+-- Saved settings store an index into XP_FONTS. The original list keeps its
+-- indices; extra fonts get permanent slots from a registry in the account
+-- database, so a selection never silently changes when addons come and go.
+-- ---------------------------------------------------------
+do
+local XP_BASE_FONT_COUNT = #XP_FONTS
+XP_FONTS.limit = XP_BASE_FONT_COUNT
+
+local KNOWN_FONT_FILES = {
+    { "Friz Quadrata", "Fonts\\FRIZQT__.TTF" }, { "Friz Quadrata (Cyrillic)", "Fonts\\FRIZQT___CYR.TTF" },
+    { "Arial Narrow", "Fonts\\ARIALN.TTF" }, { "Morpheus", "Fonts\\MORPHEUS.TTF" },
+    { "Morpheus (Cyrillic)", "Fonts\\MORPHEUS_CYR.TTF" }, { "Skurri", "Fonts\\SKURRI.TTF" },
+    { "Skurri (Cyrillic)", "Fonts\\SKURRI_CYR.TTF" }, { "Damage Numbers", "Fonts\\K_Damage.TTF" },
+    { "Page Text", "Fonts\\K_Pagetext.TTF" }, { "2002", "Fonts\\2002.TTF" }, { "2002 Bold", "Fonts\\2002B.TTF" },
+    { "AR CrystalzcuheiGBK Demibold", "Fonts\\ARHei.ttf" }, { "AR ZhongkaiGBK Medium", "Fonts\\ARKai_C.ttf" },
+    { "AR ZhongkaiGBK Medium (Combat)", "Fonts\\ARKai_T.ttf" }, { "Blizzard Heiti Bold", "Fonts\\bHEI01B.ttf" },
+    { "Blizzard Heiti", "Fonts\\bHEI00M.ttf" }, { "Blizzard Kai", "Fonts\\bKAI00M.ttf" },
+    { "Blizzard Lei", "Fonts\\bLEI00D.ttf" },
+}
+
+local function NormalizeFontPath(path)
+    return string.lower((tostring(path):gsub("/", "\\")))
+end
+
+local function PrettyFontName(path)
+    local file = tostring(path):match("([^\\/]+)$") or tostring(path)
+    file = file:gsub("%.[Tt][Tt][Ff]$", "")
+    file = file:gsub("%.[Oo][Tt][Ff]$", "")
+    file = file:gsub("_+", " ")
+    file = file:gsub("%s+$", "")
+    return file ~= "" and file or tostring(path)
+end
+
+local function CollectFontCandidates()
+    local candidates = {}
+    local function Add(path, name)
+        if type(path) ~= "string" or path == "" then return end
+        local key = NormalizeFontPath(path)
+        if not candidates[key] then
+            candidates[key] = { path = path, name = name or PrettyFontName(path) }
+        elseif name and candidates[key].fromFile then
+            candidates[key].name = name
+            candidates[key].fromFile = nil
+        end
+        if not name then candidates[key].fromFile = true end
+    end
+
+    -- LibSharedMedia registrations (names are the ones users know from ElvUI).
+    local ok, lsm = pcall(function()
+        return LibStub and LibStub("LibSharedMedia-3.0", true)
+    end)
+    if ok and lsm and type(lsm.HashTable) == "function" then
+        local okTable, fonts = pcall(lsm.HashTable, lsm, "font")
+        if okTable and type(fonts) == "table" then
+            for name, path in pairs(fonts) do Add(path, tostring(name)) end
+        end
+    end
+
+    -- Every Font object the UI defines.
+    for _, value in pairs(_G) do
+        if type(value) == "table" and type(value.GetObjectType) == "function" and type(value.GetFont) == "function" then
+            local okType, objectType = pcall(value.GetObjectType, value)
+            if okType and objectType == "Font" then
+                local okFont, path = pcall(value.GetFont, value)
+                if okFont then Add(path, nil) end
+            end
+        end
+    end
+
+    -- Well-known client files, verified by actually loading them.
+    if UIParent and UIParent.CreateFontString then
+        local probe = UIParent:CreateFontString(nil, "OVERLAY")
+        for _, entry in ipairs(KNOWN_FONT_FILES) do
+            local key = NormalizeFontPath(entry[2])
+            if not candidates[key] then
+                pcall(probe.SetFont, probe, "Fonts\\FRIZQT__.TTF", 12, "")
+                local okSet = pcall(probe.SetFont, probe, entry[2], 12, "")
+                local current = okSet and probe:GetFont() or nil
+                if current and NormalizeFontPath(current) == key then
+                    Add(entry[2], entry[1])
+                end
+            end
+        end
+    end
+    return candidates
+end
+
+XP_FONTS.extend = function()
+    local db = ForeverPrestigeAccountDB
+    if type(db) ~= "table" then return end
+    if type(db.fontRegistry) ~= "table" then db.fontRegistry = {} end
+    local registry = db.fontRegistry
+
+    local candidates = CollectFontCandidates()
+    local baseSeen = {}
+    for index = 1, XP_BASE_FONT_COUNT do
+        if XP_FONTS[index] then baseSeen[NormalizeFontPath(XP_FONTS[index].path)] = true end
+    end
+    local registered = {}
+    for _, path in ipairs(registry) do registered[NormalizeFontPath(path)] = true end
+
+    local fresh = {}
+    for key, candidate in pairs(candidates) do
+        if not baseSeen[key] and not registered[key] then fresh[#fresh + 1] = candidate end
+    end
+    table.sort(fresh, function(a, b) return string.lower(a.name) < string.lower(b.name) end)
+    for _, candidate in ipairs(fresh) do registry[#registry + 1] = candidate.path end
+
+    local usedNames = {}
+    for index = 1, XP_BASE_FONT_COUNT do
+        if XP_FONTS[index] then usedNames[string.lower(XP_FONTS[index].name)] = true end
+    end
+    for index, path in ipairs(registry) do
+        local key = NormalizeFontPath(path)
+        local candidate = candidates[key]
+        local slot = XP_BASE_FONT_COUNT + index
+        if candidate and not baseSeen[key] then
+            local name = candidate.name
+            if usedNames[string.lower(name)] then
+                name = name .. " (" .. PrettyFontName(candidate.path) .. ")"
+            end
+            usedNames[string.lower(name)] = true
+            XP_FONTS[slot] = { name = name, path = candidate.path }
+        else
+            XP_FONTS[slot] = nil
+        end
+    end
+    XP_FONTS.limit = XP_BASE_FONT_COUNT + #registry
+end
+
+end -- do (font discovery)
 local XP_COLORS = {
     { name = "Epic Purple", hex = "ffa335ee", r = 0.639, g = 0.208, b = 0.933 },
     { name = "Gold", hex = "ffffd34e", r = 1, g = 0.827, b = 0.306 },
@@ -3670,6 +3807,7 @@ local T = {
     green = { 0.30, 0.80, 0.45, 1 },
     accent = { 0.96, 0.73, 0.26, 1 },
 }
+T.fontPath = STANDARD_FONT
 
 local refreshers = {}
 local relayouts = {}
@@ -3715,7 +3853,7 @@ end
 
 local function Text(parent, size, color, justify, layer)
     local fontString = parent:CreateFontString(nil, layer or "OVERLAY")
-    fontString:SetFont(STANDARD_FONT, math.max(8, size + fontDelta), "")
+    fontString:SetFont(T.fontPath, math.max(8, size + fontDelta), "")
     color = color or T.text
     fontString:SetTextColor(color[1], color[2], color[3], color[4] or 1)
     fontString:SetJustifyH(justify or "LEFT")
@@ -3726,8 +3864,15 @@ end
 local function ApplyFontDelta(delta)
     fontDelta = delta
     for _, item in ipairs(textUsers) do
-        item.fs:SetFont(STANDARD_FONT, math.max(8, item.size + fontDelta), "")
+        item.fs:SetFont(T.fontPath, math.max(8, item.size + fontDelta), "")
     end
+end
+
+-- Interface font: index into XP_FONTS, or nothing for the default WoW font.
+UI.ApplyUIFont = function(index)
+    local font = tonumber(index) and XP_FONTS[tonumber(index)] or nil
+    T.fontPath = font and font.path or STANDARD_FONT
+    ApplyFontDelta(fontDelta)
 end
 
 local function AddBorder(frame, color, size)
@@ -3930,7 +4075,7 @@ local function BuildMenu()
                 if item.font then
                     row.label:SetFont(item.font, 13 + fontDelta, "OUTLINE")
                 else
-                    row.label:SetFont(STANDARD_FONT, 12 + fontDelta, "")
+                    row.label:SetFont(T.fontPath, 12 + fontDelta, "")
                 end
                 if item.value == self.selected then
                     row.label:SetTextColor(T.accent[1], T.accent[2], T.accent[3], 1)
@@ -4068,7 +4213,7 @@ local function Slider(parent, label, minValue, maxValue, step, get, set, format)
     edit:SetSize(58, 20)
     edit:SetPoint("TOPRIGHT", frame, "TOPRIGHT", 0, -19)
     edit:SetAutoFocus(false)
-    edit:SetFont(STANDARD_FONT, 12, "")
+    edit:SetFont(T.fontPath, 12, "")
     edit:SetJustifyH("CENTER")
     edit:SetTextColor(T.text[1], T.text[2], T.text[3], 1)
     edit.bg = Tex(edit, "BACKGROUND", T.panelHi)
@@ -4163,7 +4308,7 @@ local function Dropdown(parent, label, getItems, get, set)
         if fontPath then
             button.label:SetFont(fontPath, 12 + fontDelta, "OUTLINE")
         else
-            button.label:SetFont(STANDARD_FONT, 12 + fontDelta, "")
+            button.label:SetFont(T.fontPath, 12 + fontDelta, "")
         end
     end
     button:SetScript("OnClick", function()
@@ -4329,10 +4474,16 @@ end
 -- ---------------------------------------------------------
 
 local function FontItems()
-    local items = {}
-    for index, font in ipairs(XP_FONTS) do
-        items[#items + 1] = { value = index, text = font.name, font = font.path }
+    if not UI.fontsScanned then
+        UI.fontsScanned = true
+        pcall(XP_FONTS.extend)   -- pick up fonts from addons that loaded after login
     end
+    local items = {}
+    for index = 1, XP_FONTS.limit or #XP_FONTS do
+        local font = XP_FONTS[index]
+        if font then items[#items + 1] = { value = index, text = font.name, font = font.path } end
+    end
+    table.sort(items, function(a, b) return string.lower(a.text) < string.lower(b.text) end)
     return items
 end
 
@@ -4535,6 +4686,17 @@ local function BuildGeneralPanel(parent)
             ApplyFontDelta(value)
         end,
         function(value) return (value >= 0 and "+" or "") .. math.floor(value + 0.5) end))
+    L:Add(Dropdown(L.content, "Interface font",
+        function()
+            local items = FontItems()
+            table.insert(items, 1, { value = 0, text = "Default (WoW)" })
+            return items
+        end,
+        function() return Opt("uiFont", 0) end,
+        function(value)
+            S().uiFont = value
+            UI.ApplyUIFont(value)
+        end))
     L:Add(Swatch(L.content, "Accent color",
         function() return T.accent[1], T.accent[2], T.accent[3], 1 end,
         function(r, g, b)
@@ -4544,7 +4706,7 @@ local function BuildGeneralPanel(parent)
     L:Row(function(p)
         return Button(p, "Reset window", 140, 24, function()
             local settings = S()
-            settings.uiScale, settings.uiAlpha, settings.uiFontDelta = nil, nil, nil
+            settings.uiScale, settings.uiAlpha, settings.uiFontDelta, settings.uiFont = nil, nil, nil, nil
             settings.uiAccentR, settings.uiAccentG, settings.uiAccentB = nil, nil, nil
             settings.windowW, settings.windowH, settings.windowPoint = nil, nil, nil
             if uiFrame then
@@ -4554,6 +4716,7 @@ local function BuildGeneralPanel(parent)
                 uiFrame:SetPoint("CENTER", UIParent, "CENTER", 0, 0)
                 uiFrame.bg:SetAlpha(0.97)
             end
+            UI.ApplyUIFont(0)
             ApplyFontDelta(0)
             ApplyAccent(0.96, 0.73, 0.26)
             L:Refresh()
@@ -4847,7 +5010,7 @@ end
 
 
 local PROFILE_KEYS = {
-    "uiScale", "uiAlpha", "uiFontDelta", "uiAccentR", "uiAccentG", "uiAccentB", "windowW", "windowH",
+    "uiScale", "uiAlpha", "uiFontDelta", "uiFont", "uiAccentR", "uiAccentG", "uiAccentB", "windowW", "windowH",
     "showPrestigeXPBar", "prestigeBarX", "prestigeBarY", "prestigeBarWidth", "prestigeBarHeight", "prestigeBarScale",
     "prestigeBarColor", "prestigeBarFillR", "prestigeBarFillG", "prestigeBarFillB", "prestigeBarFillA", "prestigeBarBgR", "prestigeBarBgG",
     "prestigeBarBgB", "prestigeBarBgA", "prestigeBarBorderR", "prestigeBarBorderG", "prestigeBarBorderB",
@@ -4906,6 +5069,7 @@ local function ApplyImportedSettings()
     InitializeProfile(ForeverPrestigeDB)
     local settings = S()
     windowAlpha = tonumber(settings.uiAlpha) or 0.97
+    UI.ApplyUIFont(settings.uiFont)
     ApplyFontDelta(tonumber(settings.uiFontDelta) or 0)
     ApplyAccent(tonumber(settings.uiAccentR) or 0.96, tonumber(settings.uiAccentG) or 0.73, tonumber(settings.uiAccentB) or 0.26)
     if uiFrame then
@@ -4926,7 +5090,7 @@ local function BuildProfilesPanel(parent)
     local L = NewPanel(parent)
     local selected = ""
     local name = CreateFrame("EditBox", nil, L.content)
-    name:SetSize(240, 22); name:SetAutoFocus(false); name:SetFont(STANDARD_FONT, 12, "")
+    name:SetSize(240, 22); name:SetAutoFocus(false); name:SetFont(T.fontPath, 12, "")
     name:SetTextColor(T.text[1], T.text[2], T.text[3], 1); name:SetMaxLetters(32)
     name.bg = Tex(name, "BACKGROUND", T.panelHi); name.bg:SetAllPoints(name); AddBorder(name, T.border, 1)
     name:SetText("My profile")
@@ -4971,7 +5135,7 @@ local function BuildProfilesPanel(parent)
     transfer:SetSize(450, 62); transfer:SetAutoFocus(false)
     if transfer.SetMultiLine then transfer:SetMultiLine(true) end
     if transfer.SetMaxLetters then transfer:SetMaxLetters(4096) end
-    transfer:SetFont(STANDARD_FONT, 10, ""); transfer:SetTextColor(T.text[1], T.text[2], T.text[3], 1)
+    transfer:SetFont(T.fontPath, 10, ""); transfer:SetTextColor(T.text[1], T.text[2], T.text[3], 1)
     transfer:SetJustifyH("LEFT"); transfer:SetJustifyV("TOP")
     transfer.bg = Tex(transfer, "BACKGROUND", T.panelHi); transfer.bg:SetAllPoints(transfer); AddBorder(transfer, T.border, 1)
     L:Add(transfer, 66)
@@ -5836,6 +6000,8 @@ OpenPrestigeUI = function(tab, toggle)
         local settings = S()
         windowAlpha = Opt("uiAlpha", 0.97)
         fontDelta = Opt("uiFontDelta", 0)
+        local savedUIFont = tonumber(settings.uiFont) and XP_FONTS[tonumber(settings.uiFont)]
+        if savedUIFont then T.fontPath = savedUIFont.path end
         if settings.uiAccentR and settings.uiAccentG and settings.uiAccentB then
             T.accent[1], T.accent[2], T.accent[3] = settings.uiAccentR, settings.uiAccentG, settings.uiAccentB
         end
@@ -6214,6 +6380,9 @@ local function InitializeAddon()
 
         stage = "quest location catalog"
         BuildQuestLocationCatalog(ForeverPrestigeDB)
+
+        stage = "font list"
+        pcall(XP_FONTS.extend)
 
         stage = "Prestige HUD"
         CreatePrestigeHUD()

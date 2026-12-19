@@ -2,7 +2,7 @@
 ## Title: ForeverPrestige
 ## Notes: Prestige progression beyond level 60
 ## Author: ForeverPrestige
-## Version: 0.8.0.108
+## Version: 0.8.0.109
 ## SavedVariables: ForeverPrestigeAccountDB
 ## SavedVariablesPerCharacter: ForeverPrestigeDB
 ## Dependencies: NorgannonDB
