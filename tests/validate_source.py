@@ -745,21 +745,39 @@ require(
 )
 
 
-# Transmog slot achievements are grouped under their matching armor-slot subcategories.
+# Collection is a three-level tree: Collection > section > detail.
 require(
     "Collection =" in source
     and 'local MAIN_ORDER = { "Questing", "Combat", "Exploration", "Dungeons & Raids", "Prestige", "Legacy", "Collection" }' in source
-    and 'Collection = { "Armor", "Weapons", "Tradecrafts", "Mounts", "Pets", "Reputation", "Overall" }' in source
+    and 'Collection = { "Transmog", "Tradecrafts", "Mounts", "Pets", "Reputation", "Overall" }' in source
     and "local TRANSMOG_SUBCATEGORIES = {" in source
-    and "if a.transmogSlot then return TRANSMOG_SUBCATEGORIES[a.transmogSlot] end" in source
-    and "if a.transmogOverall or a.collectionOverall then return \"Overall\" end" in source
+    and 'if a.transmogSlot or a.transmogOverall then return "Transmog" end' in source
+    and 'if a.transmogSlot then return TRANSMOG_SUBCATEGORIES[a.transmogSlot] end' in source
+    and 'if a.transmogOverall then return "Overall" end' in source
+    and "local function ThirdCategoryOf(a, subKey)" in source
+    and "collectionSubgroup" in source
     and "Armor" in source
     and "Weapons" in source
     and "Tradecrafts" in source
     and "Pets" in source
-    and "Reputation" in source
-    and "a.collectionGroup" in source,
-    "Collection groups armor, weapons and tradecrafts into a compact category tree",
+    and "Reputation" in source,
+    "Collection groups transmog and tradecrafts into nested three-level categories",
+)
+tree_fn = source.split("local function BuildAchievementsPage", 1)[1].split(
+    "local function BuildHistoryPage", 1
+)[0]
+require(
+    'local selMain, selSub, selThird = "ALL", nil, nil' in tree_fn
+    and "children = {}, childList = {}" in tree_fn
+    and "local childInfo = selThird and subInfo.children[selThird]" in tree_fn
+    and "for _, child in ipairs(sub.childList) do" in tree_fn
+    and "28, 22, selThird == child.key" in tree_fn,
+    "achievement tree renders and filters a third nested level without changing row styling",
+)
+require(
+    "collectionSubgroup = subgroup" in data_source
+    and '"Tradecrafts", false, professionName' in data_source,
+    "profession recipe achievements are nested under their matching Tradecrafts profession",
 )
 
 
