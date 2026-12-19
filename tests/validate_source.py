@@ -943,7 +943,7 @@ require(
     and "type(ForeverPrestigeAccountDB.legacyAchievementIDs) == \"table\"" in source,
     "achievement checking initializes account-wide nested SavedVariables safely",
 )
-tooltip_block = source.split("local function HasPrestigeTooltipLine", 1)[1].split(
+tooltip_block = source.split("local function FindPrestigeTooltipLine", 1)[1].split(
     "local eventFrame = CreateFrame", 1
 )[0]
 require(
