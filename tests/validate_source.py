@@ -86,7 +86,7 @@ require(
     and "elapsed < 0.12" in tooltip_hook
     and "tooltip.__foreverPrestigeCurrentUnit" in tooltip_hook
     and "FindPrestigeTooltipLine" in source
-    and 'text:find("Prestige Level:", 1, true)' in tooltip_add
+    and 'lineText:find("Prestige Level:", 1, true)' in tooltip_add
     and "waiting for addon data" in tooltip_add
     and 'pcall(AddPrestigeLevelToTooltip, tooltip, unit)' in tooltip_hook,
     "Prestige tooltip uses a throttled safe hook and replaces temporary peer placeholders",
