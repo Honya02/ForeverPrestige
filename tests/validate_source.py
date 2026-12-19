@@ -78,14 +78,18 @@ require(
 tooltip_hook = source.split("local function InstallPrestigeTooltipSharing", 1)[1].split(
     "local eventFrame = CreateFrame", 1
 )[0]
+tooltip_add = source.split("local function HasPrestigeTooltipLine", 1)[1].split(
+    "local function RefreshPrestigeTooltipForSender", 1
+)[0]
 require(
-    'if type(GameTooltip.HookScript) == "function" then' in tooltip_hook
-    and 'GameTooltip:HookScript("OnTooltipSetUnit"' in tooltip_hook
-    and 'tooltip.__foreverPrestigeUnit = nil' in tooltip_hook
-    and 'AddPrestigeLevelToTooltip(tooltip, unit)' in tooltip_hook
-    and 'hooksecurefunc, GameTooltip, "SetUnit"' not in tooltip_hook
-    and 'QueuePrestigeTooltipUpdate' not in tooltip_hook,
-    "unit tooltip appends Prestige Level synchronously after Blizzard finishes populating and can refresh the same unit",
+    'GameTooltip:HookScript("OnTooltipSetUnit"' in tooltip_hook
+    and 'GameTooltip:HookScript("OnUpdate"' in tooltip_hook
+    and "EnsureCurrentUnitTooltip" in tooltip_hook
+    and "tooltip.__foreverPrestigeCurrentUnit" in tooltip_hook
+    and "HasPrestigeTooltipLine" in source
+    and 'text:find("Prestige Level:", 1, true)' in tooltip_add
+    and 'AddPrestigeLevelToTooltip(tooltip, unit)' in tooltip_add,
+    "Prestige Level is restored whenever Blizzard clears the visible unit tooltip, without duplicate lines",
 )
 tooltip_refresh = source.split("local function RefreshPrestigeTooltipForSender", 1)[1].split(
     "local function InstallPrestigeTooltipSharing", 1
@@ -93,7 +97,7 @@ tooltip_refresh = source.split("local function RefreshPrestigeTooltipForSender",
 require(
     "GameTooltip.__foreverPrestigeUnit = nil" in tooltip_refresh
     and tooltip_refresh.index("GameTooltip.__foreverPrestigeUnit = nil") < tooltip_refresh.index("GameTooltip:SetUnit(unit)"),
-    "a received peer Prestige Level clears the tooltip guard before rebuilding the hovered player's tooltip",
+    "a received peer Prestige Level refreshes the hovered player's tooltip",
 )
 
 hud_icon_fn = source.split("local function CreatePrestigeHUD", 1)[1].split(
