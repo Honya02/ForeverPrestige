@@ -650,16 +650,17 @@ require(
 # known recipes, factions and encountered NPCs are tracked independently.
 require(
     "local function RecordKnownMounts()" in data_source
-    and 'GetNumCompanions, "MOUNT"' in data_source
-    and 'GetCompanionInfo, "MOUNT", index' in data_source
-    and 'API.RecordID("mounts", creatureID, metadata)' in data_source,
-    "owned mount companions are backfilled by their creature IDs and associated spell IDs",
+    and "C_MountJournal" in data_source
+    and "journal.GetMountIDs" in data_source
+    and "journal.GetMountInfoByID" in data_source
+    and 'API.RecordID("mounts", mountID' in data_source,
+    "owned mounts are backfilled from the native mount journal by mount ID",
 )
 require(
     "local function RecordKnownPets()" in data_source
     and 'GetNumCompanions, "CRITTER"' in data_source
     and "C_PetJournal.GetOwnedPetIDs" in data_source
-    and "C_PetJournal.GetPetInfoByPetID" in data_source
+    and "C_PetJournal.GetPetInfoTableByPetID" in data_source
     and 'API.RecordID("pets", speciesID' in data_source,
     "vanity companions and owned battle-pet species are backfilled without counting unowned journal entries",
 )
