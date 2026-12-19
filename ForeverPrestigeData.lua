@@ -747,7 +747,7 @@ local function ReadReputationCollection()
     return snapshot
 end
 local function AddCollectionMilestones(achievementList, idPrefix, label, description,
-    stat, maximum, icon, group, overall)
+    stat, maximum, icon, group, overall, subgroup)
     local added = 0
     for _, target in ipairs(BuildTransmogMilestones(maximum)) do
         local id = idPrefix .. target
@@ -767,6 +767,7 @@ local function AddCollectionMilestones(achievementList, idPrefix, label, descrip
                 target = target,
                 collectionGroup = group,
                 collectionOverall = overall and true or nil,
+                collectionSubgroup = subgroup,
                 reward = math.max(1000, target * 100),
             }
             added = added + 1
@@ -777,9 +778,9 @@ end
 
 local function AddExtendedCollectionAchievements(achievementList, snapshot)
     local added = 0
-    local function AddMilestones(prefix, label, description, stat, maximum, icon, group, overall)
+    local function AddMilestones(prefix, label, description, stat, maximum, icon, group, overall, subgroup)
         added = added + AddCollectionMilestones(
-            achievementList, prefix, label, description, stat, maximum, icon, group, overall
+            achievementList, prefix, label, description, stat, maximum, icon, group, overall, subgroup
         )
     end
 
@@ -818,7 +819,7 @@ local function AddExtendedCollectionAchievements(achievementList, snapshot)
                     "collectionRecipes_" .. skillLineID,
                     maximum,
                     PROFESSION_ICON_BY_SKILL_LINE[skillLineID] or "Interface\\Icons\\Trade_Engineering",
-                    "Tradecrafts"
+                    "Tradecrafts", false, professionName
                 )
             end
         end
