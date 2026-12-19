@@ -117,153 +117,10 @@ local ACHIEVEMENTS = {
 
     -- Additional Questing milestones. Progress is based exclusively on the
     -- unique numeric Quest IDs reported by WoW Forever's quest APIs/events.
-    {
-        id = "QUEST_10",
-        icon = "Interface\\Icons\\\\INV_Scroll_02",
-        category = "Questing",
-        name = "A Helping Hand",
-        description = "Complete 10 unique quests.",
-        type = "stat",
-        stat = "completedQuests",
-        target = 10,
-        reward = 15000,
-    },
-    {
-        id = "QUEST_25",
-        icon = "Interface\\Icons\\\\INV_Misc_Map_01",
-        category = "Questing",
-        name = "Local Hero",
-        description = "Complete 25 unique quests.",
-        type = "stat",
-        stat = "completedQuests",
-        target = 25,
-        reward = 20000,
-    },
-    {
-        id = "QUEST_50",
-        icon = "Interface\\Icons\\\\INV_Misc_Book_09",
-        category = "Questing",
-        name = "Quest Apprentice",
-        description = "Complete 50 unique quests.",
-        type = "stat",
-        stat = "completedQuests",
-        target = 50,
-        reward = 25000,
-    },
-    {
-        id = "QUEST_750",
-        icon = "Interface\\Icons\\\\Achievement_Quests_Completed_08",
-        category = "Questing",
-        name = "Veteran Questmaster",
-        description = "Complete 750 unique quests.",
-        type = "stat",
-        stat = "completedQuests",
-        target = 750,
-        reward = 150000,
-    },
-    {
-        id = "QUEST_1500",
-        icon = "Interface\\Icons\\\\Achievement_Quests_Completed_07",
-        category = "Questing",
-        name = "Hero of Azeroth",
-        description = "Complete 1,500 unique quests.",
-        type = "stat",
-        stat = "completedQuests",
-        target = 1500,
-        reward = 250000,
-    },
-    {
-        id = "QUEST_3000",
-        icon = "Interface\\Icons\\\\INV_Misc_Book_07",
-        category = "Questing",
-        name = "Legendary Adventurer",
-        description = "Complete 3,000 unique quests.",
-        type = "stat",
-        stat = "completedQuests",
-        target = 3000,
-        reward = 500000,
-    },
-    {
-        id = "QUEST_4000",
-        icon = "Interface\\Icons\\\\INV_Misc_Book_11",
-        category = "Questing",
-        name = "Eternal Wanderer",
-        description = "Complete 4,000 unique quests.",
-        type = "stat",
-        stat = "completedQuests",
-        target = 4000,
-        reward = 650000,
-    },
 
 
-    -- Quest metadata achievements. Each completed Quest ID is assigned to at most one
-    -- subtype using the Forever client quest tag/type metadata.
-    {
-        id = "QUEST_NORMAL_25",
-        icon = "Interface\\Icons\\INV_Scroll_03",
-        category = "Questing",
-        name = "Everyday Adventurer 25",
-        description = "Complete 25 unique normal quests in WoW Forever.",
-        type = "stat",
-        stat = "questNormal",
-        target = 25,
-        reward = 60000,
-    },
-    {
-        id = "QUEST_NORMAL_100",
-        icon = "Interface\\Icons\\INV_Scroll_03",
-        category = "Questing",
-        name = "Everyday Adventurer 100",
-        description = "Complete 100 unique normal quests in WoW Forever.",
-        type = "stat",
-        stat = "questNormal",
-        target = 100,
-        reward = 60000,
-    },
-    {
-        id = "QUEST_NORMAL_250",
-        icon = "Interface\\Icons\\INV_Scroll_03",
-        category = "Questing",
-        name = "Everyday Adventurer 250",
-        description = "Complete 250 unique normal quests in WoW Forever.",
-        type = "stat",
-        stat = "questNormal",
-        target = 250,
-        reward = 60000,
-    },
-    {
-        id = "QUEST_NORMAL_500",
-        icon = "Interface\\Icons\\INV_Scroll_03",
-        category = "Questing",
-        name = "Everyday Adventurer 500",
-        description = "Complete 500 unique normal quests in WoW Forever.",
-        type = "stat",
-        stat = "questNormal",
-        target = 500,
-        reward = 60000,
-    },
-    {
-        id = "QUEST_PROFESSION_1",
-        icon = "Interface\\Icons\\Trade_BlackSmithing",
-        category = "Questing",
-        name = "Trade & Tradition 1",
-        description = "Complete 1 unique profession quests in WoW Forever.",
-        type = "stat",
-        stat = "questProfession",
-        target = 1,
-        reward = 15000,
-    },
-    {
-        id = "QUEST_PROFESSION_5",
-        icon = "Interface\\Icons\\Trade_BlackSmithing",
-        category = "Questing",
-        name = "Trade & Tradition 5",
-        description = "Complete 5 unique profession quests in WoW Forever.",
-        type = "stat",
-        stat = "questProfession",
-        target = 5,
-        reward = 25000,
-    },
+    -- A small set of genuinely distinct quest types. Every Quest ID is assigned
+    -- to at most one subtype; location and continent completion are tracked separately.
     {
         id = "QUEST_PROFESSION_10",
         icon = "Interface\\Icons\\Trade_BlackSmithing",
@@ -274,39 +131,6 @@ local ACHIEVEMENTS = {
         stat = "questProfession",
         target = 10,
         reward = 40000,
-    },
-    {
-        id = "QUEST_PROFESSION_25",
-        icon = "Interface\\Icons\\Trade_BlackSmithing",
-        category = "Questing",
-        name = "Trade & Tradition 25",
-        description = "Complete 25 unique profession quests in WoW Forever.",
-        type = "stat",
-        stat = "questProfession",
-        target = 25,
-        reward = 60000,
-    },
-    {
-        id = "QUEST_DUNGEON_1",
-        icon = "Interface\\Icons\\Achievement_Dungeon_ClassicDungeonMaster",
-        category = "Questing",
-        name = "Dungeon Delver 1",
-        description = "Complete 1 unique dungeon quests in WoW Forever.",
-        type = "stat",
-        stat = "questDungeon",
-        target = 1,
-        reward = 15000,
-    },
-    {
-        id = "QUEST_DUNGEON_5",
-        icon = "Interface\\Icons\\Achievement_Dungeon_ClassicDungeonMaster",
-        category = "Questing",
-        name = "Dungeon Delver 5",
-        description = "Complete 5 unique dungeon quests in WoW Forever.",
-        type = "stat",
-        stat = "questDungeon",
-        target = 5,
-        reward = 25000,
     },
     {
         id = "QUEST_DUNGEON_10",
@@ -320,28 +144,6 @@ local ACHIEVEMENTS = {
         reward = 40000,
     },
     {
-        id = "QUEST_DUNGEON_25",
-        icon = "Interface\\Icons\\Achievement_Dungeon_ClassicDungeonMaster",
-        category = "Questing",
-        name = "Dungeon Delver 25",
-        description = "Complete 25 unique dungeon quests in WoW Forever.",
-        type = "stat",
-        stat = "questDungeon",
-        target = 25,
-        reward = 60000,
-    },
-    {
-        id = "QUEST_RAID_1",
-        icon = "Interface\\Icons\\Achievement_Boss_Ragnaros",
-        category = "Questing",
-        name = "Raid Campaigner 1",
-        description = "Complete 1 unique raid quests in WoW Forever.",
-        type = "stat",
-        stat = "questRaid",
-        target = 1,
-        reward = 15000,
-    },
-    {
         id = "QUEST_RAID_5",
         icon = "Interface\\Icons\\Achievement_Boss_Ragnaros",
         category = "Questing",
@@ -349,50 +151,6 @@ local ACHIEVEMENTS = {
         description = "Complete 5 unique raid quests in WoW Forever.",
         type = "stat",
         stat = "questRaid",
-        target = 5,
-        reward = 25000,
-    },
-    {
-        id = "QUEST_RAID_10",
-        icon = "Interface\\Icons\\Achievement_Boss_Ragnaros",
-        category = "Questing",
-        name = "Raid Campaigner 10",
-        description = "Complete 10 unique raid quests in WoW Forever.",
-        type = "stat",
-        stat = "questRaid",
-        target = 10,
-        reward = 40000,
-    },
-    {
-        id = "QUEST_RAID_25",
-        icon = "Interface\\Icons\\Achievement_Boss_Ragnaros",
-        category = "Questing",
-        name = "Raid Campaigner 25",
-        description = "Complete 25 unique raid quests in WoW Forever.",
-        type = "stat",
-        stat = "questRaid",
-        target = 25,
-        reward = 60000,
-    },
-    {
-        id = "QUEST_GROUP_1",
-        icon = "Interface\\Icons\\Achievement_GuildPerk_EverybodysFriend",
-        category = "Questing",
-        name = "Strength in Numbers 1",
-        description = "Complete 1 unique group quests in WoW Forever.",
-        type = "stat",
-        stat = "questGroup",
-        target = 1,
-        reward = 15000,
-    },
-    {
-        id = "QUEST_GROUP_5",
-        icon = "Interface\\Icons\\Achievement_GuildPerk_EverybodysFriend",
-        category = "Questing",
-        name = "Strength in Numbers 5",
-        description = "Complete 5 unique group quests in WoW Forever.",
-        type = "stat",
-        stat = "questGroup",
         target = 5,
         reward = 25000,
     },
@@ -408,39 +166,6 @@ local ACHIEVEMENTS = {
         reward = 40000,
     },
     {
-        id = "QUEST_GROUP_25",
-        icon = "Interface\\Icons\\Achievement_GuildPerk_EverybodysFriend",
-        category = "Questing",
-        name = "Strength in Numbers 25",
-        description = "Complete 25 unique group quests in WoW Forever.",
-        type = "stat",
-        stat = "questGroup",
-        target = 25,
-        reward = 60000,
-    },
-    {
-        id = "QUEST_PVP_1",
-        icon = "Interface\\Icons\\Achievement_PVP_A_01",
-        category = "Questing",
-        name = "Call to Arms 1",
-        description = "Complete 1 unique PvP quests in WoW Forever.",
-        type = "stat",
-        stat = "questPvP",
-        target = 1,
-        reward = 15000,
-    },
-    {
-        id = "QUEST_PVP_5",
-        icon = "Interface\\Icons\\Achievement_PVP_A_01",
-        category = "Questing",
-        name = "Call to Arms 5",
-        description = "Complete 5 unique PvP quests in WoW Forever.",
-        type = "stat",
-        stat = "questPvP",
-        target = 5,
-        reward = 25000,
-    },
-    {
         id = "QUEST_PVP_10",
         icon = "Interface\\Icons\\Achievement_PVP_A_01",
         category = "Questing",
@@ -450,28 +175,6 @@ local ACHIEVEMENTS = {
         stat = "questPvP",
         target = 10,
         reward = 40000,
-    },
-    {
-        id = "QUEST_PVP_25",
-        icon = "Interface\\Icons\\Achievement_PVP_A_01",
-        category = "Questing",
-        name = "Call to Arms 25",
-        description = "Complete 25 unique PvP quests in WoW Forever.",
-        type = "stat",
-        stat = "questPvP",
-        target = 25,
-        reward = 60000,
-    },
-    {
-        id = "QUEST_HEROIC_1",
-        icon = "Interface\\Icons\\Achievement_Dungeon_Heroic",
-        category = "Questing",
-        name = "Heroic Undertakings 1",
-        description = "Complete 1 unique heroic quests in WoW Forever.",
-        type = "stat",
-        stat = "questHeroic",
-        target = 1,
-        reward = 15000,
     },
     {
         id = "QUEST_HEROIC_5",
@@ -485,17 +188,6 @@ local ACHIEVEMENTS = {
         reward = 25000,
     },
     {
-        id = "QUEST_HEROIC_10",
-        icon = "Interface\\Icons\\Achievement_Dungeon_Heroic",
-        category = "Questing",
-        name = "Heroic Undertakings 10",
-        description = "Complete 10 unique heroic quests in WoW Forever.",
-        type = "stat",
-        stat = "questHeroic",
-        target = 10,
-        reward = 40000,
-    },
-    {
         id = "QUEST_LEGENDARY_1",
         icon = "Interface\\Icons\\Achievement_Quests_Completed_08",
         category = "Questing",
@@ -505,17 +197,6 @@ local ACHIEVEMENTS = {
         stat = "questLegendary",
         target = 1,
         reward = 15000,
-    },
-    {
-        id = "QUEST_LEGENDARY_5",
-        icon = "Interface\\Icons\\Achievement_Quests_Completed_08",
-        category = "Questing",
-        name = "Legendary Deeds 5",
-        description = "Complete 5 unique legendary quests in WoW Forever.",
-        type = "stat",
-        stat = "questLegendary",
-        target = 5,
-        reward = 25000,
     },
 
     -- Repeatable quest achievements use the client's IsRepeatableQuest metadata.
@@ -1225,6 +906,7 @@ local function InitializeProfile(profile)
     profile.completedQuests = profile.completedQuests or 0
     profile.completedQuestIDs = profile.completedQuestIDs or {}
     profile.questMetadataIDs = profile.questMetadataIDs or {}
+    profile.questLocationQuestIDs = profile.questLocationQuestIDs or {}
     profile.repeatableQuestIDs = profile.repeatableQuestIDs or {}
     profile.history = profile.history or {}
     profile.achievements = profile.achievements or {}
@@ -2758,6 +2440,265 @@ local function TrackQuestMetadata(profile, questID)
     return true
 end
 
+local QUEST_LOCATION_BY_ID = {}
+local QUEST_LOCATION_CATALOG = {}
+local QUEST_CONTINENT_CATALOG = {}
+
+local function HasQuestMaskBit(mask, bitValue)
+    mask = tonumber(mask) or 0
+    bitValue = tonumber(bitValue) or 0
+    if mask <= 0 or bitValue <= 0 then return false end
+    return math.floor(mask / bitValue) % 2 >= 1
+end
+
+local function GetQuestDatabaseRecord(db, kind, id)
+    if type(db) ~= "table" then return nil end
+    if type(db.Peek) == "function" then
+        local ok, record = pcall(db.Peek, db, kind, id)
+        if ok and type(record) == "table" then return record end
+    end
+    if type(db.Get) == "function" then
+        local ok, record = pcall(db.Get, db, kind, id)
+        if ok and type(record) == "table" then return record end
+    end
+    local collection = db[kind]
+    if type(collection) == "table" then
+        return collection[id] or collection[tostring(id)]
+    end
+    return nil
+end
+
+local function GetQuestLocationMapInfo(mapID)
+    if not mapID or type(C_Map) ~= "table"
+        or type(C_Map.GetMapInfo) ~= "function" then
+        return nil
+    end
+    local ok, info = pcall(C_Map.GetMapInfo, mapID)
+    return ok and type(info) == "table" and info or nil
+end
+
+local function ResolveQuestContinent(db, mapID, areaID)
+    local currentMapID = tonumber(mapID)
+    local visited = {}
+    for _ = 1, 12 do
+        if not currentMapID or currentMapID <= 0 or visited[currentMapID] then break end
+        visited[currentMapID] = true
+        local info = GetQuestLocationMapInfo(currentMapID)
+        if not info then break end
+        if tonumber(info.mapType) == 2 then
+            return "MAP_" .. tostring(info.mapID or currentMapID),
+                type(info.name) == "string" and info.name or ("Continent " .. tostring(currentMapID))
+        end
+        currentMapID = tonumber(info.parentMapID)
+    end
+
+    local zones = type(db) == "table" and db.zones or nil
+    local parent = tonumber(areaID)
+    visited = {}
+    for _ = 1, 12 do
+        local zone = parent and zones and (zones[parent] or zones[tostring(parent)])
+        if not parent or parent <= 0 or visited[parent] or type(zone) ~= "table" then break end
+        visited[parent] = true
+        local nextParent = tonumber(zone.parent)
+        if not nextParent or nextParent <= 0 then
+            if type(zone.name) == "string" and zone.name ~= "" then
+                return "AREA_" .. tostring(parent), zone.name
+            end
+            break
+        end
+        parent = nextParent
+    end
+    return nil, nil
+end
+
+local function BuildQuestLocationCatalog(profile)
+    QUEST_LOCATION_BY_ID = {}
+    QUEST_LOCATION_CATALOG = {}
+    QUEST_CONTINENT_CATALOG = {}
+
+    local db = NorgannonDB
+    if type(db) ~= "table" or type(db.quests) ~= "table"
+        or type(db.RequireSchema) ~= "function" then
+        return false
+    end
+    local schemaOK, supported = pcall(db.RequireSchema, db, 1, 3)
+    if not schemaOK or supported ~= true then return false end
+
+    local raceID, classID
+    if type(UnitRace) == "function" then
+        local ok, _, _, id = pcall(UnitRace, "player")
+        if ok then raceID = tonumber(id) end
+    end
+    if type(UnitClass) == "function" then
+        local ok, _, _, id = pcall(UnitClass, "player")
+        if ok then classID = tonumber(id) end
+    end
+
+    local raceMask = db.enums and db.enums.raceMaskById
+        and raceID and tonumber(db.enums.raceMaskById[raceID])
+    local classMask = classID and classID > 0 and (2 ^ (classID - 1)) or nil
+    local mapLookup = db.maps and db.maps.areaToUiMap
+
+    for rawQuestID in pairs(db.quests) do
+        local questID = tonumber(rawQuestID)
+        if questID and questID > 0 and questID == math.floor(questID) then
+            local quest = GetQuestDatabaseRecord(db, "quests", questID)
+            if type(quest) == "table" and quest.hidden ~= true then
+                local areaID = tonumber(quest.zoneOrSort)
+                local flags = tonumber(quest.flags) or 0
+                local repeatable = math.floor(flags / 1) % 2 >= 1
+                local raceOK = true
+                local classOK = true
+                local requiredRaces = tonumber(quest.races) or 0
+                local requiredClasses = tonumber(quest.classes) or 0
+                if requiredRaces > 0 and raceMask then
+                    raceOK = HasQuestMaskBit(requiredRaces, raceMask)
+                end
+                if requiredClasses > 0 and classMask then
+                    classOK = HasQuestMaskBit(requiredClasses, classMask)
+                end
+
+                if areaID and areaID > 0 and not repeatable and raceOK and classOK then
+                    local zone = GetQuestDatabaseRecord(db, "zones", areaID)
+                    local mapID = mapLookup and tonumber(mapLookup[areaID])
+                    if not mapID and type(zone) == "table" then
+                        mapID = tonumber(zone.uiMapId)
+                    end
+                    local mapInfo = GetQuestLocationMapInfo(mapID)
+                    local locationKey = mapID and ("MAP_" .. tostring(mapID))
+                        or ("AREA_" .. tostring(areaID))
+                    local location = QUEST_LOCATION_CATALOG[locationKey]
+                    if not location then
+                        local zoneName = mapInfo and mapInfo.name
+                            or (type(zone) == "table" and zone.name)
+                            or ("Zone " .. tostring(areaID))
+                        location = {
+                            key = locationKey,
+                            name = zoneName,
+                            mapID = mapID,
+                            areaID = areaID,
+                            total = 0,
+                        }
+                        local continentKey, continentName =
+                            ResolveQuestContinent(db, mapID, areaID)
+                        location.continentKey = continentKey
+                        location.continentName = continentName
+                        QUEST_LOCATION_CATALOG[locationKey] = location
+                        if continentKey then
+                            local continent = QUEST_CONTINENT_CATALOG[continentKey]
+                            if not continent then
+                                continent = {
+                                    key = continentKey,
+                                    name = continentName,
+                                    total = 0,
+                                }
+                                QUEST_CONTINENT_CATALOG[continentKey] = continent
+                            end
+                        end
+                    end
+                    location.total = location.total + 1
+                    QUEST_LOCATION_BY_ID[questID] = locationKey
+                    if location.continentKey then
+                        local continent = QUEST_CONTINENT_CATALOG[location.continentKey]
+                        if continent then continent.total = continent.total + 1 end
+                    end
+                end
+            end
+        end
+    end
+
+    if profile then
+        profile.questLocationQuestIDs = profile.questLocationQuestIDs or {}
+        profile.stats = profile.stats or {}
+        for _, location in pairs(QUEST_LOCATION_CATALOG) do
+            location.stat = "questLocation_" .. location.key
+            profile.stats[location.stat] = tonumber(profile.stats[location.stat]) or 0
+            local id = "QUEST_LOCATION_" .. location.key
+            local exists = false
+            for _, achievement in ipairs(ACHIEVEMENTS) do
+                if achievement.id == id then exists = true break end
+            end
+            if not exists then
+                ACHIEVEMENTS[#ACHIEVEMENTS + 1] = {
+                    id = id,
+                    icon = "Interface\\Icons\\INV_Misc_Map_01",
+                    category = "Questing",
+                    name = "Loremaster: " .. location.name,
+                    description = "Complete all " .. FormatNumber(location.total)
+                        .. " eligible quests in " .. location.name .. ".",
+                    type = "stat",
+                    stat = location.stat,
+                    target = location.total,
+                    reward = math.max(10000, math.min(150000, location.total * 1000)),
+                }
+            end
+            if location.continentKey then
+                local continent = QUEST_CONTINENT_CATALOG[location.continentKey]
+                if continent then
+                    continent.stat = "questContinent_" .. continent.key
+                    profile.stats[continent.stat] = tonumber(profile.stats[continent.stat]) or 0
+                end
+            end
+        end
+        for _, continent in pairs(QUEST_CONTINENT_CATALOG) do
+            local id = "QUEST_CONTINENT_" .. continent.key
+            local exists = false
+            for _, achievement in ipairs(ACHIEVEMENTS) do
+                if achievement.id == id then exists = true break end
+            end
+            if not exists then
+                ACHIEVEMENTS[#ACHIEVEMENTS + 1] = {
+                    id = id,
+                    icon = "Interface\\Icons\\Achievement_Quests_Completed_08",
+                    category = "Questing",
+                    name = "Loremaster of " .. continent.name,
+                    description = "Complete all " .. FormatNumber(continent.total)
+                        .. " eligible quests across " .. continent.name .. ".",
+                    type = "stat",
+                    stat = continent.stat,
+                    target = continent.total,
+                    reward = math.max(50000, math.min(300000, continent.total * 250)),
+                }
+            end
+        end
+        SyncQuestLocations(profile)
+    end
+    return next(QUEST_LOCATION_BY_ID) ~= nil
+end
+
+local function TrackQuestLocation(profile, questID)
+    if not profile then return false end
+    questID = tonumber(questID)
+    local locationKey = questID and QUEST_LOCATION_BY_ID[questID]
+    if not locationKey then return false end
+
+    profile.questLocationQuestIDs = profile.questLocationQuestIDs or {}
+    local questKey = tostring(questID)
+    if profile.questLocationQuestIDs[questKey] then return false end
+    profile.questLocationQuestIDs[questKey] = true
+
+    local location = QUEST_LOCATION_CATALOG[locationKey]
+    if not location then return false end
+    profile.stats = profile.stats or {}
+    profile.stats[location.stat] = (tonumber(profile.stats[location.stat]) or 0) + 1
+    if location.continentKey then
+        local continent = QUEST_CONTINENT_CATALOG[location.continentKey]
+        if continent and continent.stat then
+            profile.stats[continent.stat] = (tonumber(profile.stats[continent.stat]) or 0) + 1
+        end
+    end
+    return true
+end
+
+function SyncQuestLocations(profile)
+    if not profile or type(profile.completedQuestIDs) ~= "table" then return false end
+    local changed = false
+    for questKey in pairs(profile.completedQuestIDs) do
+        if TrackQuestLocation(profile, tonumber(questKey)) then changed = true end
+    end
+    return changed
+end
+
 local function TrackRepeatableQuest(profile, questID, countTurnIn)
     if not profile or type(profile.stats) ~= "table"
         or type(C_QuestLog) ~= "table"
@@ -2834,13 +2775,14 @@ local function ImportCompletedQuests(profile, completedIDs)
     local countChanged = total ~= (tonumber(profile.completedQuests) or 0)
     profile.completedQuests = total
     local metadataChanged = SyncQuestMetadata(profile)
+    local locationChanged = SyncQuestLocations(profile)
 
     if imported > 0 then
         Print("Imported " .. FormatNumber(imported)
             .. " previously completed quests (" .. FormatNumber(total)
             .. " unique quests total).")
     end
-    if imported > 0 or countChanged or metadataChanged then
+    if imported > 0 or countChanged or metadataChanged or locationChanged then
         CheckAchievements(profile)
         if RefreshPrestigeUI then RefreshPrestigeUI() end
     end
@@ -2900,6 +2842,7 @@ local function RegisterQuest(profile, questID, questXP)
     profile.completedQuestIDs[questKey] = true
     profile.completedQuests = profile.completedQuests + 1
     TrackQuestMetadata(profile, questID)
+    TrackQuestLocation(profile, questID)
     TrackRepeatableQuest(profile, questID, true)
 
     questXP = math.max(0, math.floor(tonumber(questXP) or 0))
@@ -6098,6 +6041,9 @@ local function InitializeAddon()
             and type(ForeverPrestigeData.AttachAchievements) == "function" then
             ForeverPrestigeData.AttachAchievements(ACHIEVEMENTS)
         end
+
+        stage = "quest location catalog"
+        BuildQuestLocationCatalog(ForeverPrestigeDB)
 
         stage = "Prestige HUD"
         CreatePrestigeHUD()
