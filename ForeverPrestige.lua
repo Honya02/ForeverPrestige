@@ -5531,7 +5531,7 @@ local function BuildAchievementsPage(page)
     local SUB_ORDER = {
         Questing = { "Quest Types", "Repeatable Quests", "Eastern Kingdoms", "Kalimdor" },
         Combat = { "Creatures", "Elites", "Rares", "Bosses" },
-        Collection = { "Head", "Shoulders", "Chest", "Wrists", "Hands", "Waist", "Legs", "Feet", "Back", "Overall" },
+        Collection = { "Head", "Shoulders", "Chest", "Wrists", "Hands", "Waist", "Legs", "Feet", "Back", "Wands", "One-Handed Axes", "One-Handed Swords", "One-Handed Maces", "Daggers", "Fist Weapons", "Shields", "Off-hand Items", "Two-Handed Axes", "Two-Handed Swords", "Two-Handed Maces", "Staves", "Polearms", "Bows", "Guns", "Crossbows", "Warglaives", "Paired Weapons", "Overall" },
     }
     local QUEST_TYPE_STATS = {
         questProfession = true, questDungeon = true, questRaid = true, questGroup = true,
@@ -5544,6 +5544,24 @@ local function BuildAchievementsPage(page)
     local TRANSMOG_SUBCATEGORIES = {
         HEAD = "Head", SHOULDERS = "Shoulders", CHEST = "Chest", WRISTS = "Wrists",
         HANDS = "Hands", WAIST = "Waist", LEGS = "Legs", FEET = "Feet", BACK = "Back",
+        WAND = "Wands",
+        ONEH_AXE = "One-Handed Axes",
+        ONEH_SWORD = "One-Handed Swords",
+        ONEH_MACE = "One-Handed Maces",
+        DAGGER = "Daggers",
+        FIST = "Fist Weapons",
+        SHIELD = "Shields",
+        HOLDABLE = "Off-hand Items",
+        TWOH_AXE = "Two-Handed Axes",
+        TWOH_SWORD = "Two-Handed Swords",
+        TWOH_MACE = "Two-Handed Maces",
+        STAFF = "Staves",
+        POLEARM = "Polearms",
+        BOW = "Bows",
+        GUN = "Guns",
+        CROSSBOW = "Crossbows",
+        WARGLAIVES = "Warglaives",
+        PAIRED = "Paired Weapons",
     }
     local dungeonGroups = {}
 
