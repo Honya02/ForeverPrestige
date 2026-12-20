@@ -1135,7 +1135,7 @@ require(
 
 # The Prestige number must be anchored to the center disc, with persisted X/Y
 # offsets exposed as settings and included in reset/import/export profile keys.
-hud_update = source.split("local function UpdatePrestigeHUD()", 1)[1].split(
+hud_update = source.split("local function UpdatePrestigeHUD(progressOnly)", 1)[1].split(
     "local function CreatePrestigeHUD()", 1
 )[0]
 hud_create = source.split("local function CreatePrestigeHUD()", 1)[1].split(
