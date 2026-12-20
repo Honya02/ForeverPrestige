@@ -957,6 +957,8 @@ local function InitializeProfile(profile)
     profile.testQuestCounter = math.max(0, tonumber(profile.testQuestCounter) or 0)
 
     profile.settings = type(profile.settings) == "table" and profile.settings or {}
+    profile.settings.showMinimapButton = profile.settings.showMinimapButton ~= false
+    profile.settings.minimapButtonAngle = tonumber(profile.settings.minimapButtonAngle) or 45
     profile.settings.showAchievementToast = profile.settings.showAchievementToast ~= false
     profile.settings.showPrestigeLevelTooltip = profile.settings.showPrestigeLevelTooltip ~= false
     profile.settings.showFloatingXP = profile.settings.showFloatingXP ~= false
@@ -5135,6 +5137,14 @@ local function BuildGeneralPanel(parent)
         end)
     end, nil, 24)
 
+    L:Add(Check(L.content, "Minimap button",
+        function() return S().showMinimapButton ~= false end,
+        function(value)
+            S().showMinimapButton = value
+            if UI.UpdateMinimapButton then UI.UpdateMinimapButton() end
+        end,
+        "Show the ForeverPrestige icon on the minimap. Drag it around the minimap to change its position."))
+
     L:Add(Header(L.content, "Notifications"))
     L:Add(Check(L.content, "Achievement toast",
         function() return S().showAchievementToast end,
@@ -5475,6 +5485,7 @@ end
 
 local PROFILE_KEYS = {
     "uiScale", "uiAlpha", "uiFontDelta", "uiFont", "uiAccentR", "uiAccentG", "uiAccentB", "windowW", "windowH",
+    "showMinimapButton", "minimapButtonAngle",
     "showPrestigeXPBar", "prestigeBarX", "prestigeBarY", "prestigeBarWidth", "prestigeBarHeight", "prestigeBarScale",
     "prestigeBarColor", "prestigeBarFillR", "prestigeBarFillG", "prestigeBarFillB", "prestigeBarFillA", "prestigeBarBgR", "prestigeBarBgG",
     "prestigeBarBgB", "prestigeBarBgA", "prestigeBarBorderR", "prestigeBarBorderG", "prestigeBarBorderB",
@@ -5551,6 +5562,7 @@ local function ApplyImportedSettings()
         end
     end
     CreatePrestigeHUD()
+    if UI.UpdateMinimapButton then UI.UpdateMinimapButton() end
     if XP_FLOATING_FRAMES.SetNameplatePositionSampling then XP_FLOATING_FRAMES.SetNameplatePositionSampling() end
     if refreshers.settings then refreshers.settings() end
 end
@@ -6752,6 +6764,107 @@ OpenPrestigeUI = function(tab, toggle)
         ShowTab(tab)
     end
     RefreshActive()
+    if UI.CreateMinimapButton then UI.CreateMinimapButton() end
+end
+
+-- Native draggable minimap icon. No LibDBIcon dependency is required.
+UI.UpdateMinimapButton = function()
+    local button = UI.minimapButton
+    if not button or not Minimap then return end
+    local settings = S()
+    button:UpdatePosition(tonumber(settings.minimapButtonAngle) or 45)
+    if settings.showMinimapButton ~= false then
+        button:Show()
+    else
+        button:Hide()
+    end
+end
+
+UI.CreateMinimapButton = function()
+    if not Minimap or not CreateFrame then return end
+    local button = UI.minimapButton
+    if not button then
+        button = CreateFrame("Button", "ForeverPrestigeMinimapButton", Minimap)
+        button:SetSize(32, 32)
+        button:SetFrameStrata("MEDIUM")
+        button:SetFrameLevel((Minimap:GetFrameLevel() or 1) + 8)
+        button:SetMovable(true)
+        button:EnableMouse(true)
+        button:RegisterForClicks("LeftButtonUp", "RightButtonUp")
+        button:RegisterForDrag("LeftButton")
+        if button.SetClampedToScreen then button:SetClampedToScreen(true) end
+
+        button.icon = button:CreateTexture(nil, "BACKGROUND")
+        button.icon:SetTexture("Interface\\AddOns\\ForeverPrestige\\icon.tga")
+        button.icon:SetPoint("TOPLEFT", button, "TOPLEFT", 6, -6)
+        button.icon:SetPoint("BOTTOMRIGHT", button, "BOTTOMRIGHT", -6, 6)
+        button.icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
+
+        button.border = button:CreateTexture(nil, "OVERLAY")
+        button.border:SetTexture("Interface\\Minimap\\MiniMap-TrackingBorder")
+        button.border:SetAllPoints(button)
+
+        button.highlight = button:CreateTexture(nil, "HIGHLIGHT")
+        button.highlight:SetTexture("Interface\\Minimap\\UI-Minimap-ZoomButton-Highlight")
+        if button.highlight.SetBlendMode then button.highlight:SetBlendMode("ADD") end
+        button.highlight:SetAllPoints(button)
+
+        button.UpdatePosition = function(self, angle)
+            angle = tonumber(angle) or 45
+            local radius = (tonumber(Minimap:GetWidth()) or 140) * 0.5 + 5
+            local radians = math.rad(angle)
+            self:ClearAllPoints()
+            self:SetPoint("CENTER", Minimap, "CENTER",
+                math.cos(radians) * radius, math.sin(radians) * radius)
+            self.currentAngle = angle
+        end
+
+        button:SetScript("OnClick", function(self, mouseButton)
+            -- A drag may also produce a click event on some client builds.
+            if self.dragStoppedAt and GetTime and GetTime() - self.dragStoppedAt < 0.3 then
+                return
+            end
+            if mouseButton == "RightButton" then
+                OpenPrestigeUI("settings")
+            else
+                OpenPrestigeUI(nil, true)
+            end
+        end)
+        button:SetScript("OnEnter", function(self)
+            if not GameTooltip then return end
+            GameTooltip:SetOwner(self, "ANCHOR_LEFT")
+            GameTooltip:SetText("ForeverPrestige")
+            GameTooltip:AddLine("Left-click: open or close", 1, 1, 1)
+            GameTooltip:AddLine("Right-click: settings", 1, 1, 1)
+            GameTooltip:AddLine("Drag: move minimap button", 0.75, 0.75, 0.75)
+            GameTooltip:Show()
+        end)
+        button:SetScript("OnLeave", function()
+            if GameTooltip then GameTooltip:Hide() end
+        end)
+        button:SetScript("OnDragStart", function(self)
+            if not GetCursorPosition then return end
+            self:SetScript("OnUpdate", function(widget)
+                local cursorX, cursorY = GetCursorPosition()
+                local centerX, centerY = Minimap:GetCenter()
+                local scale = Minimap:GetEffectiveScale() or 1
+                local dx = cursorX - (centerX or 0) * scale
+                local dy = cursorY - (centerY or 0) * scale
+                local angle = math.deg(math.atan2(dy, dx))
+                widget:UpdatePosition(angle)
+            end)
+        end)
+        button:SetScript("OnDragStop", function(self)
+            self:SetScript("OnUpdate", nil)
+            S().minimapButtonAngle = self.currentAngle or tonumber(S().minimapButtonAngle) or 45
+            self.dragStoppedAt = GetTime and GetTime() or 0
+            UI.UpdateMinimapButton()
+        end)
+
+        UI.minimapButton = button
+    end
+
+    UI.UpdateMinimapButton()
 end
 
 RefreshPrestigeUI = function(progressOnly)

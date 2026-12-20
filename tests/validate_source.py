@@ -1387,3 +1387,42 @@ require(
     '"useDefaultAchievementSound"' in profile_keys and '"achievementSound"' in profile_keys,
     "default/custom sound mode is included in UI profile export and import",
 )
+
+minimap_defaults = source.split("local function InitializeProfile", 1)[1].split(
+    "local function InitializeDatabase", 1
+)[0]
+minimap_ui = source.split("UI.CreateMinimapButton = function()", 1)[1].split(
+    "RefreshPrestigeUI = function(progressOnly)", 1
+)[0]
+general_settings = source.split("local function BuildGeneralPanel(parent)", 1)[1].split(
+    "local function BuildBarPanel", 1
+)[0]
+minimap_profile_keys = source.split("local PROFILE_KEYS = {", 1)[1].split("\\n}", 1)[0]
+require(
+    "profile.settings.showMinimapButton = profile.settings.showMinimapButton ~= false" in minimap_defaults
+    and "profile.settings.minimapButtonAngle = tonumber(profile.settings.minimapButtonAngle) or 45" in minimap_defaults,
+    "the minimap button is enabled by default and its position is saved per character",
+)
+require(
+    'CreateFrame("Button", "ForeverPrestigeMinimapButton", Minimap)' in minimap_ui
+    and r'Interface\\AddOns\\ForeverPrestige\\icon.tga' in minimap_ui
+    and r'Interface\\Minimap\\MiniMap-TrackingBorder' in minimap_ui
+    and 'button:RegisterForDrag("LeftButton")' in minimap_ui
+    and 'button:SetScript("OnDragStart"' in minimap_ui
+    and 'button:SetScript("OnDragStop"' in minimap_ui
+    and 'OpenPrestigeUI("settings")' in minimap_ui
+    and 'OpenPrestigeUI(nil, true)' in minimap_ui,
+    "the native minimap button has the addon icon, tracking border, drag positioning and left/right click actions",
+)
+require(
+    '"Minimap button"' in general_settings
+    and "if UI.UpdateMinimapButton then UI.UpdateMinimapButton() end" in general_settings
+    and '"showMinimapButton"' in minimap_profile_keys
+    and '"minimapButtonAngle"' in minimap_profile_keys,
+    "minimap visibility and position are exposed in settings and included in UI profiles",
+)
+require(
+    "if UI.CreateMinimapButton then UI.CreateMinimapButton() end" in source
+    and "if UI.UpdateMinimapButton then UI.UpdateMinimapButton() end" in source,
+    "the minimap button is created with the main window and updated after imported settings",
+)
