@@ -1152,10 +1152,7 @@ local function PlayAchievementSound(preview)
     Print("Sound playback failed. Check the WoW sound settings and selected sound.")
 end
 
-local XP_FLOATING_FRAMES = {}
-local XP_FLOATING_ACTIVE = {}
-local eventFrame
-local SetNameplatePositionSampling
+local XP_FLOATING_FRAMES = { active = {} }
 local function DiscoverXPFonts()
     local found, seen = {}, {}
     if GetFonts and GetFontInfo then
@@ -1359,7 +1356,7 @@ local function GetXPAnchor(settings)
     return x, y
 end
 
-local function FloatingXPFrameOnUpdate(self, delta)
+XP_FLOATING_FRAMES.UpdateFrame = function(self, delta)
     local elapsed = (self.xpElapsed or 0) + delta
     self.xpElapsed = elapsed
 
@@ -1379,13 +1376,13 @@ local function FloatingXPFrameOnUpdate(self, delta)
 
     if elapsed >= duration then
         self.xpActive = false
-        XP_FLOATING_ACTIVE[self] = nil
+        XP_FLOATING_FRAMES.active[self] = nil
         self:SetScript("OnUpdate", nil)
         self:Hide()
     end
 end
 
-local function CreateFloatingXPFrame()
+XP_FLOATING_FRAMES.CreateFrame = function()
     local frame = CreateFrame("Frame", nil, UIParent)
     frame:SetFrameStrata("HIGH")
 
@@ -1401,13 +1398,13 @@ local function CreateFloatingXPFrame()
     return frame
 end
 
-local function AcquireFloatingXPFrame()
+XP_FLOATING_FRAMES.AcquireFrame = function()
     for _, frame in ipairs(XP_FLOATING_FRAMES) do
         if not frame.xpActive then
             return frame
         end
     end
-    return CreateFloatingXPFrame()
+    return XP_FLOATING_FRAMES.CreateFrame()
 end
 
 local function ShowFloatingPrestigeXP(amount, creatureName, targetUnit, targetGUID)
@@ -1424,7 +1421,7 @@ local function ShowFloatingPrestigeXP(amount, creatureName, targetUnit, targetGU
                 usedSlots[item.xpStackIndex] = true
             end
         else
-            XP_FLOATING_ACTIVE[item] = nil
+            XP_FLOATING_FRAMES.active[item] = nil
             if item then item.xpActive = false end
         end
     end
@@ -1464,7 +1461,7 @@ local function ShowFloatingPrestigeXP(amount, creatureName, targetUnit, targetGU
     local anchorX = useNameplate and nameplateX or x
     local anchorY = useNameplate and nameplateY or y
 
-    local frame = AcquireFloatingXPFrame()
+    local frame = XP_FLOATING_FRAMES.AcquireFrame()
     frame:SetSize(340, stackMode == "STACK" and 56 or 52)
     frame:SetScale(scale)
     frame:SetAlpha(1)
@@ -1481,7 +1478,7 @@ local function ShowFloatingPrestigeXP(amount, creatureName, targetUnit, targetGU
     frame.xpFadeStart = math.max(0, duration - 0.65)
     frame.xpAlpha = alpha
     frame.xpActive = true
-    XP_FLOATING_ACTIVE[frame] = true
+    XP_FLOATING_FRAMES.active[frame] = true
 
     frame:ClearAllPoints()
     frame:SetPoint(anchorPoint, UIParent, "CENTER",
@@ -1498,7 +1495,7 @@ local function ShowFloatingPrestigeXP(amount, creatureName, targetUnit, targetGU
         frame.mobText:Hide()
     end
 
-    frame:SetScript("OnUpdate", FloatingXPFrameOnUpdate)
+    frame:SetScript("OnUpdate", XP_FLOATING_FRAMES.UpdateFrame)
     frame:Show()
 end
 
@@ -5208,14 +5205,14 @@ local function BuildFloatingPanel(parent)
             function() return S().showFloatingXP end,
             function(value)
                 S().showFloatingXP = value
-                if SetNameplatePositionSampling then SetNameplatePositionSampling() end
+                if XP_FLOATING_FRAMES.SetNameplatePositionSampling then XP_FLOATING_FRAMES.SetNameplatePositionSampling() end
             end)
     end, function(p)
         return Button(p, "Preview", 100, 24, function()
             local settings = S()
             local wasEnabled = settings.showFloatingXP
             settings.showFloatingXP = true
-            if SetNameplatePositionSampling then SetNameplatePositionSampling() end
+            if XP_FLOATING_FRAMES.SetNameplatePositionSampling then XP_FLOATING_FRAMES.SetNameplatePositionSampling() end
             local previewUnit
             local previewGUID
             if settings.xpDisplayMode == "NAMEPLATE" and type(UnitGUID) == "function" then
@@ -5227,7 +5224,7 @@ local function BuildFloatingPanel(parent)
             end
             ShowFloatingPrestigeXP(100, "Defias Pillager", previewUnit, previewGUID)
             settings.showFloatingXP = wasEnabled
-            if SetNameplatePositionSampling then SetNameplatePositionSampling() end
+            if XP_FLOATING_FRAMES.SetNameplatePositionSampling then XP_FLOATING_FRAMES.SetNameplatePositionSampling() end
         end)
     end, 24)
     L:Row(function(p)
@@ -5249,7 +5246,7 @@ local function BuildFloatingPanel(parent)
             function() return S().xpDisplayMode end,
             function(value)
                 S().xpDisplayMode = value
-                if SetNameplatePositionSampling then SetNameplatePositionSampling() end
+                if XP_FLOATING_FRAMES.SetNameplatePositionSampling then XP_FLOATING_FRAMES.SetNameplatePositionSampling() end
             end)
     end, function(p)
         return Dropdown(p, "Layout",
@@ -5410,7 +5407,7 @@ local function ApplyImportedSettings()
         end
     end
     CreatePrestigeHUD()
-    if SetNameplatePositionSampling then SetNameplatePositionSampling() end
+    if XP_FLOATING_FRAMES.SetNameplatePositionSampling then XP_FLOATING_FRAMES.SetNameplatePositionSampling() end
     if refreshers.settings then refreshers.settings() end
 end
 local function BuildProfilesPanel(parent)
@@ -7069,7 +7066,7 @@ local function InstallPrestigeTooltipSharing()
     end
 end
 
-eventFrame = CreateFrame("Frame")
+local eventFrame = CreateFrame("Frame")
 eventFrame:RegisterEvent("PLAYER_LOGIN")
 eventFrame:RegisterEvent("PLAYER_ENTERING_WORLD")
 eventFrame:RegisterEvent("QUEST_COMPLETE")
@@ -7161,7 +7158,7 @@ local function InitializeAddon()
     end
 
     addonInitialized = true
-    if SetNameplatePositionSampling then SetNameplatePositionSampling() end
+    if XP_FLOATING_FRAMES.SetNameplatePositionSampling then XP_FLOATING_FRAMES.SetNameplatePositionSampling() end
     Print("Loaded successfully. Use /prestige for commands.")
 end
 
@@ -7352,7 +7349,7 @@ end)
 
 -- The nameplate sampler is attached only while floating XP is enabled in NAMEPLATE mode.
 -- This avoids an otherwise permanent per-frame OnUpdate callback in the normal fixed-position mode.
-local function UpdateNameplatePositions(self, elapsed)
+XP_FLOATING_FRAMES.UpdateNameplatePositions = function(self, elapsed)
     self.__foreverPrestigePositionElapsed =
         (self.__foreverPrestigePositionElapsed or 0) + (tonumber(elapsed) or 0)
     if self.__foreverPrestigePositionElapsed < 0.12 then return end
@@ -7360,7 +7357,7 @@ local function UpdateNameplatePositions(self, elapsed)
     pcall(NAMEPLATE_GUID_NAME_CACHE.CacheVisiblePositions)
 end
 
-SetNameplatePositionSampling = function()
+XP_FLOATING_FRAMES.SetNameplatePositionSampling = function()
     if not eventFrame then return end
     local settings = type(ForeverPrestigeDB) == "table" and ForeverPrestigeDB.settings
     local shouldSample = type(settings) == "table"
@@ -7368,14 +7365,14 @@ SetNameplatePositionSampling = function()
         and settings.showFloatingXP ~= false
 
     if shouldSample then
-        eventFrame:SetScript("OnUpdate", UpdateNameplatePositions)
+        eventFrame:SetScript("OnUpdate", XP_FLOATING_FRAMES.UpdateNameplatePositions)
     else
         eventFrame:SetScript("OnUpdate", nil)
         eventFrame.__foreverPrestigePositionElapsed = 0
     end
 end
 
-SetNameplatePositionSampling()
+XP_FLOATING_FRAMES.SetNameplatePositionSampling()
 
 -- =========================================================
 -- INITIALIZATION
