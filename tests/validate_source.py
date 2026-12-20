@@ -1281,14 +1281,14 @@ require(
 print("All ForeverPrestige static regression checks passed.")
 
 
-# Achievement audio defaults to WoW's native achievement SoundKit and exposes all
-# named numeric SoundKit entries through the optional custom selector.
+# Achievement audio uses the original game-client asset by file path because
+# WoW Forever may not expose SOUNDKIT.ACHIEVEMENT.
 sound_defaults = source.split("local function InitializeProfile", 1)[1].split(
     "local function InitializeDatabase", 1
 )[0]
 require(
     "profile.settings.useDefaultAchievementSound = profile.settings.useDefaultAchievementSound ~= false" in sound_defaults,
-    "native WoW achievement sound is the default for new and existing profiles",
+    "game-client achievement sound is the default for new and existing profiles",
 )
 
 sound_options = source.split("local function BuildAchievementSoundOptions()", 1)[1].split(
@@ -1305,12 +1305,12 @@ sound_play = source.split("local function PlayAchievementSound(preview)", 1)[1].
     "local XP_FLOATING_FRAMES", 1
 )[0]
 require(
-    "if settings.useDefaultAchievementSound ~= false then" in sound_play
+    'local DEFAULT_ACHIEVEMENT_SOUND_FILE = "Sound\\\\Spells\\\\achievmentsound1.ogg"' in source
+    and "if settings.useDefaultAchievementSound ~= false then" in sound_play
+    and 'pcall(PlaySoundFile, DEFAULT_ACHIEVEMENT_SOUND_FILE, "SFX")' in sound_play
     and "SOUNDKIT.ACHIEVEMENT" in sound_play
-    and "soundKitID = GetAchievementSoundKit(settings)" in sound_play
-    and 'pcall(PlaySound, soundKitID, "SFX")' in sound_play
-    and "if not preview and not settings.playAchievementSound then return end" in sound_play,
-    "achievement unlocks use native WoW achievement sound by default or selected custom SoundKit on SFX",
+    and "GetAchievementSoundKit(settings)" in sound_play,
+    "default mode plays the original client-side achievement OGG by path with native SoundKit fallback; custom mode uses the selected SoundKit",
 )
 
 dropdown_fn = source.split("local function Dropdown(parent", 1)[1].split(

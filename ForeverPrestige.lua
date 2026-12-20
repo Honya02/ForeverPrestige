@@ -1129,26 +1129,48 @@ local function GetAchievementSoundKit(settings)
     return option and option.soundKitID or nil
 end
 
+local DEFAULT_ACHIEVEMENT_SOUND_FILE = "Sound\\Spells\\achievmentsound1.ogg"
+
 local function PlayAchievementSound(preview)
     local settings = GetNotificationSettings()
     if not preview and not settings.playAchievementSound then return end
 
-    local soundKitID
     if settings.useDefaultAchievementSound ~= false then
-        soundKitID = type(SOUNDKIT) == "table" and SOUNDKIT.ACHIEVEMENT
-        if type(soundKitID) ~= "number" then
-            Print("The native WoW achievement sound is not exposed by this client.")
-            return
+        -- WoW Forever does not expose SOUNDKIT.ACHIEVEMENT. The original
+        -- achievement sound is present in the game client and can be played
+        -- directly by path, without requiring an addon-bundled audio copy.
+        local played = false
+        if type(PlaySoundFile) == "function" then
+            local ok, willPlay = pcall(PlaySoundFile, DEFAULT_ACHIEVEMENT_SOUND_FILE, "SFX")
+            played = ok and not not willPlay
         end
-    else
-        soundKitID = GetAchievementSoundKit(settings)
-        if not soundKitID then
-            Print("No custom SoundKit selected or SOUNDKIT is unavailable in this client.")
-            return
+
+        -- Retain SoundKit fallback for clients that do expose this enum.
+        if not played then
+            local nativeSoundKitID = type(SOUNDKIT) == "table" and SOUNDKIT.ACHIEVEMENT
+            if type(nativeSoundKitID) == "number" then
+                if type(PlaySound) == "function" then
+                    local ok, willPlay = pcall(PlaySound, nativeSoundKitID, "SFX")
+                    played = ok and not not willPlay
+                elseif C_Sound and type(C_Sound.PlaySound) == "function" then
+                    local ok, willPlay = pcall(C_Sound.PlaySound, nativeSoundKitID, "SFX")
+                    played = ok and not not willPlay
+                end
+            end
         end
+
+        if played then return end
+        Print("The WoW achievement sound could not be played. Check that the client has the original achievement audio and SFX is enabled.")
+        return
     end
 
-    -- Play on the SFX channel so the user's WoW sound-category setting applies.
+    local soundKitID = GetAchievementSoundKit(settings)
+    if not soundKitID then
+        Print("No custom SoundKit selected or SOUNDKIT is unavailable in this client.")
+        return
+    end
+
+    -- Play custom SoundKit audio on the SFX channel.
     if type(PlaySound) == "function" then
         local ok = pcall(PlaySound, soundKitID, "SFX")
         if ok then return end
@@ -5354,7 +5376,7 @@ local function BuildSoundPanel(parent)
             S().useDefaultAchievementSound = value
             if soundDropdown then soundDropdown:SetEnabled(not value) end
         end,
-        "Use the native WoW achievement unlock sound. Turn this off to select a custom SoundKit sound."))
+        "Use the original WoW achievement sound from the game client. Turn this off to select a custom SoundKit sound."))
     L:Row(function(p)
         soundDropdown = Dropdown(p, "Custom sound", SoundItems,
             function() return S().achievementSound or "ACHIEVEMENT" end,
