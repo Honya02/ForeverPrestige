@@ -1768,7 +1768,7 @@ local function FitPrestigeLevelText(fontString, fontIndex, baseSize, outline, di
 end
 
 local function UpdatePrestigeHUD()
-    if not PRESTIGE_HUD.bar and not PRESTIGE_HUD.level then return end
+    if not PRESTIGE_HUD.bar or not PRESTIGE_HUD.level then return end
     local settings = GetNotificationSettings()
     local level = tonumber(ForeverPrestigeDB.prestigeLevel) or 0
     local current = tonumber(ForeverPrestigeDB.currentXP) or 0
