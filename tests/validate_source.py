@@ -180,6 +180,22 @@ require(
     and 'settings.toastBgA' in source and 'settings.toastFontSize' in source,
     "achievement toast appearance and timing settings are applied",
 )
+
+toast_fn = source.split("local function ShowAchievementCelebration", 1)[1].split(
+    "local function ShowPrestigeLevelUp", 1
+)[0]
+require(
+    "achievement.description" in toast_fn
+    and "SetWordWrap(true)" in toast_fn
+    and "rewardXP" in toast_fn
+    and '" Prestige XP"' in toast_fn,
+    "achievement toast displays the achievement description and its Prestige XP reward",
+)
+require(
+    "ShowAchievementCelebration(achievement, achievementXP)" in source
+    and "ShowAchievementCelebration(previewAchievement, previewReward)" in source,
+    "live unlocks and toast previews pass the exact calculated Prestige XP reward",
+)
 require(
     'local function BuildProfilesPanel' in source and 'local function ExportUISettings' in source
     and 'local function ImportUISettings' in source and 'PROFILE_LOOKUP[key]' in source

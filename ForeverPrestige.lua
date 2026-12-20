@@ -1567,14 +1567,14 @@ local function ShowFloatingPrestigeXP(amount, creatureName, targetUnit, targetGU
     frame:Show()
 end
 
-local function ShowAchievementCelebration(achievement)
+local function ShowAchievementCelebration(achievement, rewardXP)
     if not UIParent or not CreateFrame or not achievement then return end
     local settings = GetNotificationSettings()
     if not settings.showAchievementToast then return end
 
     local frame = CreateFrame("Frame", nil, UIParent)
     frame:SetFrameStrata("DIALOG")
-    frame:SetSize(360, 92)
+    frame:SetSize(400, 116)
     frame:SetScale(math.max(0.75, math.min(1.5, settings.toastScale or 1)))
     if settings.toastX ~= nil and settings.toastY ~= nil then
         frame:SetPoint("CENTER", UIParent, "CENTER", settings.toastX, settings.toastY)
@@ -1615,7 +1615,7 @@ local function ShowAchievementCelebration(achievement)
 
     local icon = frame:CreateTexture(nil, "ARTWORK")
     icon:SetTexture(achievement.icon or "Interface\\Icons\\INV_Misc_Note_01")
-    icon:SetSize(58, 58)
+    icon:SetSize(64, 64)
     icon:SetPoint("LEFT", frame, "LEFT", 16, -2)
     icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
 
@@ -1628,18 +1628,30 @@ local function ShowAchievementCelebration(achievement)
     heading:SetTextColor(tonumber(settings.toastTitleR) or 1, tonumber(settings.toastTitleG) or 0.83,
         tonumber(settings.toastTitleB) or 0.31, tonumber(settings.toastTitleA) or 1)
     local name = frame:CreateFontString(nil, "OVERLAY")
-    name:SetPoint("TOPLEFT", heading, "BOTTOMLEFT", 0, -8)
-    name:SetWidth(255)
+    name:SetPoint("TOPLEFT", heading, "BOTTOMLEFT", 0, -6)
+    name:SetWidth(286)
     name:SetJustifyH("LEFT")
     name:SetFont(toastFont.path, toastFontSize + 2, "OUTLINE")
-    name:SetText(achievement.name)
+    name:SetText(achievement.name or "Achievement")
     name:SetTextColor(tonumber(settings.toastTextR) or 0.94, tonumber(settings.toastTextG) or 0.92,
         tonumber(settings.toastTextB) or 0.86, tonumber(settings.toastTextA) or 1)
-    local sub = frame:CreateFontString(nil, "OVERLAY")
-    sub:SetPoint("BOTTOMLEFT", name, "BOTTOMLEFT", 0, -18)
-    sub:SetFont(toastFont.path, math.max(8, toastFontSize - 3), "OUTLINE")
-    sub:SetText("ForeverPrestige")
-    sub:SetTextColor(0.79, 0.71, 0.54, 1)
+
+    local description = frame:CreateFontString(nil, "OVERLAY")
+    description:SetPoint("TOPLEFT", name, "BOTTOMLEFT", 0, -5)
+    description:SetWidth(286)
+    description:SetHeight(26)
+    description:SetJustifyH("LEFT")
+    description:SetJustifyV("TOP")
+    description:SetWordWrap(true)
+    description:SetFont(toastFont.path, math.max(8, toastFontSize - 3), "OUTLINE")
+    description:SetText(achievement.description or "")
+    description:SetTextColor(0.79, 0.77, 0.70, 1)
+
+    local reward = frame:CreateFontString(nil, "OVERLAY")
+    reward:SetPoint("BOTTOMLEFT", description, "BOTTOMLEFT", 0, -15)
+    reward:SetFont(toastFont.path, math.max(9, toastFontSize - 2), "OUTLINE")
+    reward:SetText("+" .. tostring(math.max(0, math.floor(tonumber(rewardXP) or 0))) .. " Prestige XP")
+    reward:SetTextColor(0.45, 0.92, 0.52, 1)
     local elapsed = 0
     local toastDuration = math.max(2, math.min(12, tonumber(settings.toastDuration) or 4.1))
     local toastAlpha = math.max(0.1, math.min(1, tonumber(settings.toastAlpha) or 1))
@@ -2440,14 +2452,15 @@ CheckAchievements = function(profile)
                     end
                     unlockedSomething = true
 
+                    local achievementXP = math.max(1, math.floor((tonumber(achievement.reward) or 0) * 0.1))
+
                     Print("|cff00ff00Achievement unlocked: "
                         .. achievement.name .. "!|r")
                     if profile == ForeverPrestigeDB then
                         PlayAchievementSound(false)
-                        ShowAchievementCelebration(achievement)
+                        ShowAchievementCelebration(achievement, achievementXP)
                     end
 
-                    local achievementXP = math.max(1, math.floor((tonumber(achievement.reward) or 0) * 0.1))
                     Print("Reward: " .. achievementXP
                         .. " Prestige XP.")
 
@@ -5430,7 +5443,9 @@ local function BuildToastPanel(parent)
             local settings = S()
             local wasEnabled = settings.showAchievementToast
             settings.showAchievementToast = true
-            ShowAchievementCelebration(ACHIEVEMENTS[1])
+            local previewAchievement = ACHIEVEMENTS[1]
+            local previewReward = math.max(1, math.floor((tonumber(previewAchievement.reward) or 0) * 0.1))
+            ShowAchievementCelebration(previewAchievement, previewReward)
             settings.showAchievementToast = wasEnabled
         end)
     end, 24)
