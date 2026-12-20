@@ -1198,7 +1198,7 @@ require(
 )
 require(
     'local function AddXPToProfile(profile, amount, source, skipAchievements, targetName, targetUnit, targetGUID)' in source
-    and 'ShowFloatingPrestigeXP(amount, targetName, targetUnit, targetGUID)' in source
+    and 'pcall(ShowFloatingPrestigeXP, amount, targetName, targetUnit, targetGUID)' in source
     and 'local function RegisterKill(profile, targetGUID, classification, creatureName, targetUnit)' in source
     and 'creatureName or "Unknown creature",\n        targetUnit,\n        targetGUID' in source
     and 'RegisterAnonymousKill(classification, nameplateUnit)' in source,
