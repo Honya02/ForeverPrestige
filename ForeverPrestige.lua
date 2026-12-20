@@ -1574,7 +1574,8 @@ local function ShowAchievementCelebration(achievement)
 
     local frame = CreateFrame("Frame", nil, UIParent)
     frame:SetFrameStrata("DIALOG")
-    frame:SetSize(360, 92)
+    frame:SetFrameLevel(80)
+    frame:SetSize(410, 112)
     frame:SetScale(math.max(0.75, math.min(1.5, settings.toastScale or 1)))
     if settings.toastX ~= nil and settings.toastY ~= nil then
         frame:SetPoint("CENTER", UIParent, "CENTER", settings.toastX, settings.toastY)
@@ -1591,55 +1592,83 @@ local function ShowAchievementCelebration(achievement)
 
     local bg = frame:CreateTexture(nil, "BACKGROUND")
     bg:SetTexture("Interface\\Buttons\\WHITE8X8")
-    bg:SetVertexColor(tonumber(settings.toastBgR) or 0.025, tonumber(settings.toastBgG) or 0.022,
-        tonumber(settings.toastBgB) or 0.018, tonumber(settings.toastBgA) or 0.96)
+    bg:SetVertexColor(0.012, 0.012, 0.016, tonumber(settings.toastBgA) or 0.97)
     bg:SetAllPoints(frame)
-    local borderR, borderG = tonumber(settings.toastBorderR) or 0.78, tonumber(settings.toastBorderG) or 0.58
-    local borderB, borderA = tonumber(settings.toastBorderB) or 0.24, tonumber(settings.toastBorderA) or 1
-    local borderSize = math.max(0, math.min(8, tonumber(settings.toastBorderSize) or 2))
-    if borderSize > 0 then
-        local function Edge(a, b, width, height)
-            local edge = frame:CreateTexture(nil, "BORDER")
-            edge:SetTexture("Interface\\Buttons\\WHITE8X8")
-            edge:SetVertexColor(borderR, borderG, borderB, borderA)
-            edge:SetPoint(a[1], frame, a[2], a[3], a[4])
-            edge:SetPoint(b[1], frame, b[2], b[3], b[4])
-            if width then edge:SetWidth(width) end
-            if height then edge:SetHeight(height) end
-        end
-        Edge({ "TOPLEFT", "TOPLEFT", 0, 0 }, { "TOPRIGHT", "TOPRIGHT", 0, 0 }, nil, borderSize)
-        Edge({ "BOTTOMLEFT", "BOTTOMLEFT", 0, 0 }, { "BOTTOMRIGHT", "BOTTOMRIGHT", 0, 0 }, nil, borderSize)
-        Edge({ "TOPLEFT", "TOPLEFT", 0, 0 }, { "BOTTOMLEFT", "BOTTOMLEFT", 0, 0 }, borderSize, nil)
-        Edge({ "TOPRIGHT", "TOPRIGHT", 0, 0 }, { "BOTTOMRIGHT", "BOTTOMRIGHT", 0, 0 }, borderSize, nil)
-    end
 
-    local icon = frame:CreateTexture(nil, "ARTWORK")
+    local shadow = frame:CreateTexture(nil, "BORDER")
+    shadow:SetTexture("Interface\\Buttons\\WHITE8X8")
+    shadow:SetVertexColor(0, 0, 0, 0.55)
+    shadow:SetPoint("TOPLEFT", frame, "TOPLEFT", -3, 3)
+    shadow:SetPoint("BOTTOMRIGHT", frame, "BOTTOMRIGHT", 3, -3)
+
+    local borderR = tonumber(settings.toastBorderR) or 0.78
+    local borderG = tonumber(settings.toastBorderG) or 0.58
+    local borderB = tonumber(settings.toastBorderB) or 0.24
+    local borderA = tonumber(settings.toastBorderA) or 1
+    local borderSize = math.max(1, math.min(8, tonumber(settings.toastBorderSize) or 2))
+    local function Edge(pointA, pointB, width, height, layer)
+        local edge = frame:CreateTexture(nil, layer or "OVERLAY")
+        edge:SetTexture("Interface\\Buttons\\WHITE8X8")
+        edge:SetVertexColor(borderR, borderG, borderB, borderA)
+        edge:SetPoint(pointA, frame, pointA, 0, 0)
+        edge:SetPoint(pointB, frame, pointB, 0, 0)
+        if width then edge:SetWidth(width) end
+        if height then edge:SetHeight(height) end
+        return edge
+    end
+    Edge("TOPLEFT", "TOPRIGHT", nil, borderSize)
+    Edge("BOTTOMLEFT", "BOTTOMRIGHT", nil, borderSize)
+    Edge("TOPLEFT", "BOTTOMLEFT", borderSize, nil)
+    Edge("TOPRIGHT", "BOTTOMRIGHT", borderSize, nil)
+
+    local accent = frame:CreateTexture(nil, "ARTWORK")
+    accent:SetTexture("Interface\\Buttons\\WHITE8X8")
+    accent:SetVertexColor(1, 0.72, 0.22, 0.95)
+    accent:SetPoint("TOPLEFT", frame, "TOPLEFT", borderSize, -borderSize)
+    accent:SetPoint("TOPRIGHT", frame, "TOPRIGHT", -borderSize, -borderSize)
+    accent:SetHeight(2)
+
+    local iconPlate = frame:CreateTexture(nil, "ARTWORK")
+    iconPlate:SetTexture("Interface\\Buttons\\WHITE8X8")
+    iconPlate:SetVertexColor(0.16, 0.12, 0.055, 1)
+    iconPlate:SetSize(66, 66)
+    iconPlate:SetPoint("LEFT", frame, "LEFT", 13, -2)
+
+    local icon = frame:CreateTexture(nil, "OVERLAY")
     icon:SetTexture(achievement.icon or "Interface\\Icons\\INV_Misc_Note_01")
-    icon:SetSize(58, 58)
-    icon:SetPoint("LEFT", frame, "LEFT", 16, -2)
+    icon:SetSize(54, 54)
+    icon:SetPoint("CENTER", iconPlate, "CENTER", 0, 0)
     icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
 
     local toastFont = XP_FONTS[tonumber(settings.toastFont) or 1] or XP_FONTS[1]
     local toastFontSize = math.max(9, math.min(24, tonumber(settings.toastFontSize) or 13))
     local heading = frame:CreateFontString(nil, "OVERLAY")
-    heading:SetPoint("TOPLEFT", icon, "TOPRIGHT", 14, -4)
+    heading:SetPoint("TOPLEFT", iconPlate, "TOPRIGHT", 13, -8)
+    heading:SetWidth(300)
+    heading:SetJustifyH("LEFT")
     heading:SetFont(toastFont.path, toastFontSize, "OUTLINE")
-    heading:SetText("ACHIEVEMENT UNLOCKED!")
+    heading:SetText("ACHIEVEMENT UNLOCKED")
     heading:SetTextColor(tonumber(settings.toastTitleR) or 1, tonumber(settings.toastTitleG) or 0.83,
         tonumber(settings.toastTitleB) or 0.31, tonumber(settings.toastTitleA) or 1)
+
     local name = frame:CreateFontString(nil, "OVERLAY")
-    name:SetPoint("TOPLEFT", heading, "BOTTOMLEFT", 0, -8)
-    name:SetWidth(255)
+    name:SetPoint("TOPLEFT", heading, "BOTTOMLEFT", 0, -7)
+    name:SetWidth(300)
     name:SetJustifyH("LEFT")
     name:SetFont(toastFont.path, toastFontSize + 2, "OUTLINE")
-    name:SetText(achievement.name)
+    name:SetText(achievement.name or "Achievement")
     name:SetTextColor(tonumber(settings.toastTextR) or 0.94, tonumber(settings.toastTextG) or 0.92,
         tonumber(settings.toastTextB) or 0.86, tonumber(settings.toastTextA) or 1)
-    local sub = frame:CreateFontString(nil, "OVERLAY")
-    sub:SetPoint("BOTTOMLEFT", name, "BOTTOMLEFT", 0, -18)
-    sub:SetFont(toastFont.path, math.max(8, toastFontSize - 3), "OUTLINE")
-    sub:SetText("ForeverPrestige")
-    sub:SetTextColor(0.79, 0.71, 0.54, 1)
+
+    local rewardXP = math.max(1, math.floor((tonumber(achievement.reward) or 0) * 0.1))
+    local reward = frame:CreateFontString(nil, "OVERLAY")
+    reward:SetPoint("BOTTOMLEFT", iconPlate, "BOTTOMRIGHT", 13, 8)
+    reward:SetWidth(300)
+    reward:SetJustifyH("LEFT")
+    reward:SetFont(toastFont.path, math.max(8, toastFontSize - 2), "OUTLINE")
+    reward:SetText("+" .. tostring(rewardXP) .. " Prestige XP")
+    reward:SetTextColor(0.65, 0.88, 0.62, 1)
+
     local elapsed = 0
     local toastDuration = math.max(2, math.min(12, tonumber(settings.toastDuration) or 4.1))
     local toastAlpha = math.max(0.1, math.min(1, tonumber(settings.toastAlpha) or 1))
@@ -1654,7 +1683,10 @@ local function ShowAchievementCelebration(achievement)
             alpha = math.max(0, 1 - (elapsed - fadeStart) / math.max(0.01, toastDuration - fadeStart))
         end
         self:SetAlpha(alpha * toastAlpha)
-        if elapsed >= toastDuration then self:SetScript("OnUpdate", nil); self:Hide() end
+        if elapsed >= toastDuration then
+            self:SetScript("OnUpdate", nil)
+            self:Hide()
+        end
     end)
 end
 
