@@ -1065,3 +1065,23 @@ require(
     and "OpenColorPicker(r, g, b, a or 1, hasAlpha" in control_fns,
     "checkboxes, sliders, dropdowns and color swatches are wired to settings callbacks",
 )
+
+
+# HUDColor must be a forward-declared local before ApplyPrestigeHUDFrame.
+# Otherwise Lua resolves it as a nil global and aborts every HUD refresh at
+# the frame artwork step, leaving the controls below it unapplied.
+hud_color_forward = source.find("local HUDColor")
+hud_frame_apply = source.find("local function ApplyPrestigeHUDFrame")
+hud_color_assign = source.find("HUDColor = function(settings")
+require(
+    hud_color_forward >= 0
+    and hud_frame_apply > hud_color_forward
+    and hud_color_assign > hud_frame_apply
+    and "ApplyPrestigeHUDFrame(levelFrame, level, settings)" in source,
+    "Prestige HUD color helper is a forward-declared local and badge refresh receives settings",
+)
+require(
+    'levelFrame.ring:SetVertexColor(r, g, b, a)' in source
+    and 'levelFrame.ring:SetAlpha(HUDOption(settings, "prestigeLevelFrameAlpha", 1))' in source,
+    "Prestige frame tint and opacity are applied after selecting milestone artwork",
+)
