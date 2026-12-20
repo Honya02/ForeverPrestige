@@ -1225,7 +1225,7 @@ require(
 
 
 require(
-    "local XP_FLOATING_FRAMES = { active = {} }" in source
+    "local XP_FLOATING_FRAMES = {" in source and "active = {}," in source and "diagnostics = {" in source
     and "XP_FLOATING_FRAMES.UpdateFrame = function" in source
     and 'frame.xpText = frame:CreateFontString(nil, "OVERLAY")' in source
     and 'frame.mobText = frame:CreateFontString(nil, "OVERLAY")' in source
