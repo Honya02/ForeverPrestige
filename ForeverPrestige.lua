@@ -4041,31 +4041,19 @@ local menu
 local function CloseMenu()
     if menu then
         menu:Hide()
-        if menu.catcher then
-            menu.catcher:EnableMouse(false)
-            menu.catcher:Hide()
-        end
     end
 end
 
 local function BuildMenu()
     menu = CreateFrame("Frame", nil, UIParent)
     menu:SetFrameStrata("FULLSCREEN_DIALOG")
-    menu:SetFrameLevel(200)
+    menu:SetFrameLevel((UIParent:GetFrameLevel() or 0) + 120)
     menu:Hide()
     menu.bg = Tex(menu, "BACKGROUND", { 0.045, 0.047, 0.056, 0.99 })
     menu.bg:SetAllPoints(menu)
     AddBorder(menu, T.line, 1)
     menu:EnableMouseWheel(true)
     menu.offset = 0
-
-    menu.catcher = CreateFrame("Button", nil, UIParent)
-    menu.catcher:SetFrameStrata("DIALOG")
-    menu.catcher:SetFrameLevel(1)
-    menu.catcher:SetAllPoints(UIParent)
-    menu.catcher:EnableMouse(false)
-    menu.catcher:Hide()
-    menu.catcher:SetScript("OnClick", CloseMenu)
 
     menu.rows = {}
     for index = 1, MENU_ROWS do
@@ -4163,10 +4151,8 @@ local function OpenMenu(anchor, items, selected, onPick)
     menu:ClearAllPoints()
     menu:SetPoint("TOPLEFT", anchor, "BOTTOMLEFT", 0, -2)
     menu:Render()
-    -- Do not show the fullscreen catcher: on Forever it can remain above
-    -- the settings window and swallow every click. The menu itself is the
-    -- only interactive overlay; clicks outside it pass through normally.
-    menu.catcher:Hide()
+    -- The dropdown is the only active overlay. There is deliberately no
+    -- fullscreen click-catcher; it must never intercept settings input.
     menu:Show()
 end
 
@@ -4390,9 +4376,9 @@ local function OpenColorPicker(r, g, b, a, hasAlpha, onChange)
 
     pcall(function()
         picker:SetFrameStrata("FULLSCREEN_DIALOG")
-        -- Stay above the settings window and any transparent menu catcher.
+        -- Keep the color picker above the addon window and dropdown layer.
         if picker.SetFrameLevel and UIParent and UIParent.GetFrameLevel then
-            picker:SetFrameLevel(UIParent:GetFrameLevel() + 200)
+            picker:SetFrameLevel(UIParent:GetFrameLevel() + 140)
         end
         picker:EnableMouse(true)
     end)
@@ -4604,6 +4590,7 @@ local function ToggleToastMover()
         preview = CreateFrame("Frame", nil, UIParent)
         _G.ForeverPrestigePositionPreview = preview
         preview:SetFrameStrata("FULLSCREEN_DIALOG")
+        preview:SetFrameLevel((UIParent:GetFrameLevel() or 0) + 130)
         preview:SetSize(360, 92)
         preview:SetClampedToScreen(true)
         preview:SetMovable(true)
@@ -6168,7 +6155,10 @@ local function BuildWindow()
     else
         frame:SetPoint("CENTER", UIParent, "CENTER", 0, 0)
     end
-    frame:SetFrameStrata("DIALOG")
+    -- Keep the addon window above game HUD frames and stale addon widgets.
+    -- Child controls inherit this level and remain reachable by mouse input.
+    frame:SetFrameStrata("FULLSCREEN_DIALOG")
+    frame:SetFrameLevel((UIParent:GetFrameLevel() or 0) + 100)
     frame:SetClampedToScreen(true)
     frame:SetResizable(true)
     frame:SetMovable(true)
