@@ -1434,15 +1434,43 @@ XP_FLOATING_FRAMES.UpdateFrame = function(self, delta)
     end
 end
 
+-- Always give pooled floating text a valid base font. Some notifications have no
+-- creature name, but still clear mobText with SetText(""); an uninitialized
+-- FontString throws "font not set" in that path. Invalid custom fonts also
+-- fall back to the client's standard font instead of breaking XP display.
+local function SetFloatingXPFont(fontString, font, size, outline)
+    local path = type(font) == "table" and font.path or nil
+    if type(path) == "string" and path ~= "" then
+        local ok = pcall(fontString.SetFont, fontString, path, size, outline)
+        local getOK, currentPath = pcall(fontString.GetFont, fontString)
+        if ok and getOK and type(currentPath) == "string" and currentPath ~= "" then
+            return true
+        end
+    end
+
+    if GameFontNormal and type(fontString.SetFontObject) == "function" then
+        local ok = pcall(fontString.SetFontObject, fontString, GameFontNormal)
+        if ok then
+            local getOK, currentPath = pcall(fontString.GetFont, fontString)
+            if getOK and type(currentPath) == "string" and currentPath ~= "" then
+                return true
+            end
+        end
+    end
+
+    local fallbackOK = pcall(fontString.SetFont, fontString, "Fonts\\FRIZQT__.TTF", size, outline)
+    return fallbackOK
+end
+
 XP_FLOATING_FRAMES.CreateFrame = function()
     local frame = CreateFrame("Frame", nil, UIParent)
     frame:SetFrameStrata("HIGH")
 
-    frame.xpText = frame:CreateFontString(nil, "OVERLAY")
+    frame.xpText = frame:CreateFontString(nil, "OVERLAY", "GameFontNormal")
     frame.xpText:SetPoint("CENTER", frame, "CENTER", 0, 7)
     if frame.xpText.SetShadowOffset then frame.xpText:SetShadowOffset(1, -1) end
 
-    frame.mobText = frame:CreateFontString(nil, "OVERLAY")
+    frame.mobText = frame:CreateFontString(nil, "OVERLAY", "GameFontNormal")
     frame.mobText:SetPoint("TOP", frame.xpText, "BOTTOM", 0, -1)
 
     frame:Hide()
@@ -1536,10 +1564,10 @@ local function ShowFloatingPrestigeXP(amount, creatureName, targetUnit, targetGU
     frame:SetPoint(anchorPoint, UIParent, "CENTER",
         anchorX, anchorY + sign * stackIndex * stackSpacing)
 
-    frame.xpText:SetFont(font.path, fontSize, outline)
+    SetFloatingXPFont(frame.xpText, font, fontSize, outline)
+    SetFloatingXPFont(frame.mobText, font, math.max(8, math.floor(fontSize * 0.48)), outline)
     frame.xpText:SetText("|c" .. color.hex .. "+" .. tostring(amount) .. " XP|r")
     if creatureName and creatureName ~= "" then
-        frame.mobText:SetFont(font.path, math.max(8, math.floor(fontSize * 0.48)), outline)
         frame.mobText:SetText("|cffd8c5ed" .. tostring(creatureName) .. "|r")
         frame.mobText:Show()
     else
