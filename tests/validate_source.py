@@ -979,7 +979,7 @@ require(
     and "pcall(UnitExists, unit)" in tooltip_block
     and "pcall(UnitIsPlayer, unit)" in tooltip_block
     and 'pcall(tooltip.EnableMouse, tooltip, false)' in tooltip_block
-    and "tooltip.__foreverPrestigeMouseRestoreHooked = hideHookOK" in tooltip_block,
+    and "GameTooltip.__foreverPrestigeMouseRestoreHooked = hideHookOK" in tooltip_block,
     "tooltip sharing uses a single SetUnit post-hook, avoids polling and guards clicks/restricted unit values",
 )
 require(
