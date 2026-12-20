@@ -1229,7 +1229,7 @@ require(
     "Prestige player-tooltip display is enabled by default and has an independent setting toggle",
 )
 
-local local_player_tooltip_hook = source.split("local function InstallPrestigeTooltipSharing", 1)[1].split(
+local_player_tooltip_hook = source.split("local function InstallPrestigeTooltipSharing", 1)[1].split(
     "local eventFrame = CreateFrame", 1
 )[0]
 require(
