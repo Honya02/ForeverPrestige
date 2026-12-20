@@ -1011,6 +1011,16 @@ require(
 )
 
 
+require(
+    'local isSelf = unit == "player"' in tooltip_add_block
+    and "knownPlayerKey or GetUnitPlayerKey(unit)" in tooltip_add_block
+    and "tooltip.__foreverPrestigeCurrentPlayerKey = key" in tooltip_add_block
+    and "GameTooltip.__foreverPrestigeCurrentPlayerKey or GetUnitPlayerKey(unit)" in tooltip_refresh
+    and "existingLine.SetText" in tooltip_refresh,
+    "self tooltip uses the explicit player token and peer replies reuse the cached identity",
+)
+
+
 # Settings input must have a deterministic layer above HUD widgets. Dropdowns
 # are local overlays only; no full-screen button may intercept the settings UI.
 menu_fn = source.split("local function CloseMenu", 1)[1].split(

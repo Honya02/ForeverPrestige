@@ -6706,14 +6706,25 @@ local function FindPrestigeTooltipLine(tooltip)
     return nil
 end
 
-local function AddPrestigeLevelToTooltip(tooltip, unit)
+local function AddPrestigeLevelToTooltip(tooltip, unit, knownPlayerKey)
     if not tooltip or not unit or IsSecretValue(unit) then return end
     if not GetNotificationSettings().showPrestigeLevelTooltip then return end
-    if type(UnitExists) ~= "function" or type(UnitIsPlayer) ~= "function" then return end
-    local existsOK, exists = pcall(UnitExists, unit)
-    if not existsOK or IsSecretValue(exists) or not exists then return end
-    local playerOK, isPlayer = pcall(UnitIsPlayer, unit)
-    if not playerOK or IsSecretValue(isPlayer) or not isPlayer then return end
+
+    -- The exact player token is authoritative. Some Forever client builds
+    -- expose restricted UnitExists/UnitIsPlayer values even on the local frame.
+    local isSelf = unit == "player"
+    if not isSelf and type(UnitIsUnit) == "function" then
+        local sameOK, same = pcall(UnitIsUnit, unit, "player")
+        isSelf = sameOK and not IsSecretValue(same) and same == true
+    end
+
+    if not isSelf then
+        if type(UnitExists) ~= "function" or type(UnitIsPlayer) ~= "function" then return end
+        local existsOK, exists = pcall(UnitExists, unit)
+        if not existsOK or IsSecretValue(exists) or not exists then return end
+        local playerOK, isPlayer = pcall(UnitIsPlayer, unit)
+        if not playerOK or IsSecretValue(isPlayer) or not isPlayer then return end
+    end
 
     -- The tooltip is drawn above the nameplate under the cursor. Keep it
     -- click-through so it cannot eat mouse presses used for targeting/healing.
@@ -6729,21 +6740,19 @@ local function AddPrestigeLevelToTooltip(tooltip, unit)
         end
     end
 
-    local existingLine, existingText = FindPrestigeTooltipLine(tooltip)
-
-    -- Detect the local player before requiring a readable character name.
-    -- Some client builds expose restricted UnitName values even for own frames.
-    local isSelf = false
-    if type(UnitIsUnit) == "function" then
-        local sameOK, same = pcall(UnitIsUnit, unit, "player")
-        isSelf = sameOK and not IsSecretValue(same) and same == true
-    end
+    local existingLine = FindPrestigeTooltipLine(tooltip)
 
     local key
     if not isSelf then
-        key = GetUnitPlayerKey(unit)
+        key = knownPlayerKey or GetUnitPlayerKey(unit)
         if not key then return end
+        -- Keep the readable identity captured when the tooltip first appeared.
+        -- UnitName can become restricted before the addon-message reply arrives.
+        tooltip.__foreverPrestigeCurrentPlayerKey = key
+    else
+        tooltip.__foreverPrestigeCurrentPlayerKey = nil
     end
+    tooltip.__foreverPrestigeCurrentUnit = unit
 
     local line
     if isSelf then
@@ -6765,9 +6774,7 @@ local function AddPrestigeLevelToTooltip(tooltip, unit)
     end
 
     if existingLine then
-        -- Replace the temporary waiting message in-place when the peer replies.
-        if existingText and existingText:find("waiting for addon data", 1, true)
-            and type(existingLine.SetText) == "function" then
+        if type(existingLine.SetText) == "function" then
             pcall(existingLine.SetText, existingLine, line)
         end
         return
@@ -6790,12 +6797,30 @@ local function RefreshPrestigeTooltipForSender(sender)
         end
     end
     if not unit or IsSecretValue(unit) then return end
-    local key = GetUnitPlayerKey(unit)
+
+    -- Prefer the identity captured when the tooltip was first built. Re-reading
+    -- UnitName here can fail on clients that restrict it after the first frame.
+    local key = GameTooltip.__foreverPrestigeCurrentPlayerKey or GetUnitPlayerKey(unit)
     if not PlayerKeysMatch(key, sender) then return end
+
+    local senderKey = NormalizePlayerKey(sender)
+    local peer = senderKey and PRESTIGE_PEERS[senderKey]
+    if not peer then
+        for peerKey, peerData in pairs(PRESTIGE_PEERS) do
+            if PlayerKeysMatch(peerKey, sender) then peer = peerData break end
+        end
+    end
+    if not peer then return end
+
     GameTooltip.__foreverPrestigeCurrentUnit = unit
-    -- The pending line is replaced in-place; rebuilding the tooltip with
-    -- SetUnit would make it flash under the mouse pointer.
-    pcall(AddPrestigeLevelToTooltip, GameTooltip, unit)
+    GameTooltip.__foreverPrestigeCurrentPlayerKey = key
+    local line = "Prestige Level: |cffffd36b" .. FormatNumber(tonumber(peer.level) or 0) .. "|r"
+    local existingLine = FindPrestigeTooltipLine(GameTooltip)
+    if existingLine and type(existingLine.SetText) == "function" then
+        pcall(existingLine.SetText, existingLine, line)
+    else
+        pcall(AddPrestigeLevelToTooltip, GameTooltip, unit, key)
+    end
 end
 
 local function InstallPrestigeTooltipSharing()
@@ -6813,6 +6838,7 @@ local function InstallPrestigeTooltipSharing()
         end
         tooltip.__foreverPrestigeMouseWasEnabled = nil
         tooltip.__foreverPrestigeCurrentUnit = nil
+        tooltip.__foreverPrestigeCurrentPlayerKey = nil
     end)
     GameTooltip.__foreverPrestigeMouseRestoreHooked = hideHookOK
 
@@ -6821,6 +6847,7 @@ local function InstallPrestigeTooltipSharing()
     local function CaptureTooltipUnit(tooltip, unit)
         if not tooltip or IsSecretValue(unit) or type(unit) ~= "string" then return end
         tooltip.__foreverPrestigeCurrentUnit = unit
+        tooltip.__foreverPrestigeCurrentPlayerKey = nil
         if not GetNotificationSettings().showPrestigeLevelTooltip then return end
         pcall(AddPrestigeLevelToTooltip, tooltip, unit)
     end
