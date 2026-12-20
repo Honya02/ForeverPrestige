@@ -188,7 +188,7 @@ require(
     "Prestige badge frame, disc and rank label are independently configurable",
 )
 
-print("All ForeverPrestige static regression checks passed.")
+
 
 require(
     "local PRESTIGE_XP_ANCHORS" in source
@@ -1085,3 +1085,19 @@ require(
     and 'levelFrame.ring:SetAlpha(HUDOption(settings, "prestigeLevelFrameAlpha", 1))' in source,
     "Prestige frame tint and opacity are applied after selecting milestone artwork",
 )
+
+
+# IsSecretValue is used by HUD text fitting long before its implementation.
+# It must be forward-declared in the same lexical scope; otherwise Lua resolves
+# the call to a nil global and aborts every UpdatePrestigeHUD refresh.
+secret_value_forward = source.find("local IsSecretValue")
+secret_value_consumer = source.find("local function FitPrestigeLevelText")
+secret_value_assignment = source.find("IsSecretValue = function(value)")
+require(
+    secret_value_forward >= 0
+    and secret_value_forward < secret_value_consumer < secret_value_assignment
+    and "local function IsSecretValue(value)" not in source,
+    "HUD text fitting resolves IsSecretValue through a forward-declared local helper",
+)
+
+print("All ForeverPrestige static regression checks passed.")

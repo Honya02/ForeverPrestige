@@ -1651,6 +1651,7 @@ end
 -- Prestige frame tiers follow the actual Prestige achievement milestones.
 -- Each tier changes the frame color and its title without relying on external icon files.
 local HUDColor
+local IsSecretValue
 local PRESTIGE_FRAME_PATH = "Interface\\AddOns\\ForeverPrestige\\Textures\\PrestigeFrame"
 local PRESTIGE_FRAME_SIZE = 160   -- texture size; the transparent center is exactly half of it
 local PRESTIGE_DISC_SIZE = 84     -- black disc, slightly larger than the 80px hole so it tucks under the rim
@@ -3203,7 +3204,7 @@ local KILL_EVENT_DIAGNOSTICS = {
     nameplateFlagKills = 0,
 }
 
-local function IsSecretValue(value)
+IsSecretValue = function(value)
     -- Secret values must be checked before type tests or comparisons.
     if type(issecretvalue) ~= "function" then
         return false
