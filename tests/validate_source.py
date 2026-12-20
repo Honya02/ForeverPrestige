@@ -1185,7 +1185,7 @@ require(
     'local function AddXPToProfile(profile, amount, source, skipAchievements, targetName, targetUnit, targetGUID)' in source
     and 'ShowFloatingPrestigeXP(amount, targetName, targetUnit, targetGUID)' in source
     and 'local function RegisterKill(profile, targetGUID, classification, creatureName, targetUnit)' in source
-    and 'classification == "worldboss" and creatureName or nil, nameplateUnit, targetGUID)' in source
+    and 'creatureName or "Unknown creature",\n        targetUnit,\n        targetGUID' in source
     and 'RegisterAnonymousKill(classification, nameplateUnit)' in source,
     "regular kill GUIDs and secret-GUID nameplate tokens are propagated to floating XP",
 )
