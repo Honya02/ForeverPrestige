@@ -88,7 +88,7 @@ require(
     and "EnsureCurrentUnitTooltip" not in tooltip_hook
     and "elapsed < 0.12" not in tooltip_hook
     and 'pcall(AddPrestigeLevelToTooltip, tooltip, unit)' in tooltip_hook
-    and "tooltip.__foreverPrestigeMouseRestoreHooked = hideHookOK" in tooltip_hook
+    and "GameTooltip.__foreverPrestigeMouseRestoreHooked = hideHookOK" in tooltip_hook
     and 'pcall(tooltip.EnableMouse, tooltip, false)' in tooltip_add
     and 'lineText:find("Prestige Level:", 1, true)' in tooltip_add
     and "waiting for addon data" in tooltip_add,
