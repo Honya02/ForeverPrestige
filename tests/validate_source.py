@@ -76,7 +76,7 @@ require(
 )
 
 tooltip_hook = source.split("local function InstallPrestigeTooltipSharing", 1)[1].split(
-    "local eventFrame = CreateFrame", 1
+    "eventFrame = CreateFrame", 1
 )[0]
 tooltip_add = source.split("local function FindPrestigeTooltipLine", 1)[1].split(
     "local function RefreshPrestigeTooltipForSender", 1
@@ -972,7 +972,7 @@ require(
     "achievement checking initializes account-wide nested SavedVariables safely",
 )
 tooltip_block = source.split("local function FindPrestigeTooltipLine", 1)[1].split(
-    "local eventFrame = CreateFrame", 1
+    "eventFrame = CreateFrame", 1
 )[0]
 require(
     'GameTooltip:HookScript("OnTooltipSetUnit"' not in tooltip_block
@@ -1204,11 +1204,47 @@ require(
     and 'RegisterAnonymousKill(classification, nameplateUnit)' in source,
     "regular kill GUIDs and secret-GUID nameplate tokens are propagated to floating XP",
 )
+nameplate_update = source.split("local function UpdateNameplatePositions", 1)[1].split(
+    "SetNameplatePositionSampling = function()", 1
+)[0]
+nameplate_sampling = source.split("SetNameplatePositionSampling = function()", 1)[1].split(
+    "-- INITIALIZATION", 1
+)[0]
 require(
-    "self.__foreverPrestigePositionElapsed < 0.12" in source
-    and "pcall(NAMEPLATE_GUID_NAME_CACHE.CacheVisiblePositions)" in source
-    and 'settings.xpDisplayMode == "NAMEPLATE"' in source[source.index('eventFrame:SetScript("OnUpdate"'):source.index("-- INITIALIZATION", source.index('eventFrame:SetScript("OnUpdate"'))],
-    "nameplate coordinates are sampled at a lightweight cadence only in nameplate mode",
+    "self.__foreverPrestigePositionElapsed < 0.12" in nameplate_update
+    and "pcall(NAMEPLATE_GUID_NAME_CACHE.CacheVisiblePositions)" in nameplate_update
+    and 'settings.xpDisplayMode == "NAMEPLATE"' in nameplate_sampling
+    and "settings.showFloatingXP ~= false" in nameplate_sampling
+    and 'eventFrame:SetScript("OnUpdate", UpdateNameplatePositions)' in nameplate_sampling
+    and 'eventFrame:SetScript("OnUpdate", nil)' in nameplate_sampling
+    and "SetNameplatePositionSampling()" in source[source.index("addonInitialized = true"):source.index('Print("Loaded successfully.')]
+    and "S().xpDisplayMode = value" in source
+    and "S().showFloatingXP = value" in source,
+    "nameplate coordinate sampling attaches OnUpdate only when floating XP is enabled in nameplate mode",
+)
+
+
+require(
+    "local XP_FLOATING_ACTIVE = {}" in source
+    and "local function FloatingXPFrameOnUpdate" in source
+    and 'frame.xpText = frame:CreateFontString(nil, "OVERLAY")' in source
+    and 'frame.mobText = frame:CreateFontString(nil, "OVERLAY")' in source
+    and 'frame:SetScript("OnUpdate", FloatingXPFrameOnUpdate)' in source
+    and "local function AcquireFloatingXPFrame" in source
+    and "local frame = AcquireFloatingXPFrame()" in floating_xp_fn
+    and 'frame:SetScript("OnUpdate", function(self, delta)' not in floating_xp_fn,
+    "floating XP notifications reuse pooled frames and FontStrings instead of allocating UI objects for every XP event",
+)
+
+hud_progress = source.split("local function UpdatePrestigeHUD(progressOnly)", 1)[1].split(
+    "local function CreatePrestigeHUD", 1
+)[0]
+require(
+    "if progressOnly then return end" in hud_progress
+    and "RefreshPrestigeUI = function(progressOnly)" in source
+    and "UpdatePrestigeHUD(progressOnly == true)" in source
+    and "RefreshPrestigeUI(levelsGained == 0)" in source,
+    "ordinary XP gains refresh HUD values without reapplying fonts, colors, sizes and frame decoration",
 )
 
 
@@ -1230,7 +1266,7 @@ require(
 )
 
 local_player_tooltip_hook = source.split("local function InstallPrestigeTooltipSharing", 1)[1].split(
-    "local eventFrame = CreateFrame", 1
+    "eventFrame = CreateFrame", 1
 )[0]
 require(
     "local function AddLocalPlayerFrameTooltip()" in local_player_tooltip_hook

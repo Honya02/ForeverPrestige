@@ -1153,6 +1153,9 @@ local function PlayAchievementSound(preview)
 end
 
 local XP_FLOATING_FRAMES = {}
+local XP_FLOATING_ACTIVE = {}
+local eventFrame
+local SetNameplatePositionSampling
 local function DiscoverXPFonts()
     local found, seen = {}, {}
     if GetFonts and GetFontInfo then
@@ -1356,27 +1359,80 @@ local function GetXPAnchor(settings)
     return x, y
 end
 
+local function FloatingXPFrameOnUpdate(self, delta)
+    local elapsed = (self.xpElapsed or 0) + delta
+    self.xpElapsed = elapsed
+
+    local duration = self.xpDuration or 1
+    local progress = math.min(elapsed / duration, 1)
+    self:ClearAllPoints()
+    self:SetPoint(self.xpAnchorPoint, UIParent, "CENTER",
+        self.xpAnchorX, self.xpAnchorY + self.xpSign
+            * (self.xpStackIndex * self.xpStackSpacing + progress * self.xpScrollDistance))
+
+    if elapsed > self.xpFadeStart then
+        self:SetAlpha(self.xpAlpha * math.max(0,
+            1 - (elapsed - self.xpFadeStart) / math.max(0.01, duration - self.xpFadeStart)))
+    else
+        self:SetAlpha(1)
+    end
+
+    if elapsed >= duration then
+        self.xpActive = false
+        XP_FLOATING_ACTIVE[self] = nil
+        self:SetScript("OnUpdate", nil)
+        self:Hide()
+    end
+end
+
+local function CreateFloatingXPFrame()
+    local frame = CreateFrame("Frame", nil, UIParent)
+    frame:SetFrameStrata("HIGH")
+
+    frame.xpText = frame:CreateFontString(nil, "OVERLAY")
+    frame.xpText:SetPoint("CENTER", frame, "CENTER", 0, 7)
+    if frame.xpText.SetShadowOffset then frame.xpText:SetShadowOffset(1, -1) end
+
+    frame.mobText = frame:CreateFontString(nil, "OVERLAY")
+    frame.mobText:SetPoint("TOP", frame.xpText, "BOTTOM", 0, -1)
+
+    frame:Hide()
+    table.insert(XP_FLOATING_FRAMES, frame)
+    return frame
+end
+
+local function AcquireFloatingXPFrame()
+    for _, frame in ipairs(XP_FLOATING_FRAMES) do
+        if not frame.xpActive then
+            return frame
+        end
+    end
+    return CreateFloatingXPFrame()
+end
+
 local function ShowFloatingPrestigeXP(amount, creatureName, targetUnit, targetGUID)
     if not UIParent or not CreateFrame then return end
     local settings = GetNotificationSettings()
     if not settings.showFloatingXP then return end
 
-    local active = {}
+    local activeCount = 0
     local usedSlots = {}
-    for _, item in ipairs(XP_FLOATING_FRAMES) do
+    for item in pairs(XP_FLOATING_ACTIVE) do
         if item and item:IsShown() then
-            table.insert(active, item)
+            activeCount = activeCount + 1
             if item.xpStackIndex ~= nil then
                 usedSlots[item.xpStackIndex] = true
             end
+        else
+            XP_FLOATING_ACTIVE[item] = nil
+            if item then item.xpActive = false end
         end
     end
-    XP_FLOATING_FRAMES = active
 
     -- OVERLAP preserves the original compact animation. STACK assigns
     -- a free vertical lane to every visible notification.
     local stackMode = settings.xpStackMode or "OVERLAP"
-    local stackIndex = #active
+    local stackIndex = activeCount
     if stackMode == "STACK" then
         stackIndex = 0
         while usedSlots[stackIndex] do
@@ -1408,47 +1464,42 @@ local function ShowFloatingPrestigeXP(amount, creatureName, targetUnit, targetGU
     local anchorX = useNameplate and nameplateX or x
     local anchorY = useNameplate and nameplateY or y
 
-    local frame = CreateFrame("Frame", nil, UIParent)
-    frame:SetFrameStrata("HIGH")
+    local frame = AcquireFloatingXPFrame()
     frame:SetSize(340, stackMode == "STACK" and 56 or 52)
     frame:SetScale(scale)
-    frame:SetAlpha(alpha)
+    frame:SetAlpha(1)
     frame.xpStackIndex = stackIndex
     frame.xpDisplayMode = useNameplate and "NAMEPLATE" or "FIXED"
+    frame.xpAnchorPoint = anchorPoint
+    frame.xpAnchorX = anchorX
+    frame.xpAnchorY = anchorY
+    frame.xpSign = sign
+    frame.xpStackSpacing = stackSpacing
+    frame.xpScrollDistance = scrollDistance
+    frame.xpElapsed = 0
+    frame.xpDuration = duration
+    frame.xpFadeStart = math.max(0, duration - 0.65)
+    frame.xpAlpha = alpha
+    frame.xpActive = true
+    XP_FLOATING_ACTIVE[frame] = true
+
+    frame:ClearAllPoints()
     frame:SetPoint(anchorPoint, UIParent, "CENTER",
         anchorX, anchorY + sign * stackIndex * stackSpacing)
-    frame:SetAlpha(1)
 
-    local xpText = frame:CreateFontString(nil, "OVERLAY")
-    xpText:SetPoint("CENTER", frame, "CENTER", 0, 7)
-    xpText:SetFont(font.path, fontSize, outline)
-    xpText:SetText("|c" .. color.hex .. "+" .. tostring(amount) .. " XP|r")
-    if xpText.SetShadowOffset then xpText:SetShadowOffset(1, -1) end
-
+    frame.xpText:SetFont(font.path, fontSize, outline)
+    frame.xpText:SetText("|c" .. color.hex .. "+" .. tostring(amount) .. " XP|r")
     if creatureName and creatureName ~= "" then
-        local mobText = frame:CreateFontString(nil, "OVERLAY")
-        mobText:SetPoint("TOP", xpText, "BOTTOM", 0, -1)
-        mobText:SetFont(font.path, math.max(8, math.floor(fontSize * 0.48)), outline)
-        mobText:SetText("|cffd8c5ed" .. tostring(creatureName) .. "|r")
+        frame.mobText:SetFont(font.path, math.max(8, math.floor(fontSize * 0.48)), outline)
+        frame.mobText:SetText("|cffd8c5ed" .. tostring(creatureName) .. "|r")
+        frame.mobText:Show()
+    else
+        frame.mobText:SetText("")
+        frame.mobText:Hide()
     end
 
-    local elapsed = 0
-    table.insert(XP_FLOATING_FRAMES, frame)
-    frame:SetScript("OnUpdate", function(self, delta)
-        elapsed = elapsed + delta
-        local progress = math.min(elapsed / duration, 1)
-        self:ClearAllPoints()
-        self:SetPoint(anchorPoint, UIParent, "CENTER",
-            anchorX, anchorY + sign * (stackIndex * stackSpacing + progress * scrollDistance))
-        local fadeStart = math.max(0, duration - 0.65)
-        if elapsed > fadeStart then
-            self:SetAlpha(alpha * math.max(0, 1 - (elapsed - fadeStart) / math.max(0.01, duration - fadeStart)))
-        end
-        if elapsed >= duration then
-            self:SetScript("OnUpdate", nil)
-            self:Hide()
-        end
-    end)
+    frame:SetScript("OnUpdate", FloatingXPFrameOnUpdate)
+    frame:Show()
 end
 
 local function ShowAchievementCelebration(achievement)
@@ -1787,9 +1838,8 @@ local function FitPrestigeLevelText(fontString, fontIndex, baseSize, outline, di
     end
 end
 
-local function UpdatePrestigeHUD()
+local function UpdatePrestigeHUD(progressOnly)
     if not PRESTIGE_HUD.bar or not PRESTIGE_HUD.level then return end
-    local settings = GetNotificationSettings()
     local level = tonumber(ForeverPrestigeDB.prestigeLevel) or 0
     local current = tonumber(ForeverPrestigeDB.currentXP) or 0
     local required = math.max(1, GetRequiredXP(level + 1))
@@ -1801,6 +1851,11 @@ local function UpdatePrestigeHUD()
     bar.value:SetText(FormatNumber(current) .. " / " .. FormatNumber(required) .. " XP")
     bar.percent:SetText(math.floor(progress * 100) .. "%")
 
+    local levelFrame = PRESTIGE_HUD.level
+    levelFrame.number:SetText(FormatNumber(level))
+    if progressOnly then return end
+
+    local settings = GetNotificationSettings()
     -- Bar fill: custom color if the player picked one, otherwise the preset.
     local preset = GetPrestigeHUDColor(settings.prestigeBarColor)
     bar:SetStatusBarColor(
@@ -1824,8 +1879,6 @@ local function UpdatePrestigeHUD()
     if HUDOption(settings, "prestigeBarShowValue", true) then bar.value:Show() else bar.value:Hide() end
     if HUDOption(settings, "prestigeBarShowPercent", true) then bar.percent:Show() else bar.percent:Hide() end
 
-    local levelFrame = PRESTIGE_HUD.level
-    levelFrame.number:SetText(FormatNumber(level))
     local tier = GetPrestigeHUDTier(level)
     if HUDOption(settings, "prestigeLevelTextTier", false) then
         levelFrame.number:SetTextColor(tier.r, tier.g, tier.b, 1)
@@ -2132,7 +2185,7 @@ local function AddXPToProfile(profile, amount, source, skipAchievements, targetN
     end
 
     if profile == ForeverPrestigeDB and RefreshPrestigeUI then
-        RefreshPrestigeUI()
+        RefreshPrestigeUI(levelsGained == 0)
     end
 end
 
@@ -5153,12 +5206,16 @@ local function BuildFloatingPanel(parent)
     L:Row(function(p)
         return Check(p, "Show floating XP",
             function() return S().showFloatingXP end,
-            function(value) S().showFloatingXP = value end)
+            function(value)
+                S().showFloatingXP = value
+                if SetNameplatePositionSampling then SetNameplatePositionSampling() end
+            end)
     end, function(p)
         return Button(p, "Preview", 100, 24, function()
             local settings = S()
             local wasEnabled = settings.showFloatingXP
             settings.showFloatingXP = true
+            if SetNameplatePositionSampling then SetNameplatePositionSampling() end
             local previewUnit
             local previewGUID
             if settings.xpDisplayMode == "NAMEPLATE" and type(UnitGUID) == "function" then
@@ -5170,6 +5227,7 @@ local function BuildFloatingPanel(parent)
             end
             ShowFloatingPrestigeXP(100, "Defias Pillager", previewUnit, previewGUID)
             settings.showFloatingXP = wasEnabled
+            if SetNameplatePositionSampling then SetNameplatePositionSampling() end
         end)
     end, 24)
     L:Row(function(p)
@@ -5189,7 +5247,10 @@ local function BuildFloatingPanel(parent)
                 { value = "NAMEPLATE", text = "Above nameplate" },
             } end,
             function() return S().xpDisplayMode end,
-            function(value) S().xpDisplayMode = value end)
+            function(value)
+                S().xpDisplayMode = value
+                if SetNameplatePositionSampling then SetNameplatePositionSampling() end
+            end)
     end, function(p)
         return Dropdown(p, "Layout",
             function() return { { value = "STACK", text = "No overlap" }, { value = "OVERLAP", text = "Overlap" } } end,
@@ -5349,6 +5410,7 @@ local function ApplyImportedSettings()
         end
     end
     CreatePrestigeHUD()
+    if SetNameplatePositionSampling then SetNameplatePositionSampling() end
     if refreshers.settings then refreshers.settings() end
 end
 local function BuildProfilesPanel(parent)
@@ -6551,9 +6613,9 @@ OpenPrestigeUI = function(tab, toggle)
     RefreshActive()
 end
 
-RefreshPrestigeUI = function()
+RefreshPrestigeUI = function(progressOnly)
     if uiFrame and uiFrame:IsShown() then RefreshActive() end
-    UpdatePrestigeHUD()
+    UpdatePrestigeHUD(progressOnly == true)
 end
 
 end -- do (user interface)
@@ -7007,7 +7069,7 @@ local function InstallPrestigeTooltipSharing()
     end
 end
 
-local eventFrame = CreateFrame("Frame")
+eventFrame = CreateFrame("Frame")
 eventFrame:RegisterEvent("PLAYER_LOGIN")
 eventFrame:RegisterEvent("PLAYER_ENTERING_WORLD")
 eventFrame:RegisterEvent("QUEST_COMPLETE")
@@ -7099,6 +7161,7 @@ local function InitializeAddon()
     end
 
     addonInitialized = true
+    if SetNameplatePositionSampling then SetNameplatePositionSampling() end
     Print("Loaded successfully. Use /prestige for commands.")
 end
 
@@ -7287,19 +7350,32 @@ eventFrame:SetScript("OnEvent", function(self, event, ...)
     end
 end)
 
--- Nameplate locations are sampled only when the user selects Above nameplate.
--- A lightweight 0.12s cadence preserves the last valid coordinates at death.
-eventFrame:SetScript("OnUpdate", function(self, elapsed)
+-- The nameplate sampler is attached only while floating XP is enabled in NAMEPLATE mode.
+-- This avoids an otherwise permanent per-frame OnUpdate callback in the normal fixed-position mode.
+local function UpdateNameplatePositions(self, elapsed)
     self.__foreverPrestigePositionElapsed =
         (self.__foreverPrestigePositionElapsed or 0) + (tonumber(elapsed) or 0)
     if self.__foreverPrestigePositionElapsed < 0.12 then return end
     self.__foreverPrestigePositionElapsed = 0
+    pcall(NAMEPLATE_GUID_NAME_CACHE.CacheVisiblePositions)
+end
 
+SetNameplatePositionSampling = function()
+    if not eventFrame then return end
     local settings = type(ForeverPrestigeDB) == "table" and ForeverPrestigeDB.settings
-    if type(settings) == "table" and settings.xpDisplayMode == "NAMEPLATE" then
-        pcall(NAMEPLATE_GUID_NAME_CACHE.CacheVisiblePositions)
+    local shouldSample = type(settings) == "table"
+        and settings.xpDisplayMode == "NAMEPLATE"
+        and settings.showFloatingXP ~= false
+
+    if shouldSample then
+        eventFrame:SetScript("OnUpdate", UpdateNameplatePositions)
+    else
+        eventFrame:SetScript("OnUpdate", nil)
+        eventFrame.__foreverPrestigePositionElapsed = 0
     end
-end)
+end
+
+SetNameplatePositionSampling()
 
 -- =========================================================
 -- INITIALIZATION
