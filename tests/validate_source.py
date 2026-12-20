@@ -131,7 +131,7 @@ tier_fn = source.split("local PRESTIGE_HUD_TIERS", 1)[1].split(
 )[0]
 require(
     all("{ level = " + str(level) + "," in tier_fn for level in (0, 1, 10, 50, 100, 250, 500, 750, 1000, 1250, 1500))
-    and "ApplyPrestigeHUDFrame(levelFrame, level)" in source
+    and "ApplyPrestigeHUDFrame(levelFrame, level, settings)" in source
     and "levelFrame.ring:SetTexture(PRESTIGE_FRAME_PATH .. tostring(tier.frame or 1))" in source,
     "Prestige HUD frame artwork updates at every new rank milestone",
 )
