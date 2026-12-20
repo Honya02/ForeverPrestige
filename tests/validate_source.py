@@ -1313,7 +1313,7 @@ require(
 
 require(
     'elseif debugCommand == "xp" then' in source
-    and '"XP PIPELINE DIAGNOSTICS"' in source
+    and "XP PIPELINE DIAGNOSTICS" in source
     and '"Kill events received: PARTY_KILL "' in source
     and '"Quest events: COMPLETE "' in source,
     "the XP debug command reports awards, quest/kill events, HUD state and runtime errors",
