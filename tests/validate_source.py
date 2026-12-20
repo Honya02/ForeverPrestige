@@ -1006,15 +1006,62 @@ require(
 )
 
 
-# Dropdowns must never activate a fullscreen click-catcher above the settings UI.
+# Settings input must have a deterministic layer above HUD widgets. Dropdowns
+# are local overlays only; no full-screen button may intercept the settings UI.
 menu_fn = source.split("local function CloseMenu", 1)[1].split(
     "-- ---------------------------------------------------------\n-- Form widgets", 1
 )[0]
 require(
-    'menu.catcher:SetFrameStrata("DIALOG")' in menu_fn
-    and 'menu.catcher:SetFrameLevel(1)' in menu_fn
-    and "menu.catcher:EnableMouse(false)" in menu_fn
-    and "menu.catcher:Show()" not in menu_fn
-    and "menu.catcher:Hide()" in menu_fn,
-    "dropdowns cannot leave a fullscreen mouse-blocking catcher above settings",
+    "menu.catcher" not in menu_fn
+    and 'menu:SetFrameStrata("FULLSCREEN_DIALOG")' in menu_fn
+    and 'menu:SetFrameLevel((UIParent:GetFrameLevel() or 0) + 120)' in menu_fn,
+    "dropdowns use a bounded local overlay and never create a fullscreen click-catcher",
+)
+window_fn = source.split("local function BuildWindow", 1)[1].split(
+    "local function RefreshActive", 1
+)[0]
+require(
+    'frame:SetFrameStrata("FULLSCREEN_DIALOG")' in window_fn
+    and 'frame:SetFrameLevel((UIParent:GetFrameLevel() or 0) + 100)' in window_fn
+    and "frame:EnableMouse(true)" in window_fn,
+    "main addon window has an explicit top-level mouse input layer",
+)
+color_picker_fn = source.split("local function OpenColorPicker", 1)[1].split(
+    "local function Swatch", 1
+)[0]
+require(
+    'picker:SetFrameLevel(UIParent:GetFrameLevel() + 140)' in color_picker_fn
+    and "picker.func = Apply" in color_picker_fn
+    and "picker.cancelFunc = Cancel" in color_picker_fn
+    and "picker:Show()" in color_picker_fn,
+    "color picker is above settings and has apply/cancel callbacks",
+)
+toast_preview_fn = source.split("local function ToggleToastMover", 1)[1].split(
+    "-- ---------------------------------------------------------\n-- Settings panels", 1
+)[0]
+require(
+    'preview:SetFrameStrata("FULLSCREEN_DIALOG")' in toast_preview_fn
+    and 'preview:SetFrameLevel((UIParent:GetFrameLevel() or 0) + 130)' in toast_preview_fn
+    and "preview:Hide()" in toast_preview_fn,
+    "toast preview has a bounded overlay layer and can always be dismissed",
+)
+settings_page_fn = source.split("local function BuildSettingsPage", 1)[1].split(
+    "-- ---------------------------------------------------------\n-- Cards and grids", 1
+)[0]
+require(
+    'item:SetScript("OnClick", function() Show(entry.key) end)' in settings_page_fn
+    and "SetShown(panel.area.scroll, panelKey == key)" in settings_page_fn
+    and "panels[key]:Refresh()" in settings_page_fn,
+    "settings category navigation shows and refreshes the selected panel",
+)
+control_fns = source.split("local function Check", 1)[1].split(
+    "-- ---------------------------------------------------------\n-- Vertical layout helper", 1
+)[0]
+require(
+    'row:SetScript("OnClick", function(self)' in control_fns
+    and 'slider:SetScript("OnValueChanged", function(self, value)' in control_fns
+    and 'button:SetScript("OnClick", function()' in control_fns
+    and "OpenMenu(button, getItems(), get(), function(item)" in control_fns
+    and "OpenColorPicker(r, g, b, a or 1, hasAlpha" in control_fns,
+    "checkboxes, sliders, dropdowns and color swatches are wired to settings callbacks",
 )
