@@ -1033,7 +1033,7 @@ require(
     'picker:SetFrameLevel(UIParent:GetFrameLevel() + 140)' in color_picker_fn
     and "picker.func = Apply" in color_picker_fn
     and "picker.cancelFunc = Cancel" in color_picker_fn
-    and "picker:Show()" in color_picker_fn,
+    and "pcall(picker.Show, picker)" in color_picker_fn,
     "color picker is above settings and has apply/cancel callbacks",
 )
 toast_preview_fn = source.split("local function ToggleToastMover", 1)[1].split(
