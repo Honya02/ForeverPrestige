@@ -99,7 +99,7 @@ tooltip_refresh = source.split("local function RefreshPrestigeTooltipForSender",
 )[0]
 require(
     "GameTooltip.__foreverPrestigeCurrentUnit = unit" in tooltip_refresh
-    and "pcall(AddPrestigeLevelToTooltip, GameTooltip, unit)" in tooltip_refresh
+    and "pcall(AddPrestigeLevelToTooltip, GameTooltip, unit, key)" in tooltip_refresh
     and "GameTooltip.SetUnit" not in tooltip_refresh,
     "a received peer Prestige Level replaces the pending tooltip line without rebuilding the tooltip",
 )
