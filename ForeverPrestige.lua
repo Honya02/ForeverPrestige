@@ -961,6 +961,7 @@ local function InitializeProfile(profile)
     profile.settings.showPrestigeLevelTooltip = profile.settings.showPrestigeLevelTooltip ~= false
     profile.settings.showFloatingXP = profile.settings.showFloatingXP ~= false
     profile.settings.playAchievementSound = profile.settings.playAchievementSound ~= false
+    profile.settings.useDefaultAchievementSound = profile.settings.useDefaultAchievementSound ~= false
     profile.settings.achievementSound = profile.settings.achievementSound or "ACHIEVEMENT"
     profile.settings.achievementSoundVolume = math.max(0, math.min(1, tonumber(profile.settings.achievementSoundVolume) or 0.8))
     profile.settings.toastPosition = profile.settings.toastPosition or "TOP"
@@ -1090,34 +1091,32 @@ end
 local ACHIEVEMENT_SOUND_OPTIONS = {}
 
 local function BuildAchievementSoundOptions()
-    -- A small, curated list instead of every internal SOUNDKIT constant.
-    local preferred = {
-        { key = "ACHIEVEMENT", label = "Achievement unlocked" },
-        { key = "LEVELUP", label = "Level up" },
-        { key = "QUEST_COMPLETE", label = "Quest complete" },
-        { key = "RAID_WARNING", label = "Raid warning" },
-        { key = "READY_CHECK", label = "Ready check" },
-        { key = "IG_MAINMENU_OPTION", label = "Menu click" },
-    }
     local options = {}
     if type(SOUNDKIT) == "table" then
-        for _, item in ipairs(preferred) do
-            local soundKitID = SOUNDKIT[item.key]
-            if type(soundKitID) == "number" then
+        for key, soundKitID in pairs(SOUNDKIT) do
+            if type(key) == "string" and type(soundKitID) == "number" and soundKitID > 0 then
+                local label = key:gsub("_", " "):lower()
+                label = label:gsub("(%a)([%w']*)", function(first, rest)
+                    return first:upper() .. rest
+                end)
                 options[#options + 1] = {
-                    key = item.key,
-                    label = item.label,
+                    key = key,
+                    label = label .. " (" .. tostring(soundKitID) .. ")",
                     soundKitID = soundKitID,
                 }
             end
         end
     end
+    table.sort(options, function(first, second)
+        return first.key < second.key
+    end)
     ACHIEVEMENT_SOUND_OPTIONS = options
     return options
 end
 
 local function GetAchievementSoundOption(settings)
     settings = settings or GetNotificationSettings()
+    if #ACHIEVEMENT_SOUND_OPTIONS == 0 then BuildAchievementSoundOptions() end
     local selected = settings.achievementSound or "ACHIEVEMENT"
     for _, option in ipairs(ACHIEVEMENT_SOUND_OPTIONS) do
         if option.key == selected then return option end
@@ -1134,22 +1133,31 @@ local function PlayAchievementSound(preview)
     local settings = GetNotificationSettings()
     if not preview and not settings.playAchievementSound then return end
 
-    local soundKitID = GetAchievementSoundKit(settings)
-    if not soundKitID then
-        Print("No SoundKit selected or SOUNDKIT is unavailable in this client.")
-        return
+    local soundKitID
+    if settings.useDefaultAchievementSound ~= false then
+        soundKitID = type(SOUNDKIT) == "table" and SOUNDKIT.ACHIEVEMENT
+        if type(soundKitID) ~= "number" then
+            Print("The native WoW achievement sound is not exposed by this client.")
+            return
+        end
+    else
+        soundKitID = GetAchievementSoundKit(settings)
+        if not soundKitID then
+            Print("No custom SoundKit selected or SOUNDKIT is unavailable in this client.")
+            return
+        end
     end
 
-    -- Prefer the legacy numeric PlaySound API used by classic clients.
+    -- Play on the SFX channel so the user's WoW sound-category setting applies.
     if type(PlaySound) == "function" then
-        local ok = pcall(PlaySound, soundKitID)
+        local ok = pcall(PlaySound, soundKitID, "SFX")
         if ok then return end
     end
     if C_Sound and type(C_Sound.PlaySound) == "function" then
-        local ok = pcall(C_Sound.PlaySound, soundKitID)
+        local ok = pcall(C_Sound.PlaySound, soundKitID, "SFX")
         if ok then return end
     end
-    Print("Sound playback failed. Check the WoW sound settings and selected sound.")
+    Print("Achievement sound playback failed. Check the WoW sound settings and selected sound.")
 end
 
 local XP_FLOATING_FRAMES = { active = {} }
@@ -4549,6 +4557,21 @@ local function Dropdown(parent, label, getItems, get, set)
     button.arrow:SetPoint("RIGHT", button, "RIGHT", -8, 0)
     button.arrow:SetText("v")
 
+    frame.SetEnabled = function(self, enabled)
+        enabled = enabled and true or false
+        self.enabled = enabled
+        button:EnableMouse(enabled)
+        button:SetAlpha(enabled and 1 or 0.42)
+        local r, g, b = T.text[1], T.text[2], T.text[3]
+        if not enabled then r, g, b = T.muted[1], T.muted[2], T.muted[3] end
+        self.label:SetTextColor(r, g, b, 1)
+        button.label:SetTextColor(r, g, b, 1)
+        button.arrow:SetTextColor(T.muted[1], T.muted[2], T.muted[3], 1)
+        if not enabled and menu and menu:IsShown() and menu.anchor == button then
+            CloseMenu()
+        end
+    end
+
     frame.Refresh = function(self)
         local items = getItems()
         local value = get()
@@ -4569,6 +4592,7 @@ local function Dropdown(parent, label, getItems, get, set)
         end
     end
     button:SetScript("OnClick", function()
+        if frame.enabled == false then return end
         OpenMenu(button, getItems(), get(), function(item)
             set(item.value)
             frame:Refresh()
@@ -4778,7 +4802,13 @@ local function SoundItems()
     for _, option in ipairs(BuildAchievementSoundOptions()) do
         items[#items + 1] = { value = option.key, text = option.label }
     end
-    if #items == 0 then items[1] = { value = "ACHIEVEMENT", text = "Achievement unlocked" } end
+    if #items == 0 then
+        local soundKitID = type(SOUNDKIT) == "table" and SOUNDKIT.ACHIEVEMENT
+        items[1] = {
+            value = "ACHIEVEMENT",
+            text = soundKitID and ("Achievement (" .. tostring(soundKitID) .. ")") or "Achievement",
+        }
+    end
     return items
 end
 
@@ -5313,18 +5343,29 @@ end
 
 local function BuildSoundPanel(parent)
     local L = NewPanel(parent)
+    local soundDropdown
     L:Add(Header(L.content, "Achievement sound"))
     L:Add(Check(L.content, "Play a sound on unlock",
         function() return S().playAchievementSound end,
         function(value) S().playAchievementSound = value end))
+    L:Add(Check(L.content, "Use default WoW achievement sound",
+        function() return S().useDefaultAchievementSound end,
+        function(value)
+            S().useDefaultAchievementSound = value
+            if soundDropdown then soundDropdown:SetEnabled(not value) end
+        end,
+        "Use the native WoW achievement unlock sound. Turn this off to select a custom SoundKit sound."))
     L:Row(function(p)
-        return Dropdown(p, "Sound", SoundItems,
+        soundDropdown = Dropdown(p, "Custom sound", SoundItems,
             function() return S().achievementSound or "ACHIEVEMENT" end,
             function(value) S().achievementSound = value; PlayAchievementSound(true) end)
+        soundDropdown:SetEnabled(not S().useDefaultAchievementSound)
+        return soundDropdown
     end, function(p)
         return Button(p, "Play preview", 110, 24, function() PlayAchievementSound(true) end)
     end)
-    L:Add(Note(L.content, "Volume follows the WoW sound settings."))
+    L:Add(Note(L.content,
+        "Custom sounds include every named numeric SOUNDKIT entry exposed by this WoW client. Some internal game audio is not exposed to addons."))
     L:Finish()
     return L
 end
@@ -5351,7 +5392,8 @@ local PROFILE_KEYS = {
     "xpTravelDistance", "showAchievementToast", "toastPosition", "toastX", "toastY", "toastScale", "toastDuration",
     "toastAlpha", "toastFont", "toastFontSize", "toastBgR", "toastBgG", "toastBgB", "toastBgA", "toastBorderR",
     "toastBorderG", "toastBorderB", "toastBorderA", "toastBorderSize", "toastTitleR", "toastTitleG", "toastTitleB",
-    "toastTitleA", "toastTextR", "toastTextG", "toastTextB", "toastTextA", "playAchievementSound", "achievementSound",
+    "toastTitleA", "toastTextR", "toastTextG", "toastTextB", "toastTextA", "playAchievementSound",
+    "useDefaultAchievementSound", "achievementSound",
 }
 local PROFILE_LOOKUP = {}
 for _, key in ipairs(PROFILE_KEYS) do PROFILE_LOOKUP[key] = true end

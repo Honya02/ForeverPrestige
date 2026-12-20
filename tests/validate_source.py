@@ -1279,3 +1279,60 @@ require(
 )
 
 print("All ForeverPrestige static regression checks passed.")
+
+
+# Achievement audio defaults to WoW's native achievement SoundKit and exposes all
+# named numeric SoundKit entries through the optional custom selector.
+sound_defaults = source.split("local function InitializeProfile", 1)[1].split(
+    "local function InitializeDatabase", 1
+)[0]
+require(
+    "profile.settings.useDefaultAchievementSound = profile.settings.useDefaultAchievementSound ~= false" in sound_defaults,
+    "native WoW achievement sound is the default for new and existing profiles",
+)
+
+sound_options = source.split("local function BuildAchievementSoundOptions()", 1)[1].split(
+    "local function GetAchievementSoundOption", 1
+)[0]
+require(
+    "for key, soundKitID in pairs(SOUNDKIT) do" in sound_options
+    and 'type(key) == "string" and type(soundKitID) == "number" and soundKitID > 0' in sound_options
+    and "table.sort(options" in sound_options,
+    "custom achievement sounds are generated from all named numeric SOUNDKIT entries exposed by the client",
+)
+
+sound_play = source.split("local function PlayAchievementSound(preview)", 1)[1].split(
+    "local XP_FLOATING_FRAMES", 1
+)[0]
+require(
+    "if settings.useDefaultAchievementSound ~= false then" in sound_play
+    and "SOUNDKIT.ACHIEVEMENT" in sound_play
+    and "soundKitID = GetAchievementSoundKit(settings)" in sound_play
+    and 'pcall(PlaySound, soundKitID, "SFX")' in sound_play
+    and "if not preview and not settings.playAchievementSound then return end" in sound_play,
+    "achievement unlocks use native WoW achievement sound by default or selected custom SoundKit on SFX",
+)
+
+dropdown_fn = source.split("local function Dropdown(parent", 1)[1].split(
+    "local function OpenColorPicker", 1
+)[0]
+sound_panel = source.split("local function BuildSoundPanel(parent)", 1)[1].split(
+    "local PROFILE_KEYS", 1
+)[0]
+require(
+    "frame.SetEnabled = function(self, enabled)" in dropdown_fn
+    and "button:EnableMouse(enabled)" in dropdown_fn
+    and "button:SetAlpha(enabled and 1 or 0.42)" in dropdown_fn
+    and "if frame.enabled == false then return end" in dropdown_fn
+    and '"Use default WoW achievement sound"' in sound_panel
+    and "soundDropdown:SetEnabled(not value)" in sound_panel
+    and "soundDropdown:SetEnabled(not S().useDefaultAchievementSound)" in sound_panel
+    and '"Play preview"' in sound_panel,
+    "default sound switch greys and disables custom selection while leaving preview available",
+)
+
+profile_keys = source.split("local PROFILE_KEYS = {", 1)[1].split("\\n}", 1)[0]
+require(
+    '"useDefaultAchievementSound"' in profile_keys and '"achievementSound"' in profile_keys,
+    "default/custom sound mode is included in UI profile export and import",
+)
