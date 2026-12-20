@@ -1136,31 +1136,17 @@ local function PlayAchievementSound(preview)
     if not preview and not settings.playAchievementSound then return end
 
     if settings.useDefaultAchievementSound ~= false then
-        -- WoW Forever does not expose SOUNDKIT.ACHIEVEMENT. The original
-        -- achievement sound is present in the game client and can be played
-        -- directly by path, without requiring an addon-bundled audio copy.
-        local played = false
+        -- Play the achievement sound bundled in the addon's root directory.
+        -- This avoids depending on a similarly named file in the game client.
         if type(PlaySoundFile) == "function" then
-            local ok, willPlay = pcall(PlaySoundFile, "Sound\\Spells\\achievmentsound1.ogg", "SFX")
-            played = ok and not not willPlay
+            local ok, willPlay = pcall(
+                PlaySoundFile,
+                "Interface\\AddOns\\ForeverPrestige\\AchievmentSound1.ogg",
+                "SFX"
+            )
+            if ok and willPlay then return end
         end
-
-        -- Retain SoundKit fallback for clients that do expose this enum.
-        if not played then
-            local nativeSoundKitID = type(SOUNDKIT) == "table" and SOUNDKIT.ACHIEVEMENT
-            if type(nativeSoundKitID) == "number" then
-                if type(PlaySound) == "function" then
-                    local ok, willPlay = pcall(PlaySound, nativeSoundKitID, "SFX")
-                    played = ok and not not willPlay
-                elseif C_Sound and type(C_Sound.PlaySound) == "function" then
-                    local ok, willPlay = pcall(C_Sound.PlaySound, nativeSoundKitID, "SFX")
-                    played = ok and not not willPlay
-                end
-            end
-        end
-
-        if played then return end
-        Print("The WoW achievement sound could not be played. Check that the client has the original achievement audio and SFX is enabled.")
+        Print("ForeverPrestige achievement sound could not be played. Verify that AchievmentSound1.ogg is installed and SFX is enabled.")
         return
     end
 
@@ -5460,13 +5446,13 @@ local function BuildSoundPanel(parent)
     L:Add(Check(L.content, "Play a sound on unlock",
         function() return S().playAchievementSound end,
         function(value) S().playAchievementSound = value end))
-    L:Add(Check(L.content, "Use default WoW achievement sound",
+    L:Add(Check(L.content, "Use bundled ForeverPrestige achievement sound",
         function() return S().useDefaultAchievementSound end,
         function(value)
             S().useDefaultAchievementSound = value
             if soundDropdown then soundDropdown:SetEnabled(not value) end
         end,
-        "Use the original WoW achievement sound from the game client. Turn this off to select a custom SoundKit sound."))
+        "Play AchievmentSound1.ogg included with ForeverPrestige. Turn this off to select a custom SoundKit sound."))
     L:Row(function(p)
         soundDropdown = Dropdown(p, "Custom sound", SoundItems,
             function() return S().achievementSound or "ACHIEVEMENT" end,
