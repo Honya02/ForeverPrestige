@@ -3648,6 +3648,8 @@ local function GetNameplateNameForGUID(targetGUID)
     return nil
 end
 
+local KNOWN_BOSS_NAMES
+
 local function GetKillClassification(targetGUID)
     -- Resolve the live unit before asking for boss/classification metadata.
     -- UnitClassification alone reports many dungeon bosses as ordinary elite.
@@ -3753,7 +3755,7 @@ end
 -- Some classic dungeon bosses are exposed by this client as ordinary "elite"
 -- nameplates and do not set UnitIsBossMob. Use explicit name fallbacks only
 -- for confirmed bosses; keep all other elite mobs classified as Elite.
-local KNOWN_BOSS_NAMES = {
+KNOWN_BOSS_NAMES = {
     ["pyroguard emberseer"] = true,
     ["general drakkisath"] = true,
 }
