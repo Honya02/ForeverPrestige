@@ -1683,16 +1683,21 @@ local function GetPrestigeHUDTier(prestigeLevel)
     return currentTier
 end
 
-local function ApplyPrestigeHUDFrame(levelFrame, prestigeLevel)
+local function ApplyPrestigeHUDFrame(levelFrame, prestigeLevel, settings)
     if not levelFrame or not levelFrame.ring then return end
     local tier = GetPrestigeHUDTier(prestigeLevel)
     levelFrame.ring:SetTexture(PRESTIGE_FRAME_PATH .. tostring(tier.frame or 1))
-    if levelFrame.ring.SetDesaturated then levelFrame.ring:SetDesaturated(tier.locked and true or false) end
-    if tier.locked then
-        levelFrame.ring:SetVertexColor(0.62, 0.62, 0.62, 1)
-    else
-        levelFrame.ring:SetVertexColor(1, 1, 1, 1)
+    if levelFrame.ring.SetDesaturated then
+        levelFrame.ring:SetDesaturated(tier.locked and true or false)
     end
+    -- Apply the user tint after selecting the milestone artwork. Previously
+    -- the artwork helper reset the tint to grey/white on every refresh, which
+    -- made the Frame tint control appear to do nothing at some ranks.
+    local r, g, b, a = HUDColor(settings or {}, "prestigeLevelFrameTint", 1, 1, 1, 1)
+    if tier.locked then
+        r, g, b = r * 0.62, g * 0.62, b * 0.62
+    end
+    levelFrame.ring:SetVertexColor(r, g, b, a)
 end
 
 local function ApplyPrestigeHUDFont(fontString, fontIndex, size, outline)
@@ -1763,7 +1768,7 @@ local function FitPrestigeLevelText(fontString, fontIndex, baseSize, outline, di
 end
 
 local function UpdatePrestigeHUD()
-    if not PRESTIGE_HUD.bar or not PRESTIGE_HUD.level then return end
+    if not PRESTIGE_HUD.bar and not PRESTIGE_HUD.level then return end
     local settings = GetNotificationSettings()
     local level = tonumber(ForeverPrestigeDB.prestigeLevel) or 0
     local current = tonumber(ForeverPrestigeDB.currentXP) or 0
@@ -1821,8 +1826,7 @@ local function UpdatePrestigeHUD()
         levelFrame.number:SetTextColor(nr, ng, nb, HUDOption(settings, "prestigeLevelNumberAlpha", na))
     end
     levelFrame.background:SetVertexColor(HUDColor(settings, "prestigeLevelBg", 0.015, 0.015, 0.018, 1))
-    ApplyPrestigeHUDFrame(levelFrame, level)
-    if not tier.locked then levelFrame.ring:SetVertexColor(HUDColor(settings, "prestigeLevelFrameTint", 1, 1, 1, 1)) end
+    ApplyPrestigeHUDFrame(levelFrame, level, settings)
     levelFrame.ring:SetAlpha(HUDOption(settings, "prestigeLevelFrameAlpha", 1))
     if HUDOption(settings, "prestigeLevelShowRank", false) then
         levelFrame.rank:SetText(tier.name)
