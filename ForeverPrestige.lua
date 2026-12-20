@@ -1650,6 +1650,7 @@ end
 
 -- Prestige frame tiers follow the actual Prestige achievement milestones.
 -- Each tier changes the frame color and its title without relying on external icon files.
+local HUDColor
 local PRESTIGE_FRAME_PATH = "Interface\\AddOns\\ForeverPrestige\\Textures\\PrestigeFrame"
 local PRESTIGE_FRAME_SIZE = 160   -- texture size; the transparent center is exactly half of it
 local PRESTIGE_DISC_SIZE = 84     -- black disc, slightly larger than the 80px hole so it tucks under the rim
@@ -1717,7 +1718,7 @@ local function HUDOption(settings, key, default)
     return value
 end
 
-local function HUDColor(settings, key, r, g, b, a)
+HUDColor = function(settings, key, r, g, b, a)
     return HUDOption(settings, key .. "R", r), HUDOption(settings, key .. "G", g),
         HUDOption(settings, key .. "B", b), HUDOption(settings, key .. "A", a or 1)
 end
