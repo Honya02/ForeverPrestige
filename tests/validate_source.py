@@ -1216,7 +1216,7 @@ general_panel = source.split("local function BuildGeneralPanel", 1)[1].split(
 )[0]
 require(
     'profile.settings.showPrestigeLevelTooltip = profile.settings.showPrestigeLevelTooltip ~= false' in source
-    and '"showPrestigeLevelTooltip"' in source[source.index("local PROFILE_KEYS = {"):source.index("\\n}", source.index("local PROFILE_KEYS = {"))]
+    and '"showPrestigeLevelTooltip"' in source[source.index("local PROFILE_KEYS = {"):]
     and 'Check(L.content, "Prestige Level in player tooltips"' in general_panel
     and 'S().showPrestigeLevelTooltip = value' in general_panel
     and 'if not value and GameTooltip' in general_panel
