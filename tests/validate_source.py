@@ -146,7 +146,7 @@ require(
     and 'level.ring = level:CreateTexture(nil, "ARTWORK")' in hud_fn
     and 'level.ring:SetTexture(PRESTIGE_FRAME_PATH .. "1")' in hud_fn
     and 'level.ring:SetPoint("CENTER", level, "CENTER", 0, 0)' in hud_fn
-    and 'level.number:SetPoint("CENTER", level, "CENTER", 0, 0)' in hud_fn,
+    and 'level.number:SetPoint("CENTER", level.background, "CENTER", 0, 0)' in hud_fn,
     "Prestige HUD draws the tier frame artwork above a black disc with the level number centered",
 )
 
