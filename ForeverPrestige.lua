@@ -6839,20 +6839,6 @@ local function AddPrestigeLevelToTooltip(tooltip, unit, knownPlayerKey)
         if not playerOK or IsSecretValue(isPlayer) or not isPlayer then return end
     end
 
-    -- The tooltip is drawn above the nameplate under the cursor. Keep it
-    -- click-through so it cannot eat mouse presses used for targeting/healing.
-    if tooltip.__foreverPrestigeMouseRestoreHooked
-        and type(tooltip.IsMouseEnabled) == "function"
-        and type(tooltip.EnableMouse) == "function" then
-        local mouseOK, mouseEnabled = pcall(tooltip.IsMouseEnabled, tooltip)
-        if mouseOK and not IsSecretValue(mouseEnabled) and type(mouseEnabled) == "boolean" then
-            if tooltip.__foreverPrestigeMouseWasEnabled == nil then
-                tooltip.__foreverPrestigeMouseWasEnabled = mouseEnabled
-            end
-            if mouseEnabled then pcall(tooltip.EnableMouse, tooltip, false) end
-        end
-    end
-
     local existingLine = FindPrestigeTooltipLine(tooltip)
 
     local key
@@ -6940,25 +6926,44 @@ local function InstallPrestigeTooltipSharing()
     local register = C_ChatInfo and C_ChatInfo.RegisterAddonMessagePrefix or RegisterAddonMessagePrefix
     if type(register) == "function" then pcall(register, PRESTIGE_COMM_PREFIX) end
     if not GameTooltip or type(GameTooltip.HookScript) ~= "function" then return end
-    if GameTooltip.__foreverPrestigeTooltipHooksInstalled then return end
-
-    -- OnHide restores the tooltip's original mouse state. Register this before
-    -- applying mouse pass-through so nameplates can always receive clicks.
-    local hideHookOK = pcall(GameTooltip.HookScript, GameTooltip, "OnHide", function(tooltip)
-        local previousMouseState = tooltip.__foreverPrestigeMouseWasEnabled
-        if previousMouseState ~= nil and type(tooltip.EnableMouse) == "function" then
-            pcall(tooltip.EnableMouse, tooltip, previousMouseState)
+    if GameTooltip.__foreverPrestigeTooltipHooksInstalled then
+        -- Reassert the safe state on reloads where this frame may have been
+        -- touched by another UI component after the original installation.
+        if type(GameTooltip.EnableMouse) == "function" then
+            pcall(GameTooltip.EnableMouse, GameTooltip, false)
         end
-        tooltip.__foreverPrestigeMouseWasEnabled = nil
+        return
+    end
+
+    -- GameTooltip sits directly over the unit nameplate under the cursor.
+    -- It is informational only; it must never receive mouse input. Apply this
+    -- regardless of unit type or the optional Prestige text setting, because
+    -- UnitExists/UnitIsPlayer may be restricted for party/raid nameplates.
+    local function MakeTooltipClickThrough(tooltip)
+        if tooltip and type(tooltip.EnableMouse) == "function" then
+            pcall(tooltip.EnableMouse, tooltip, false)
+        end
+    end
+    MakeTooltipClickThrough(GameTooltip)
+    local showHookOK = pcall(GameTooltip.HookScript, GameTooltip, "OnShow", MakeTooltipClickThrough)
+
+    -- Do not restore the old mouse-enabled state on OnHide. That state is what
+    -- allowed the tooltip to intercept a later click on a player nameplate.
+    local hideHookOK = pcall(GameTooltip.HookScript, GameTooltip, "OnHide", function(tooltip)
         tooltip.__foreverPrestigeCurrentUnit = nil
         tooltip.__foreverPrestigeCurrentPlayerKey = nil
+        MakeTooltipClickThrough(tooltip)
     end)
-    GameTooltip.__foreverPrestigeMouseRestoreHooked = hideHookOK
+    GameTooltip.__foreverPrestigeMouseRestoreHooked = showHookOK
 
     -- Add the line once, immediately after Blizzard has populated the unit
     -- tooltip. No per-frame polling, no tooltip Show(), and no SetUnit rebuilds.
     local function CaptureTooltipUnit(tooltip, unit)
-        if not tooltip or IsSecretValue(unit) or type(unit) ~= "string" then return end
+        if not tooltip then return end
+        -- Reassert click-through before attempting to interpret restricted
+        -- unit tokens; even non-player and unreadable tooltips must pass clicks.
+        MakeTooltipClickThrough(tooltip)
+        if IsSecretValue(unit) or type(unit) ~= "string" then return end
         tooltip.__foreverPrestigeCurrentUnit = unit
         tooltip.__foreverPrestigeCurrentPlayerKey = nil
         if not GetNotificationSettings().showPrestigeLevelTooltip then return end
@@ -6975,6 +6980,7 @@ local function InstallPrestigeTooltipSharing()
         pcall(Print, "Prestige tooltip sharing unavailable on this client.")
     end
 end
+
 local eventFrame = CreateFrame("Frame")
 eventFrame:RegisterEvent("PLAYER_LOGIN")
 eventFrame:RegisterEvent("PLAYER_ENTERING_WORLD")

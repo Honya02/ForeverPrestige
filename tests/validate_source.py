@@ -88,8 +88,11 @@ require(
     and "EnsureCurrentUnitTooltip" not in tooltip_hook
     and "elapsed < 0.12" not in tooltip_hook
     and 'pcall(AddPrestigeLevelToTooltip, tooltip, unit)' in tooltip_hook
-    and "GameTooltip.__foreverPrestigeMouseRestoreHooked = hideHookOK" in tooltip_hook
-    and 'pcall(tooltip.EnableMouse, tooltip, false)' in tooltip_add
+    and "MakeTooltipClickThrough(GameTooltip)" in tooltip_hook
+    and 'GameTooltip.HookScript, GameTooltip, "OnShow", MakeTooltipClickThrough' in tooltip_hook
+    and "MakeTooltipClickThrough(tooltip)" in tooltip_hook
+    and "tooltip.__foreverPrestigeMouseWasEnabled" not in tooltip_hook
+    and 'pcall(tooltip.EnableMouse, tooltip, false)' in tooltip_hook
     and 'lineText:find("Prestige Level:", 1, true)' in tooltip_add
     and "waiting for addon data" in tooltip_add,
     "Prestige tooltip is added once after SetUnit, uses no OnUpdate polling, and lets clicks pass through",
@@ -979,7 +982,9 @@ require(
     and "pcall(UnitExists, unit)" in tooltip_block
     and "pcall(UnitIsPlayer, unit)" in tooltip_block
     and 'pcall(tooltip.EnableMouse, tooltip, false)' in tooltip_block
-    and "GameTooltip.__foreverPrestigeMouseRestoreHooked = hideHookOK" in tooltip_block,
+    and 'GameTooltip.HookScript, GameTooltip, "OnShow", MakeTooltipClickThrough' in tooltip_block
+    and "Do not restore the old mouse-enabled state on OnHide" in tooltip_block
+    and "tooltip.__foreverPrestigeMouseWasEnabled" not in tooltip_block,
     "tooltip sharing uses a single SetUnit post-hook, avoids polling and guards clicks/restricted unit values",
 )
 require(
@@ -1018,6 +1023,16 @@ require(
     and "GameTooltip.__foreverPrestigeCurrentPlayerKey or GetUnitPlayerKey(unit)" in tooltip_refresh
     and "existingLine.SetText" in tooltip_refresh,
     "self tooltip uses the explicit player token and peer replies reuse the cached identity",
+)
+
+
+
+require(
+    tooltip_block.index("MakeTooltipClickThrough(GameTooltip)") < tooltip_block.index("local function CaptureTooltipUnit")
+    and tooltip_block.index("MakeTooltipClickThrough(tooltip)") < tooltip_block.index("if IsSecretValue(unit)")
+    and "MakeTooltipClickThrough(tooltip)" in tooltip_block.split("local function CaptureTooltipUnit", 1)[1]
+    and "MakeTooltipClickThrough(tooltip)" in tooltip_block.split('"OnHide"', 1)[1],
+    "GameTooltip stays click-through for every unit type and does not restore mouse interception on hide",
 )
 
 
