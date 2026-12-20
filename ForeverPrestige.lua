@@ -1180,7 +1180,31 @@ local function PlayAchievementSound(preview)
     Print("Achievement sound playback failed. Check the WoW sound settings and selected sound.")
 end
 
-local XP_FLOATING_FRAMES = { active = {} }
+local XP_FLOATING_FRAMES = {
+    active = {},
+    diagnostics = {
+        awards = 0,
+        totalAwarded = 0,
+        lastAmount = 0,
+        lastSource = "None",
+        lastAwardAt = "None",
+        floatingErrors = 0,
+        hudErrors = 0,
+        uiErrors = 0,
+        handlerErrors = 0,
+        questCompleteEvents = 0,
+        questTurnedInEvents = 0,
+        lastQuestXP = 0,
+        receivedPartyKillEvents = 0,
+        receivedUnitDiedEvents = 0,
+        receivedTargetDiedEvents = 0,
+        receivedUnitFlagsEvents = 0,
+        lastFloatingError = "None",
+        lastHUDError = "None",
+        lastUIError = "None",
+        lastHandlerError = "None",
+    },
+}
 local function DiscoverXPFonts()
     local found, seen = {}, {}
     if GetFonts and GetFontInfo then
@@ -1864,7 +1888,7 @@ local function FitPrestigeLevelText(fontString, fontIndex, baseSize, outline, di
 end
 
 local function UpdatePrestigeHUD(progressOnly)
-    if not PRESTIGE_HUD.bar or not PRESTIGE_HUD.level then return end
+    if not PRESTIGE_HUD.bar then return end
     local level = tonumber(ForeverPrestigeDB.prestigeLevel) or 0
     local current = tonumber(ForeverPrestigeDB.currentXP) or 0
     local required = math.max(1, GetRequiredXP(level + 1))
@@ -1877,7 +1901,7 @@ local function UpdatePrestigeHUD(progressOnly)
     bar.percent:SetText(math.floor(progress * 100) .. "%")
 
     local levelFrame = PRESTIGE_HUD.level
-    levelFrame.number:SetText(FormatNumber(level))
+    if levelFrame then levelFrame.number:SetText(FormatNumber(level)) end
     if progressOnly then return end
 
     local settings = GetNotificationSettings()
@@ -1903,6 +1927,11 @@ local function UpdatePrestigeHUD(progressOnly)
     ApplyPrestigeHUDFont(bar.percent, settings.prestigeBarFont, textSize, outline)
     if HUDOption(settings, "prestigeBarShowValue", true) then bar.value:Show() else bar.value:Hide() end
     if HUDOption(settings, "prestigeBarShowPercent", true) then bar.percent:Show() else bar.percent:Hide() end
+
+    bar:SetSize(settings.prestigeBarWidth or 320, settings.prestigeBarHeight or 18)
+    bar:SetScale(settings.prestigeBarScale or 1)
+    if settings.showPrestigeXPBar then bar:Show() else bar:Hide() end
+    if not levelFrame then return end
 
     local tier = GetPrestigeHUDTier(level)
     if HUDOption(settings, "prestigeLevelTextTier", false) then
@@ -1943,10 +1972,7 @@ local function UpdatePrestigeHUD(progressOnly)
         levelFrame.rank:Hide()
     end
 
-    PRESTIGE_HUD.bar:SetSize(settings.prestigeBarWidth or 320, settings.prestigeBarHeight or 18)
-    PRESTIGE_HUD.bar:SetScale(settings.prestigeBarScale or 1)
     PRESTIGE_HUD.level:SetScale(settings.prestigeLevelScale or 1)
-    if settings.showPrestigeXPBar then PRESTIGE_HUD.bar:Show() else PRESTIGE_HUD.bar:Hide() end
     if settings.showPrestigeLevelHUD then PRESTIGE_HUD.level:Show() else PRESTIGE_HUD.level:Hide() end
 end
 
@@ -2194,23 +2220,51 @@ local function AddXPToProfile(profile, amount, source, skipAchievements, targetN
     end
 
     if profile == ForeverPrestigeDB then
-        ShowFloatingPrestigeXP(amount, targetName, targetUnit, targetGUID)
+        local diagnostics = XP_FLOATING_FRAMES.diagnostics
+        diagnostics.awards = diagnostics.awards + 1
+        diagnostics.totalAwarded = diagnostics.totalAwarded + amount
+        diagnostics.lastAmount = amount
+        diagnostics.lastSource = tostring(source or "Unknown")
+        diagnostics.lastAwardAt = date("%Y-%m-%d %H:%M:%S")
+
+        -- Refresh the bar before optional visual notifications. Any UI error is
+        -- isolated so it cannot interrupt persistence or the remaining XP path.
+        if RefreshPrestigeUI then
+            local hudOK, hudError = pcall(RefreshPrestigeUI, levelsGained == 0)
+            if not hudOK then
+                diagnostics.hudErrors = diagnostics.hudErrors + 1
+                diagnostics.lastHUDError = tostring(hudError)
+                if diagnostics.hudErrors == 1 then
+                    Print("Prestige HUD update error: " .. tostring(hudError))
+                end
+            end
+        end
+
+        local floatingOK, floatingError =
+            pcall(ShowFloatingPrestigeXP, amount, targetName, targetUnit, targetGUID)
+        if not floatingOK then
+            diagnostics.floatingErrors = diagnostics.floatingErrors + 1
+            diagnostics.lastFloatingError = tostring(floatingError)
+            if diagnostics.floatingErrors == 1 then
+                Print("Floating XP display error: " .. tostring(floatingError))
+            end
+        end
     end
 
     if levelsGained > 0 then
         Print("Congratulations! You reached Prestige "
             .. profile.prestigeLevel .. "!")
         if profile == ForeverPrestigeDB then
-            ShowPrestigeLevelUp(profile.prestigeLevel)
+            pcall(ShowPrestigeLevelUp, profile.prestigeLevel)
         end
     end
 
     if not skipAchievements and CheckAchievements then
-        CheckAchievements(profile)
-    end
-
-    if profile == ForeverPrestigeDB and RefreshPrestigeUI then
-        RefreshPrestigeUI(levelsGained == 0)
+        local achievementsOK, achievementsError = pcall(CheckAchievements, profile)
+        if not achievementsOK and profile == ForeverPrestigeDB then
+            local diagnostics = XP_FLOATING_FRAMES.diagnostics
+            diagnostics.lastHandlerError = "CheckAchievements: " .. tostring(achievementsError)
+        end
     end
 end
 
@@ -6673,8 +6727,15 @@ OpenPrestigeUI = function(tab, toggle)
 end
 
 RefreshPrestigeUI = function(progressOnly)
-    if uiFrame and uiFrame:IsShown() then RefreshActive() end
     UpdatePrestigeHUD(progressOnly == true)
+    if uiFrame and uiFrame:IsShown() then
+        local refreshOK, refreshError = pcall(RefreshActive)
+        if not refreshOK then
+            local diagnostics = XP_FLOATING_FRAMES.diagnostics
+            diagnostics.uiErrors = diagnostics.uiErrors + 1
+            diagnostics.lastUIError = tostring(refreshError)
+        end
+    end
 end
 
 end -- do (user interface)
@@ -6723,7 +6784,7 @@ SlashCmdList["FOREVERPRESTIGE"] = function(message)
         Print("/prestige add 100")
         Print("/prestige test status")
         Print("/prestige test kill normal|elite|rare|rareelite|worldboss")
-        Print("/prestige debug kills")
+        Print("/prestige debug kills | xp")
         return
     end
 
@@ -6782,8 +6843,32 @@ SlashCmdList["FOREVERPRESTIGE"] = function(message)
             Print("Known boss names matched: " .. NAMEPLATE_DIAGNOSTICS.bossNameMatches)
             local c = NAMEPLATE_DIAGNOSTICS.byClass
             Print("Nameplate classes N/E/R/RE/B: " .. c.normal .. "/" .. c.elite .. "/" .. c.rare .. "/" .. c.rareelite .. "/" .. c.worldboss)
+        elseif debugCommand == "xp" then
+            local d = XP_FLOATING_FRAMES.diagnostics
+            local profile = ForeverPrestigeDB
+            local settings = profile.settings or {}
+            local required = GetRequiredXP((tonumber(profile.prestigeLevel) or 0) + 1)
+            Print("----- XP PIPELINE DIAGNOSTICS -----")
+            Print("Player level: " .. tostring(UnitLevel("player")) .. " | addon initialized: " .. tostring(addonInitialized))
+            Print("Prestige: " .. tostring(profile.prestigeLevel) .. " | XP: " .. tostring(profile.currentXP) .. " / " .. tostring(required))
+            Print("Award calls: " .. d.awards .. " | total XP awarded: " .. d.totalAwarded)
+            Print("Last award: +" .. d.lastAmount .. " from " .. d.lastSource .. " at " .. d.lastAwardAt)
+            Print("Quest events: COMPLETE " .. d.questCompleteEvents .. " | TURNED_IN " .. d.questTurnedInEvents .. " | last quest XP " .. d.lastQuestXP)
+            Print("Kill events received: PARTY_KILL " .. d.receivedPartyKillEvents .. " | UNIT_DIED " .. d.receivedUnitDiedEvents)
+            Print("Other kill events: TARGET_DIED " .. d.receivedTargetDiedEvents .. " | UNIT_FLAGS " .. d.receivedUnitFlagsEvents)
+            Print("Registered: PARTY_KILL " .. tostring(eventFrame:IsEventRegistered("PARTY_KILL"))
+                .. " | UNIT_DIED " .. tostring(eventFrame:IsEventRegistered("UNIT_DIED"))
+                .. " | QUEST_TURNED_IN " .. tostring(eventFrame:IsEventRegistered("QUEST_TURNED_IN")))
+            Print("HUD bar: " .. tostring(PRESTIGE_HUD.bar ~= nil) .. " | prestige orb: " .. tostring(PRESTIGE_HUD.level ~= nil)
+                .. " | XP bar enabled: " .. tostring(settings.showPrestigeXPBar))
+            Print("Floating enabled: " .. tostring(settings.showFloatingXP) .. " | mode: " .. tostring(settings.xpDisplayMode))
+            Print("Errors: HUD " .. d.hudErrors .. " | floating " .. d.floatingErrors .. " | UI " .. d.uiErrors .. " | handlers " .. d.handlerErrors)
+            if d.lastHUDError ~= "None" then Print("Last HUD error: " .. d.lastHUDError) end
+            if d.lastFloatingError ~= "None" then Print("Last floating error: " .. d.lastFloatingError) end
+            if d.lastUIError ~= "None" then Print("Last UI error: " .. d.lastUIError) end
+            if d.lastHandlerError ~= "None" then Print("Last handler error: " .. d.lastHandlerError) end
         else
-            Print("Usage: /prestige debug kills")
+            Print("Usage: /prestige debug kills | xp")
         end
 
     elseif command == "add" then
@@ -7361,12 +7446,20 @@ eventFrame:SetScript("OnEvent", function(self, event, ...)
         end
 
     elseif event == "QUEST_COMPLETE" then
+        XP_FLOATING_FRAMES.diagnostics.questCompleteEvents =
+            XP_FLOATING_FRAMES.diagnostics.questCompleteEvents + 1
         if UnitLevel("player") >= 60 then
-            CaptureQuestRewardXP()
+            local captureOK, captureError = pcall(CaptureQuestRewardXP)
+            if not captureOK then
+                XP_FLOATING_FRAMES.diagnostics.lastHandlerError =
+                    "CaptureQuestRewardXP: " .. tostring(captureError)
+            end
         end
         return
 
     elseif event == "QUEST_TURNED_IN" then
+        XP_FLOATING_FRAMES.diagnostics.questTurnedInEvents =
+            XP_FLOATING_FRAMES.diagnostics.questTurnedInEvents + 1
         local questID, xpReward = ...
 
         if not questID then
@@ -7380,11 +7473,18 @@ eventFrame:SetScript("OnEvent", function(self, event, ...)
         else
             QUEST_REWARD_XP_CACHE[questID] = nil
         end
-        local registered = RegisterQuest(
-            ForeverPrestigeDB,
-            questID,
-            questXP
+        XP_FLOATING_FRAMES.diagnostics.lastQuestXP = questXP
+        local registerOK, registered = pcall(
+            RegisterQuest, ForeverPrestigeDB, questID, questXP
         )
+        if not registerOK then
+            XP_FLOATING_FRAMES.diagnostics.handlerErrors =
+                XP_FLOATING_FRAMES.diagnostics.handlerErrors + 1
+            XP_FLOATING_FRAMES.diagnostics.lastHandlerError =
+                "RegisterQuest: " .. tostring(registered)
+            Print("Quest tracking error: " .. tostring(registered))
+            return
+        end
 
         if registered then
             if questXP > 0 then
@@ -7395,17 +7495,45 @@ eventFrame:SetScript("OnEvent", function(self, event, ...)
         end
 
     elseif event == "PARTY_KILL" then
+        local diagnostics = XP_FLOATING_FRAMES.diagnostics
+        diagnostics.receivedPartyKillEvents = diagnostics.receivedPartyKillEvents + 1
         local attackerGUID, targetGUID = ...
-        HandlePartyKill(attackerGUID, targetGUID)
+        local handlerOK, handlerError = pcall(HandlePartyKill, attackerGUID, targetGUID)
+        if not handlerOK then
+            diagnostics.handlerErrors = diagnostics.handlerErrors + 1
+            diagnostics.lastHandlerError = "PARTY_KILL: " .. tostring(handlerError)
+            Print("Kill XP handler error: " .. tostring(handlerError))
+        end
 
     elseif event == "UNIT_DIED" then
+        local diagnostics = XP_FLOATING_FRAMES.diagnostics
+        diagnostics.receivedUnitDiedEvents = diagnostics.receivedUnitDiedEvents + 1
         local targetGUID = ...
-        HandleUnitDied(targetGUID)
+        local handlerOK, handlerError = pcall(HandleUnitDied, targetGUID)
+        if not handlerOK then
+            diagnostics.handlerErrors = diagnostics.handlerErrors + 1
+            diagnostics.lastHandlerError = "UNIT_DIED: " .. tostring(handlerError)
+            Print("Kill XP handler error: " .. tostring(handlerError))
+        end
     elseif event == "PLAYER_TARGET_DIED" then
-        HandlePlayerTargetDied()
+        local diagnostics = XP_FLOATING_FRAMES.diagnostics
+        diagnostics.receivedTargetDiedEvents = diagnostics.receivedTargetDiedEvents + 1
+        local handlerOK, handlerError = pcall(HandlePlayerTargetDied)
+        if not handlerOK then
+            diagnostics.handlerErrors = diagnostics.handlerErrors + 1
+            diagnostics.lastHandlerError = "PLAYER_TARGET_DIED: " .. tostring(handlerError)
+            Print("Kill XP handler error: " .. tostring(handlerError))
+        end
     elseif event == "UNIT_FLAGS" then
+        local diagnostics = XP_FLOATING_FRAMES.diagnostics
+        diagnostics.receivedUnitFlagsEvents = diagnostics.receivedUnitFlagsEvents + 1
         local unit = ...
-        HandleUnitFlags(unit)
+        local handlerOK, handlerError = pcall(HandleUnitFlags, unit)
+        if not handlerOK then
+            diagnostics.handlerErrors = diagnostics.handlerErrors + 1
+            diagnostics.lastHandlerError = "UNIT_FLAGS: " .. tostring(handlerError)
+            Print("Kill XP handler error: " .. tostring(handlerError))
+        end
     end
 end)
 

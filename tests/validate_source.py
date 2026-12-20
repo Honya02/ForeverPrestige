@@ -1280,6 +1280,53 @@ require(
     "the local PlayerFrame explicitly adds the local Prestige Level using the player token",
 )
 
+
+# XP UI, floating notifications and event dispatch must be isolated from the core XP award.
+xp_award = source.split("local function AddXPToProfile", 1)[1].split(
+    "-- =========================================================\\n-- ACHIEVEMENT SYSTEM", 1
+)[0]
+require(
+    "diagnostics.awards = diagnostics.awards + 1" in xp_award
+    and "pcall(RefreshPrestigeUI, levelsGained == 0)" in xp_award
+    and "pcall(ShowFloatingPrestigeXP, amount, targetName, targetUnit, targetGUID)" in xp_award
+    and "pcall(CheckAchievements, profile)" in xp_award,
+    "core XP awards persist and refresh the HUD even if optional UI, floating text or achievement code throws",
+)
+
+hud_function = source.split("local function UpdatePrestigeHUD(progressOnly)", 1)[1].split(
+    "local function CreatePrestigeHUD", 1
+)[0]
+require(
+    "if not PRESTIGE_HUD.bar then return end" in hud_function
+    and "if levelFrame then levelFrame.number:SetText(FormatNumber(level)) end" in hud_function
+    and "if not levelFrame then return end" in hud_function,
+    "XP bar updates independently when the decorative Prestige level orb is unavailable",
+)
+
+refresh_function = source.split("RefreshPrestigeUI = function(progressOnly)", 1)[1].split(
+    "end -- do (user interface)", 1
+)[0]
+require(
+    refresh_function.index("UpdatePrestigeHUD(progressOnly == true)") < refresh_function.index("pcall(RefreshActive)"),
+    "HUD progress is refreshed before a potentially failing open-window refresh",
+)
+
+require(
+    'elseif debugCommand == "xp" then' in source
+    and '"XP PIPELINE DIAGNOSTICS"' in source
+    and '"Kill events received: PARTY_KILL "' in source
+    and '"Quest events: COMPLETE "' in source,
+    "the XP debug command reports awards, quest/kill events, HUD state and runtime errors",
+)
+
+require(
+    "pcall(HandlePartyKill, attackerGUID, targetGUID)" in source
+    and "pcall(HandleUnitDied, targetGUID)" in source
+    and "pcall(HandlePlayerTargetDied)" in source
+    and "pcall(HandleUnitFlags, unit)" in source,
+    "runtime errors from kill-event handlers are captured instead of silently aborting event processing",
+)
+
 print("All ForeverPrestige static regression checks passed.")
 
 
