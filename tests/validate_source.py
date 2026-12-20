@@ -1333,14 +1333,13 @@ require(
 print("All ForeverPrestige static regression checks passed.")
 
 
-# Achievement audio uses the original game-client asset by file path because
-# WoW Forever may not expose SOUNDKIT.ACHIEVEMENT.
+# The achievement audio is shipped inside the addon package.
 sound_defaults = source.split("local function InitializeProfile", 1)[1].split(
     "local function InitializeDatabase", 1
 )[0]
 require(
     "profile.settings.useDefaultAchievementSound = profile.settings.useDefaultAchievementSound ~= false" in sound_defaults,
-    "game-client achievement sound is the default for new and existing profiles",
+    "bundled achievement sound is enabled by default for new and existing profiles",
 )
 
 sound_options = source.split("local function BuildAchievementSoundOptions()", 1)[1].split(
@@ -1350,18 +1349,18 @@ require(
     "for key, soundKitID in pairs(SOUNDKIT) do" in sound_options
     and 'type(key) == "string" and type(soundKitID) == "number" and soundKitID > 0' in sound_options
     and "table.sort(options" in sound_options,
-    "custom achievement sounds are generated from all named numeric SOUNDKIT entries exposed by the client",
+    "custom achievement sounds are generated from named numeric SOUNDKIT entries",
 )
 
 sound_play = source.split("local function PlayAchievementSound(preview)", 1)[1].split(
     "local XP_FLOATING_FRAMES", 1
 )[0]
 require(
-    'pcall(PlaySoundFile, "Sound\\\\Spells\\\\achievmentsound1.ogg", "SFX")' in sound_play
+    '"Interface\\\\AddOns\\\\ForeverPrestige\\\\AchievmentSound1.ogg"' in sound_play
+    and '"SFX"' in sound_play
     and "if settings.useDefaultAchievementSound ~= false then" in sound_play
-    and "SOUNDKIT.ACHIEVEMENT" in sound_play
     and "GetAchievementSoundKit(settings)" in sound_play,
-    "default mode plays the original client-side achievement OGG by path with native SoundKit fallback; custom mode uses the selected SoundKit",
+    "default mode plays the bundled OGG and custom mode uses the selected SoundKit",
 )
 
 dropdown_fn = source.split("local function Dropdown(parent", 1)[1].split(
@@ -1375,7 +1374,7 @@ require(
     and "button:EnableMouse(enabled)" in dropdown_fn
     and "button:SetAlpha(enabled and 1 or 0.42)" in dropdown_fn
     and "if frame.enabled == false then return end" in dropdown_fn
-    and '"Use default WoW achievement sound"' in sound_panel
+    and '"Use bundled ForeverPrestige achievement sound"' in sound_panel
     and "soundDropdown:SetEnabled(not value)" in sound_panel
     and "soundDropdown:SetEnabled(not S().useDefaultAchievementSound)" in sound_panel
     and '"Play preview"' in sound_panel,
