@@ -1305,9 +1305,8 @@ sound_play = source.split("local function PlayAchievementSound(preview)", 1)[1].
     "local XP_FLOATING_FRAMES", 1
 )[0]
 require(
-    'local DEFAULT_ACHIEVEMENT_SOUND_FILE = "Sound\\\\Spells\\\\achievmentsound1.ogg"' in source
+    'pcall(PlaySoundFile, "Sound\\\\Spells\\\\achievmentsound1.ogg", "SFX")' in sound_play
     and "if settings.useDefaultAchievementSound ~= false then" in sound_play
-    and 'pcall(PlaySoundFile, DEFAULT_ACHIEVEMENT_SOUND_FILE, "SFX")' in sound_play
     and "SOUNDKIT.ACHIEVEMENT" in sound_play
     and "GetAchievementSoundKit(settings)" in sound_play,
     "default mode plays the original client-side achievement OGG by path with native SoundKit fallback; custom mode uses the selected SoundKit",

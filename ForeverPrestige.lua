@@ -1129,8 +1129,6 @@ local function GetAchievementSoundKit(settings)
     return option and option.soundKitID or nil
 end
 
-local DEFAULT_ACHIEVEMENT_SOUND_FILE = "Sound\\Spells\\achievmentsound1.ogg"
-
 local function PlayAchievementSound(preview)
     local settings = GetNotificationSettings()
     if not preview and not settings.playAchievementSound then return end
@@ -1141,7 +1139,7 @@ local function PlayAchievementSound(preview)
         -- directly by path, without requiring an addon-bundled audio copy.
         local played = false
         if type(PlaySoundFile) == "function" then
-            local ok, willPlay = pcall(PlaySoundFile, DEFAULT_ACHIEVEMENT_SOUND_FILE, "SFX")
+            local ok, willPlay = pcall(PlaySoundFile, "Sound\\Spells\\achievmentsound1.ogg", "SFX")
             played = ok and not not willPlay
         end
 
