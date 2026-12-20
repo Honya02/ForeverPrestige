@@ -973,6 +973,7 @@ local function InitializeProfile(profile)
     profile.settings.xpColor = tonumber(profile.settings.xpColor) or 1
     profile.settings.xpDirection = profile.settings.xpDirection == "DOWN" and "DOWN" or "UP"
     profile.settings.xpStackMode = profile.settings.xpStackMode == "STACK" and "STACK" or "OVERLAP"
+    profile.settings.xpDisplayMode = profile.settings.xpDisplayMode == "NAMEPLATE" and "NAMEPLATE" or "FIXED"
     profile.settings.xpDuration = math.max(1, math.min(10, tonumber(profile.settings.xpDuration) or 3))
     profile.settings.xpFontSize = math.max(10, math.min(40, tonumber(profile.settings.xpFontSize) or 25))
     profile.settings.xpAlpha = math.max(0.1, math.min(1, tonumber(profile.settings.xpAlpha) or 1))
@@ -1354,7 +1355,37 @@ local function GetXPAnchor(settings)
     return x, y
 end
 
-local function ShowFloatingPrestigeXP(amount, creatureName)
+local function GetNamePlateScreenPosition(unitToken)
+    if type(unitToken) ~= "string" or not unitToken:match("^nameplate%d+$") then return nil end
+    local namespace = _G.C_NamePlate
+    if type(namespace) ~= "table" or type(namespace.GetNamePlateForUnit) ~= "function" then return nil end
+
+    local plateOK, plate = pcall(namespace.GetNamePlateForUnit, unitToken)
+    if not plateOK or not plate then return nil end
+
+    local anchor = plate
+    local unitFrameOK, unitFrame = pcall(function() return plate.UnitFrame end)
+    if unitFrameOK and unitFrame then anchor = unitFrame end
+    if type(anchor.GetCenter) ~= "function" or type(anchor.GetTop) ~= "function"
+        or type(UIParent.GetCenter) ~= "function" then
+        return nil
+    end
+
+    local centerOK, centerX = pcall(anchor.GetCenter, anchor)
+    local topOK, top = pcall(anchor.GetTop, anchor)
+    local uiCenterOK, uiCenterX, uiCenterY = pcall(UIParent.GetCenter, UIParent)
+    if not centerOK or not topOK or not uiCenterOK
+        or type(centerX) ~= "number" or type(top) ~= "number"
+        or type(uiCenterX) ~= "number" or type(uiCenterY) ~= "number" then
+        return nil
+    end
+
+    -- Snapshot the plate location at kill time. Do not keep the floating frame
+    -- anchored to a nameplate that the client may hide or reuse for another unit.
+    return centerX - uiCenterX, top + 8 - uiCenterY
+end
+
+local function ShowFloatingPrestigeXP(amount, creatureName, targetUnit)
     if not UIParent or not CreateFrame then return end
     local settings = GetNotificationSettings()
     if not settings.showFloatingXP then return end
@@ -1393,6 +1424,15 @@ local function ShowFloatingPrestigeXP(amount, creatureName)
     local color = GetXPColor(settings)
     local font = XP_FONTS[settings.xpFont] or XP_FONTS[1]
     local x, y = GetXPAnchor(settings)
+    local nameplateX, nameplateY
+    local useNameplate = settings.xpDisplayMode == "NAMEPLATE"
+    if useNameplate then
+        nameplateX, nameplateY = GetNamePlateScreenPosition(targetUnit)
+        useNameplate = nameplateX ~= nil and nameplateY ~= nil
+    end
+    local anchorPoint = useNameplate and "BOTTOM" or "CENTER"
+    local anchorX = useNameplate and nameplateX or x
+    local anchorY = useNameplate and nameplateY or y
 
     local frame = CreateFrame("Frame", nil, UIParent)
     frame:SetFrameStrata("HIGH")
@@ -1400,7 +1440,9 @@ local function ShowFloatingPrestigeXP(amount, creatureName)
     frame:SetScale(scale)
     frame:SetAlpha(alpha)
     frame.xpStackIndex = stackIndex
-    frame:SetPoint("CENTER", UIParent, "CENTER", x, y + sign * stackIndex * stackSpacing)
+    frame.xpDisplayMode = useNameplate and "NAMEPLATE" or "FIXED"
+    frame:SetPoint(anchorPoint, UIParent, "CENTER",
+        anchorX, anchorY + sign * stackIndex * stackSpacing)
     frame:SetAlpha(1)
 
     local xpText = frame:CreateFontString(nil, "OVERLAY")
@@ -1422,8 +1464,8 @@ local function ShowFloatingPrestigeXP(amount, creatureName)
         elapsed = elapsed + delta
         local progress = math.min(elapsed / duration, 1)
         self:ClearAllPoints()
-        self:SetPoint("CENTER", UIParent, "CENTER",
-            x, y + sign * (stackIndex * stackSpacing + progress * scrollDistance))
+        self:SetPoint(anchorPoint, UIParent, "CENTER",
+            anchorX, anchorY + sign * (stackIndex * stackSpacing + progress * scrollDistance))
         local fadeStart = math.max(0, duration - 0.65)
         if elapsed > fadeStart then
             self:SetAlpha(alpha * math.max(0, 1 - (elapsed - fadeStart) / math.max(0.01, duration - fadeStart)))
@@ -2079,7 +2121,7 @@ local function ReconcilePrestigeProgress(profile)
     end
 end
 
-local function AddXPToProfile(profile, amount, source, skipAchievements, targetName)
+local function AddXPToProfile(profile, amount, source, skipAchievements, targetName, targetUnit)
     amount = tonumber(amount)
 
     if not amount or amount <= 0 then
@@ -2100,7 +2142,7 @@ local function AddXPToProfile(profile, amount, source, skipAchievements, targetN
     end
 
     if profile == ForeverPrestigeDB then
-        ShowFloatingPrestigeXP(amount, targetName)
+        ShowFloatingPrestigeXP(amount, targetName, targetUnit)
     end
 
     if levelsGained > 0 then
@@ -3160,7 +3202,7 @@ local function RememberKill(profile, targetGUID)
     end
 end
 
-local function RegisterKill(profile, targetGUID, classification, creatureName)
+local function RegisterKill(profile, targetGUID, classification, creatureName, targetUnit)
     if not targetGUID or targetGUID == "" then
         return false
     end
@@ -3185,7 +3227,8 @@ local function RegisterKill(profile, targetGUID, classification, creatureName)
         reward.xp,
         "Kill: " .. reward.label,
         true,
-        creatureName or "Unknown creature"
+        creatureName or "Unknown creature",
+        targetUnit
     )
 
     CheckAchievements(profile)
@@ -3283,6 +3326,18 @@ end
 local function GetCachedNameplateName(unit)
     if type(unit) ~= "string" then return nil end
     return GetReadableUnitName(unit) or NAMEPLATE_NAME_CACHE[unit]
+end
+
+local function GetNameplateUnitForGUID(targetGUID)
+    if not IsReadableGUID(targetGUID) or type(UnitGUID) ~= "function" then return nil end
+    for i = 1, 40 do
+        local unit = "nameplate" .. i
+        local guidOK, guid = pcall(UnitGUID, unit)
+        if guidOK and IsReadableGUID(guid) and guid == targetGUID then
+            return unit
+        end
+    end
+    return nil
 end
 
 local function GetNameplateNameForGUID(targetGUID)
@@ -3517,7 +3572,7 @@ local function RegisterAnonymousKill(classification, nameplateUnit)
     ForeverPrestigeDB.stats.kills = ForeverPrestigeDB.stats.kills + 1
     ForeverPrestigeDB.stats[reward.stat] =
         ForeverPrestigeDB.stats[reward.stat] + 1
-    AddXPToProfile(ForeverPrestigeDB, reward.xp, "Kill: " .. reward.label, true, creatureName)
+    AddXPToProfile(ForeverPrestigeDB, reward.xp, "Kill: " .. reward.label, true, creatureName, nameplateUnit)
     if classification == "worldboss" and IsActiveEncounterBoss(creatureName) then
         ACTIVE_ENCOUNTER.bossKillCredited = true
     end
@@ -3616,6 +3671,11 @@ local function HandleObservedKill(targetGUID, source)
 
     local classification, unitToken = GetKillClassification(targetGUID)
     local creatureName = GetReadableUnitName(unitToken) or GetNameplateNameForGUID(targetGUID)
+    local nameplateUnit = GetNameplateUnitForGUID(targetGUID)
+    if not nameplateUnit and type(unitToken) == "string"
+        and unitToken:match("^nameplate%d+$") then
+        nameplateUnit = unitToken
+    end
     if IsActiveEncounterBoss(creatureName) then
         classification = "worldboss"
     end
@@ -3628,7 +3688,7 @@ local function HandleObservedKill(targetGUID, source)
     -- UNIT_DIED and PARTY_KILL may report the same victim. RegisterKill
     -- de-duplicates by GUID, so whichever event arrives first wins.
     if RegisterKill(ForeverPrestigeDB, targetGUID, classification,
-        classification == "worldboss" and creatureName or nil) then
+        classification == "worldboss" and creatureName or nil, nameplateUnit) then
         if classification == "worldboss" and IsActiveEncounterBoss(creatureName) then
             ACTIVE_ENCOUNTER.bossKillCredited = true
         end
@@ -4713,7 +4773,7 @@ local LEVEL_KEYS = {
     "prestigeLevelRankTextA",
 }
 local FLOATING_KEYS = { "showFloatingXP", "xpFont", "xpFontSize", "xpColor", "xpColorR", "xpColorG", "xpColorB",
-    "xpDirection", "xpStackMode", "xpDuration", "xpAlpha", "xpScale", "xpOutline", "xpStackSpacing", "xpTravelDistance" }
+    "xpDirection", "xpStackMode", "xpDisplayMode", "xpDuration", "xpAlpha", "xpScale", "xpOutline", "xpStackSpacing", "xpTravelDistance" }
 local TOAST_KEYS = { "showAchievementToast", "toastPosition", "toastX", "toastY", "toastScale", "toastDuration",
     "toastAlpha", "toastFont", "toastFontSize", "toastBgR", "toastBgG", "toastBgB", "toastBgA", "toastBorderR",
     "toastBorderG", "toastBorderB", "toastBorderA", "toastBorderSize", "toastTitleR", "toastTitleG", "toastTitleB",
@@ -4977,7 +5037,14 @@ local function BuildFloatingPanel(parent)
             local settings = S()
             local wasEnabled = settings.showFloatingXP
             settings.showFloatingXP = true
-            ShowFloatingPrestigeXP(100, "Defias Pillager")
+            local previewUnit
+            if settings.xpDisplayMode == "NAMEPLATE" and type(UnitGUID) == "function" then
+                local guidOK, guid = pcall(UnitGUID, "target")
+                if guidOK and IsReadableGUID(guid) then
+                    previewUnit = GetNameplateUnitForGUID(guid)
+                end
+            end
+            ShowFloatingPrestigeXP(100, "Defias Pillager", previewUnit)
             settings.showFloatingXP = wasEnabled
         end)
     end, 24)
@@ -4992,13 +5059,22 @@ local function BuildFloatingPanel(parent)
             function(value) S().xpDirection = value end)
     end)
     L:Row(function(p)
+        return Dropdown(p, "Display mode",
+            function() return {
+                { value = "FIXED", text = "Fixed position" },
+                { value = "NAMEPLATE", text = "Above nameplate" },
+            } end,
+            function() return S().xpDisplayMode end,
+            function(value) S().xpDisplayMode = value end)
+    end, function(p)
         return Dropdown(p, "Layout",
             function() return { { value = "STACK", text = "No overlap" }, { value = "OVERLAP", text = "Overlap" } } end,
             function() return S().xpStackMode end, function(value) S().xpStackMode = value end)
-    end, function(p)
-        return Slider(p, "Visible time", 1, 10, 1, function() return S().xpDuration end,
-            function(value) S().xpDuration = value end, function(value) return math.floor(value + 0.5) .. " s" end)
     end)
+    L:Add(Note(L.content,
+        "Above nameplate uses the killed unit's visible nameplate. If the plate is unavailable when XP is awarded, the notification falls back to Fixed position."), 32)
+    L:Add(Slider(L.content, "Visible time", 1, 10, 1, function() return S().xpDuration end,
+        function(value) S().xpDuration = value end, function(value) return math.floor(value + 0.5) .. " s" end))
     L:Row(function(p) return OptionSlider(p, "Font size", "xpFontSize", 25, 10, 40, 1, nil, PixelFormat) end,
         function(p) return OptionSlider(p, "Opacity", "xpAlpha", 1, 0.1, 1, 0.05, nil, PercentFormat) end)
     L:Row(function(p) return OptionSlider(p, "Scale", "xpScale", 1, 0.5, 2, 0.05, nil, PercentFormat) end,
@@ -5089,7 +5165,7 @@ local PROFILE_KEYS = {
     "prestigeLevelTextTier", "prestigeLevelNumberAlpha", "prestigeLevelRankFont", "prestigeLevelRankFontSize",
     "prestigeLevelRankOutline", "prestigeLevelRankTextR", "prestigeLevelRankTextG", "prestigeLevelRankTextB",
     "prestigeLevelRankTextA", "showFloatingXP", "xpFont", "xpFontSize", "xpColor", "xpColorR", "xpColorG",
-    "xpColorB", "xpDirection", "xpStackMode", "xpDuration", "xpAlpha", "xpScale", "xpOutline", "xpStackSpacing",
+    "xpColorB", "xpDirection", "xpStackMode", "xpDisplayMode", "xpDuration", "xpAlpha", "xpScale", "xpOutline", "xpStackSpacing",
     "xpTravelDistance", "showAchievementToast", "toastPosition", "toastX", "toastY", "toastScale", "toastDuration",
     "toastAlpha", "toastFont", "toastFontSize", "toastBgR", "toastBgG", "toastBgB", "toastBgA", "toastBorderR",
     "toastBorderG", "toastBorderB", "toastBorderA", "toastBorderSize", "toastTitleR", "toastTitleG", "toastTitleB",
@@ -5122,6 +5198,7 @@ local function ImportUISettings(payload)
             elseif tonumber(value) ~= nil then S()[key] = tonumber(value); count = count + 1
             elseif key == "xpDirection" and (value == "UP" or value == "DOWN") then S()[key] = value; count = count + 1
             elseif key == "xpStackMode" and (value == "STACK" or value == "OVERLAP") then S()[key] = value; count = count + 1
+            elseif key == "xpDisplayMode" and (value == "FIXED" or value == "NAMEPLATE") then S()[key] = value; count = count + 1
             elseif key == "achievementSound" and value:match("^[%w_]+$") then S()[key] = value; count = count + 1
             elseif key == "toastPosition" and (value == "TOP" or value == "CENTER" or value == "BOTTOM") then S()[key] = value; count = count + 1
             end

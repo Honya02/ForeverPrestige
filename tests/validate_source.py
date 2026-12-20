@@ -1136,4 +1136,64 @@ require(
     "Prestige number X/Y offsets are persisted, resettable, profile-exportable and editable from Level Badge settings",
 )
 
+
+
+
+# Floating Prestige XP can keep its original fixed anchor or snapshot the
+# killed unit's visible nameplate location. A missing plate safely falls back.
+nameplate_position = source.split("local function GetNamePlateScreenPosition", 1)[1].split(
+    "local function ShowFloatingPrestigeXP", 1
+)[0]
+floating_xp_fn = source.split("local function ShowFloatingPrestigeXP", 1)[1].split(
+    "local function ShowAchievementCelebration", 1
+)[0]
+nameplate_unit_fn = source.split("local function GetNameplateUnitForGUID", 1)[1].split(
+    "local function GetNameplateNameForGUID", 1
+)[0]
+require(
+    '_G.C_NamePlate' in nameplate_position
+    and 'namespace.GetNamePlateForUnit' in nameplate_position
+    and 'plate.UnitFrame' in nameplate_position
+    and 'anchor.GetCenter' in nameplate_position
+    and 'anchor.GetTop' in nameplate_position
+    and 'return centerX - uiCenterX, top + 8 - uiCenterY' in nameplate_position,
+    "floating XP obtains a guarded snapshot of the active nameplate position using the native NamePlate API",
+)
+require(
+    'settings.xpDisplayMode == "NAMEPLATE"' in floating_xp_fn
+    and 'GetNamePlateScreenPosition(targetUnit)' in floating_xp_fn
+    and 'useNameplate = nameplateX ~= nil and nameplateY ~= nil' in floating_xp_fn
+    and 'self:SetPoint(anchorPoint, UIParent, "CENTER"' in floating_xp_fn
+    and 'anchorPoint = useNameplate and "BOTTOM" or "CENTER"' in floating_xp_fn,
+    "nameplate XP animates from the killed plate location and safely falls back to the existing fixed anchor",
+)
+require(
+    'local function AddXPToProfile(profile, amount, source, skipAchievements, targetName, targetUnit)' in source
+    and 'ShowFloatingPrestigeXP(amount, targetName, targetUnit)' in source
+    and 'local function RegisterKill(profile, targetGUID, classification, creatureName, targetUnit)' in source
+    and 'AddXPToProfile(ForeverPrestigeDB, reward.xp, "Kill: " .. reward.label, true, creatureName, nameplateUnit)' in source
+    and 'RegisterKill(ForeverPrestigeDB, targetGUID, classification,' in source
+    and 'classification == "worldboss" and creatureName or nil, nameplateUnit)' in source
+    and 'RegisterAnonymousKill(classification, nameplateUnit)' in source,
+    "regular and secret-GUID kill paths pass the killed nameplate through to the XP notification",
+)
+require(
+    'profile.settings.xpDisplayMode = profile.settings.xpDisplayMode == "NAMEPLATE" and "NAMEPLATE" or "FIXED"' in source
+    and '"xpDisplayMode"' in source[source.index("local FLOATING_KEYS = {"):source.index("local TOAST_KEYS = {")]
+    and '"xpDisplayMode"' in source[source.index("local PROFILE_KEYS = {"):source.index("\n}", source.index("local PROFILE_KEYS = {"))]
+    and 'key == "xpDisplayMode" and (value == "FIXED" or value == "NAMEPLATE")' in source,
+    "floating XP display mode defaults safely, is resettable/profile-exportable and validates imports",
+)
+level_floating_panel = source.split("local function BuildFloatingPanel", 1)[1].split(
+    "local function BuildToastPanel", 1
+)[0]
+require(
+    'Dropdown(p, "Display mode"' in level_floating_panel
+    and '{ value = "FIXED", text = "Fixed position" }' in level_floating_panel
+    and '{ value = "NAMEPLATE", text = "Above nameplate" }' in level_floating_panel
+    and 'Above nameplate uses the killed unit\'s visible nameplate.' in level_floating_panel
+    and 'previewUnit = GetNameplateUnitForGUID(guid)' in level_floating_panel,
+    "Floating XP settings expose Fixed/Above nameplate modes and preview can use the current target's nameplate",
+)
+
 print("All ForeverPrestige static regression checks passed.")
