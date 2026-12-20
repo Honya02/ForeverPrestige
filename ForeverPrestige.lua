@@ -1356,40 +1356,10 @@ local function GetXPAnchor(settings)
     return x, y
 end
 
-local function ShowFloatingPrestigeXP(amount, creatureName, targetUnit)
+local function ShowFloatingPrestigeXP(amount, creatureName, targetUnit, targetGUID)
     if not UIParent or not CreateFrame then return end
     local settings = GetNotificationSettings()
     if not settings.showFloatingXP then return end
-
-    local function GetNamePlateScreenPosition(unitToken)
-        if type(unitToken) ~= "string" or not unitToken:match("^nameplate%d+$") then return nil end
-        local namespace = _G.C_NamePlate
-        if type(namespace) ~= "table" or type(namespace.GetNamePlateForUnit) ~= "function" then return nil end
-    
-        local plateOK, plate = pcall(namespace.GetNamePlateForUnit, unitToken)
-        if not plateOK or not plate then return nil end
-    
-        local anchor = plate
-        local unitFrameOK, unitFrame = pcall(function() return plate.UnitFrame end)
-        if unitFrameOK and unitFrame then anchor = unitFrame end
-        if type(anchor.GetCenter) ~= "function" or type(anchor.GetTop) ~= "function"
-            or type(UIParent.GetCenter) ~= "function" then
-            return nil
-        end
-    
-        local centerOK, centerX = pcall(anchor.GetCenter, anchor)
-        local topOK, top = pcall(anchor.GetTop, anchor)
-        local uiCenterOK, uiCenterX, uiCenterY = pcall(UIParent.GetCenter, UIParent)
-        if not centerOK or not topOK or not uiCenterOK
-            or type(centerX) ~= "number" or type(top) ~= "number"
-            or type(uiCenterX) ~= "number" or type(uiCenterY) ~= "number" then
-            return nil
-        end
-    
-        -- Snapshot the plate location at kill time. Do not keep the floating frame
-        -- anchored to a nameplate that the client may hide or reuse for another unit.
-        return centerX - uiCenterX, top + 8 - uiCenterY
-    end
 
     local active = {}
     local usedSlots = {}
@@ -1428,7 +1398,10 @@ local function ShowFloatingPrestigeXP(amount, creatureName, targetUnit)
     local nameplateX, nameplateY
     local useNameplate = settings.xpDisplayMode == "NAMEPLATE"
     if useNameplate then
-        nameplateX, nameplateY = GetNamePlateScreenPosition(targetUnit)
+        local positionCache = _G.ForeverPrestigeNameplatePositionCache
+        if positionCache and type(positionCache.GetPositionForTarget) == "function" then
+            nameplateX, nameplateY = positionCache.GetPositionForTarget(targetUnit, targetGUID)
+        end
         useNameplate = nameplateX ~= nil and nameplateY ~= nil
     end
     local anchorPoint = useNameplate and "BOTTOM" or "CENTER"
@@ -2122,7 +2095,7 @@ local function ReconcilePrestigeProgress(profile)
     end
 end
 
-local function AddXPToProfile(profile, amount, source, skipAchievements, targetName, targetUnit)
+local function AddXPToProfile(profile, amount, source, skipAchievements, targetName, targetUnit, targetGUID)
     amount = tonumber(amount)
 
     if not amount or amount <= 0 then
@@ -2143,7 +2116,7 @@ local function AddXPToProfile(profile, amount, source, skipAchievements, targetN
     end
 
     if profile == ForeverPrestigeDB then
-        ShowFloatingPrestigeXP(amount, targetName, targetUnit)
+        ShowFloatingPrestigeXP(amount, targetName, targetUnit, targetGUID)
     end
 
     if levelsGained > 0 then
@@ -3229,7 +3202,8 @@ local function RegisterKill(profile, targetGUID, classification, creatureName, t
         "Kill: " .. reward.label,
         true,
         creatureName or "Unknown creature",
-        targetUnit
+        targetUnit,
+        targetGUID
     )
 
     CheckAchievements(profile)
@@ -3334,9 +3308,146 @@ NAMEPLATE_GUID_NAME_CACHE.GetUnitForGUID = function(targetGUID)
     for i = 1, 40 do
         local unit = "nameplate" .. i
         local guidOK, guid = pcall(UnitGUID, unit)
-        if guidOK and IsReadableGUID(guid) and guid == targetGUID then
-            return unit
+        if guidOK and IsReadableGUID(guid) and guid == targetGUID then return unit end
+    end
+
+    local namespace = _G.C_NamePlate
+    if type(namespace) == "table" and type(namespace.GetNamePlates) == "function" then
+        local listOK, plates = pcall(namespace.GetNamePlates)
+        if listOK and type(plates) == "table" and not IsSecretValue(plates) then
+            for _, plate in ipairs(plates) do
+                local tokenOK, unit = pcall(function() return plate.unitToken end)
+                if (not tokenOK or type(unit) ~= "string") and type(plate.GetUnit) == "function" then
+                    tokenOK, unit = pcall(plate.GetUnit, plate)
+                end
+                if tokenOK and type(unit) == "string" and unit:match("^nameplate%d+$") then
+                    local guidOK, guid = pcall(UnitGUID, unit)
+                    if guidOK and IsReadableGUID(guid) and guid == targetGUID then return unit end
+                end
+            end
         end
+    end
+    return nil
+end
+
+-- Cache the last screen-space position of every visible plate. Death events
+-- can arrive after the client has already hidden/recycled the corresponding
+-- nameplate, so resolving its frame only when XP is awarded is too late.
+NAMEPLATE_GUID_NAME_CACHE.PositionByGUID = {}
+NAMEPLATE_GUID_NAME_CACHE.PositionByUnit = {}
+_G.ForeverPrestigeNameplatePositionCache = NAMEPLATE_GUID_NAME_CACHE
+
+NAMEPLATE_GUID_NAME_CACHE.GetScreenPositionForUnit = function(unitToken, suppliedPlate)
+    if type(unitToken) ~= "string" or not unitToken:match("^nameplate%d+$") then return nil end
+    local namespace = _G.C_NamePlate
+    if type(namespace) ~= "table" then return nil end
+
+    local plate = suppliedPlate
+    if not plate and type(namespace.GetNamePlateForUnit) == "function" then
+        local plateOK, resolvedPlate = pcall(namespace.GetNamePlateForUnit, unitToken)
+        if plateOK then plate = resolvedPlate end
+    end
+    if not plate then return nil end
+
+    local function readAnchor(anchor)
+        if not anchor or IsSecretValue(anchor)
+            or type(anchor.GetCenter) ~= "function"
+            or type(anchor.GetTop) ~= "function"
+            or not UIParent or type(UIParent.GetCenter) ~= "function" then
+            return nil
+        end
+        local centerOK, centerX = pcall(anchor.GetCenter, anchor)
+        local topOK, top = pcall(anchor.GetTop, anchor)
+        local uiOK, uiCenterX, uiCenterY = pcall(UIParent.GetCenter, UIParent)
+        if not centerOK or not topOK or not uiOK
+            or IsSecretValue(centerX) or IsSecretValue(top)
+            or IsSecretValue(uiCenterX) or IsSecretValue(uiCenterY)
+            or type(centerX) ~= "number" or type(top) ~= "number"
+            or type(uiCenterX) ~= "number" or type(uiCenterY) ~= "number" then
+            return nil
+        end
+        return centerX - uiCenterX, top + 8 - uiCenterY
+    end
+
+    -- The UnitFrame child can exist before its geometry is ready. Try the
+    -- child first, then the nameplate container itself.
+    local unitFrameOK, unitFrame = pcall(function() return plate.UnitFrame end)
+    if unitFrameOK and unitFrame then
+        local x, y = readAnchor(unitFrame)
+        if x ~= nil and y ~= nil then return x, y end
+    end
+    return readAnchor(plate)
+end
+
+NAMEPLATE_GUID_NAME_CACHE.CacheVisiblePositions = function()
+    local namespace = _G.C_NamePlate
+    if type(namespace) ~= "table" or type(namespace.GetNamePlates) ~= "function" then return end
+    local listOK, plates = pcall(namespace.GetNamePlates)
+    if not listOK or type(plates) ~= "table" or IsSecretValue(plates) then return end
+
+    local now = GetTime and GetTime() or 0
+    for _, plate in ipairs(plates) do
+        local tokenOK, unit = pcall(function() return plate.unitToken end)
+        if (not tokenOK or type(unit) ~= "string") and type(plate.GetUnit) == "function" then
+            tokenOK, unit = pcall(plate.GetUnit, plate)
+        end
+        if tokenOK and type(unit) == "string" and unit:match("^nameplate%d+$") then
+            local x, y = NAMEPLATE_GUID_NAME_CACHE.GetScreenPositionForUnit(unit, plate)
+            if x ~= nil and y ~= nil then
+                local position = { x = x, y = y, time = now }
+                NAMEPLATE_GUID_NAME_CACHE.PositionByUnit[unit] = position
+                if type(UnitGUID) == "function" then
+                    local guidOK, guid = pcall(UnitGUID, unit)
+                    if guidOK and IsReadableGUID(guid) then
+                        NAMEPLATE_GUID_NAME_CACHE.PositionByGUID[guid] = position
+                    end
+                end
+            end
+        end
+    end
+
+    local lastPrune = NAMEPLATE_GUID_NAME_CACHE.lastPositionPrune or 0
+    if now - lastPrune >= 5 then
+        NAMEPLATE_GUID_NAME_CACHE.lastPositionPrune = now
+        for guid, position in pairs(NAMEPLATE_GUID_NAME_CACHE.PositionByGUID) do
+            if type(position) ~= "table" or now - (tonumber(position.time) or 0) > 2.5 then
+                NAMEPLATE_GUID_NAME_CACHE.PositionByGUID[guid] = nil
+            end
+        end
+    end
+end
+
+NAMEPLATE_GUID_NAME_CACHE.GetPositionForTarget = function(unitToken, targetGUID)
+    if type(unitToken) == "string" and unitToken:match("^nameplate%d+$") then
+        local x, y = NAMEPLATE_GUID_NAME_CACHE.GetScreenPositionForUnit(unitToken)
+        if x ~= nil and y ~= nil then return x, y end
+    end
+
+    local now = GetTime and GetTime() or 0
+    local function readRecent(position)
+        if type(position) == "table"
+            and type(position.x) == "number" and type(position.y) == "number"
+            and now - (tonumber(position.time) or 0) <= 1.25 then
+            return position.x, position.y
+        end
+        return nil
+    end
+
+    if IsReadableGUID(targetGUID) then
+        local x, y = readRecent(NAMEPLATE_GUID_NAME_CACHE.PositionByGUID[targetGUID])
+        if x ~= nil and y ~= nil then return x, y end
+        local resolvedUnit = NAMEPLATE_GUID_NAME_CACHE.GetUnitForGUID(targetGUID)
+        if resolvedUnit then
+            x, y = NAMEPLATE_GUID_NAME_CACHE.GetScreenPositionForUnit(resolvedUnit)
+            if x ~= nil and y ~= nil then return x, y end
+            x, y = readRecent(NAMEPLATE_GUID_NAME_CACHE.PositionByUnit[resolvedUnit])
+            if x ~= nil and y ~= nil then return x, y end
+        end
+    end
+
+    if type(unitToken) == "string" then
+        local x, y = readRecent(NAMEPLATE_GUID_NAME_CACHE.PositionByUnit[unitToken])
+        if x ~= nil and y ~= nil then return x, y end
     end
     return nil
 end
@@ -3573,7 +3684,7 @@ local function RegisterAnonymousKill(classification, nameplateUnit)
     ForeverPrestigeDB.stats.kills = ForeverPrestigeDB.stats.kills + 1
     ForeverPrestigeDB.stats[reward.stat] =
         ForeverPrestigeDB.stats[reward.stat] + 1
-    AddXPToProfile(ForeverPrestigeDB, reward.xp, "Kill: " .. reward.label, true, creatureName, nameplateUnit)
+    AddXPToProfile(ForeverPrestigeDB, reward.xp, "Kill: " .. reward.label, true, creatureName, nameplateUnit, nil)
     if classification == "worldboss" and IsActiveEncounterBoss(creatureName) then
         ACTIVE_ENCOUNTER.bossKillCredited = true
     end
@@ -5049,13 +5160,15 @@ local function BuildFloatingPanel(parent)
             local wasEnabled = settings.showFloatingXP
             settings.showFloatingXP = true
             local previewUnit
+            local previewGUID
             if settings.xpDisplayMode == "NAMEPLATE" and type(UnitGUID) == "function" then
                 local guidOK, guid = pcall(UnitGUID, "target")
                 if guidOK and IsReadableGUID(guid) then
+                    previewGUID = guid
                     previewUnit = NAMEPLATE_GUID_NAME_CACHE.GetUnitForGUID(guid)
                 end
             end
-            ShowFloatingPrestigeXP(100, "Defias Pillager", previewUnit)
+            ShowFloatingPrestigeXP(100, "Defias Pillager", previewUnit, previewGUID)
             settings.showFloatingXP = wasEnabled
         end)
     end, 24)
@@ -7080,6 +7193,7 @@ eventFrame:SetScript("OnEvent", function(self, event, ...)
     if event == "NAME_PLATE_UNIT_ADDED" then
         local unit = ...
         ResetNameplateCredit(unit)
+        pcall(NAMEPLATE_GUID_NAME_CACHE.CacheVisiblePositions)
 
     elseif event == "UNIT_NAME_UPDATE" or event == "PLAYER_TARGET_CHANGED"
         or event == "UPDATE_MOUSEOVER_UNIT" then
@@ -7138,6 +7252,20 @@ eventFrame:SetScript("OnEvent", function(self, event, ...)
     elseif event == "UNIT_FLAGS" then
         local unit = ...
         HandleUnitFlags(unit)
+    end
+end)
+
+-- Nameplate locations are sampled only when the user selects Above nameplate.
+-- A lightweight 0.12s cadence preserves the last valid coordinates at death.
+eventFrame:SetScript("OnUpdate", function(self, elapsed)
+    self.__foreverPrestigePositionElapsed =
+        (self.__foreverPrestigePositionElapsed or 0) + (tonumber(elapsed) or 0)
+    if self.__foreverPrestigePositionElapsed < 0.12 then return end
+    self.__foreverPrestigePositionElapsed = 0
+
+    local settings = type(ForeverPrestigeDB) == "table" and ForeverPrestigeDB.settings
+    if type(settings) == "table" and settings.xpDisplayMode == "NAMEPLATE" then
+        pcall(NAMEPLATE_GUID_NAME_CACHE.CacheVisiblePositions)
     end
 end)
 
