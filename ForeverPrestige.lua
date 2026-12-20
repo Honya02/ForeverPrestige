@@ -998,6 +998,8 @@ local function InitializeProfile(profile)
     profile.settings.prestigeBarHeight = math.max(18, math.min(36, tonumber(profile.settings.prestigeBarHeight) or 18))
     profile.settings.prestigeBarScale = math.max(0.65, math.min(1.8, tonumber(profile.settings.prestigeBarScale) or 1))
     profile.settings.prestigeLevelScale = math.max(0.65, math.min(1.8, tonumber(profile.settings.prestigeLevelScale) or 1))
+    profile.settings.prestigeLevelNumberOffsetX = math.max(-40, math.min(40, tonumber(profile.settings.prestigeLevelNumberOffsetX) or 0))
+    profile.settings.prestigeLevelNumberOffsetY = math.max(-40, math.min(40, tonumber(profile.settings.prestigeLevelNumberOffsetY) or 0))
     profile.settings.prestigeBarFont = math.max(1, tonumber(profile.settings.prestigeBarFont) or 1)
     profile.settings.prestigeLevelFont = math.max(1, tonumber(profile.settings.prestigeLevelFont) or 1)
     profile.settings.prestigeBarColor = math.max(1, tonumber(profile.settings.prestigeBarColor) or 2)
@@ -1819,6 +1821,12 @@ local function UpdatePrestigeHUD()
     local frameSize = math.max(112, math.min(220, tonumber(settings.prestigeLevelFrameSize) or PRESTIGE_FRAME_SIZE))
     levelFrame.background:SetSize(discSize, discSize)
     levelFrame.ring:SetSize(frameSize, frameSize)
+    -- Anchor the number to the actual center disc, not the outer HUD frame.
+    -- This keeps the text centered even when the decorative frame is larger.
+    local numberOffsetX = math.max(-40, math.min(40, tonumber(settings.prestigeLevelNumberOffsetX) or 0))
+    local numberOffsetY = math.max(-40, math.min(40, tonumber(settings.prestigeLevelNumberOffsetY) or 0))
+    levelFrame.number:ClearAllPoints()
+    levelFrame.number:SetPoint("CENTER", levelFrame.background, "CENTER", numberOffsetX, numberOffsetY)
     FitPrestigeLevelText(levelFrame.number, settings.prestigeLevelFont,
         HUDOption(settings, "prestigeLevelFontSize", 25), HUDOption(settings, "prestigeLevelOutline", true), discSize)
     local nr, ng, nb, na = HUDColor(settings, "prestigeLevelText", 1, 1, 1, 1)
@@ -1944,7 +1952,7 @@ local function CreatePrestigeHUD()
         level.rank:Hide()
 
         level.number = level:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge")
-        level.number:SetPoint("CENTER", level, "CENTER", 0, 0)
+        level.number:SetPoint("CENTER", level.background, "CENTER", 0, 0)
         if type(level.number.SetJustifyH) == "function" then level.number:SetJustifyH("CENTER") end
         if type(level.number.SetJustifyV) == "function" then level.number:SetJustifyV("MIDDLE") end
         if type(level.number.SetTextColor) == "function" then level.number:SetTextColor(1, 1, 1, 1) end
@@ -4695,6 +4703,7 @@ local BAR_KEYS = {
 }
 local LEVEL_KEYS = {
     "showPrestigeLevelHUD", "prestigeLevelAttachToPlayerFrame", "prestigeLevelX", "prestigeLevelY", "prestigeLevelScale",
+    "prestigeLevelNumberOffsetX", "prestigeLevelNumberOffsetY",
     "prestigeLevelFrameSize", "prestigeLevelDiscSize", "prestigeLevelBgR", "prestigeLevelBgG", "prestigeLevelBgB",
     "prestigeLevelBgA", "prestigeLevelFrameAlpha", "prestigeLevelFrameTintR", "prestigeLevelFrameTintG",
     "prestigeLevelFrameTintB", "prestigeLevelFrameTintA", "prestigeLevelShowRank", "prestigeLevelFont",
@@ -4923,6 +4932,11 @@ local function BuildLevelPanel(parent)
         return OptionSlider(p, "Font size", "prestigeLevelFontSize", 25, 10, 40, 1, Apply, PixelFormat)
     end)
     L:Row(function(p)
+        return OptionSlider(p, "Number position X", "prestigeLevelNumberOffsetX", 0, -40, 40, 1, Apply, PixelFormat)
+    end, function(p)
+        return OptionSlider(p, "Number position Y", "prestigeLevelNumberOffsetY", 0, -40, 40, 1, Apply, PixelFormat)
+    end)
+    L:Row(function(p)
         return KeySwatch(p, "Number color", "prestigeLevelText", { 1, 1, 1, 1 }, false, Apply)
     end, function(p)
         return OptionCheck(p, "Use rank color", "prestigeLevelTextTier", false, Apply,
@@ -5070,7 +5084,8 @@ local PROFILE_KEYS = {
     "prestigeLevelFrameSize", "prestigeLevelDiscSize", "prestigeLevelBgR", "prestigeLevelBgG", "prestigeLevelBgB",
     "prestigeLevelBgA", "prestigeLevelFrameAlpha", "prestigeLevelFrameTintR", "prestigeLevelFrameTintG",
     "prestigeLevelFrameTintB", "prestigeLevelFrameTintA", "prestigeLevelShowRank", "prestigeLevelFont",
-    "prestigeLevelFontSize", "prestigeLevelOutline", "prestigeLevelTextR", "prestigeLevelTextG", "prestigeLevelTextB",
+    "prestigeLevelFontSize", "prestigeLevelNumberOffsetX", "prestigeLevelNumberOffsetY",
+    "prestigeLevelOutline", "prestigeLevelTextR", "prestigeLevelTextG", "prestigeLevelTextB",
     "prestigeLevelTextTier", "prestigeLevelNumberAlpha", "prestigeLevelRankFont", "prestigeLevelRankFontSize",
     "prestigeLevelRankOutline", "prestigeLevelRankTextR", "prestigeLevelRankTextG", "prestigeLevelRankTextB",
     "prestigeLevelRankTextA", "showFloatingXP", "xpFont", "xpFontSize", "xpColor", "xpColorR", "xpColorG",

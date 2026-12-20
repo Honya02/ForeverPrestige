@@ -1100,4 +1100,40 @@ require(
     "HUD text fitting resolves IsSecretValue through a forward-declared local helper",
 )
 
+
+
+
+# The Prestige number must be anchored to the center disc, with persisted X/Y
+# offsets exposed as settings and included in reset/import/export profile keys.
+hud_update = source.split("local function UpdatePrestigeHUD()", 1)[1].split(
+    "local function CreatePrestigeHUD()", 1
+)[0]
+hud_create = source.split("local function CreatePrestigeHUD()", 1)[1].split(
+    "local function SetPrestigeHUDMoveMode", 1
+)[0]
+level_panel = source.split("local function BuildLevelPanel", 1)[1].split(
+    "local function BuildFloatingPanel", 1
+)[0]
+level_keys = source.split("local LEVEL_KEYS = {", 1)[1].split("\n}", 1)[0]
+profile_keys = source.split("local PROFILE_KEYS = {", 1)[1].split("\n}", 1)[0]
+require(
+    'level.number:SetPoint("CENTER", level.background, "CENTER", 0, 0)' in hud_create
+    and 'levelFrame.number:SetPoint("CENTER", levelFrame.background, "CENTER", numberOffsetX, numberOffsetY)' in hud_update
+    and 'levelFrame.number:ClearAllPoints()' in hud_update
+    and 'tonumber(settings.prestigeLevelNumberOffsetX) or 0' in hud_update
+    and 'tonumber(settings.prestigeLevelNumberOffsetY) or 0' in hud_update,
+    "Prestige number is centered on the disc by default and its live anchor uses independent X/Y offsets",
+)
+require(
+    'profile.settings.prestigeLevelNumberOffsetX' in source
+    and 'profile.settings.prestigeLevelNumberOffsetY' in source
+    and '"prestigeLevelNumberOffsetX"' in level_keys
+    and '"prestigeLevelNumberOffsetY"' in level_keys
+    and '"prestigeLevelNumberOffsetX"' in profile_keys
+    and '"prestigeLevelNumberOffsetY"' in profile_keys
+    and 'OptionSlider(p, "Number position X", "prestigeLevelNumberOffsetX", 0, -40, 40, 1, Apply, PixelFormat)' in level_panel
+    and 'OptionSlider(p, "Number position Y", "prestigeLevelNumberOffsetY", 0, -40, 40, 1, Apply, PixelFormat)' in level_panel,
+    "Prestige number X/Y offsets are persisted, resettable, profile-exportable and editable from Level Badge settings",
+)
+
 print("All ForeverPrestige static regression checks passed.")
