@@ -973,11 +973,14 @@ tooltip_block = source.split("local function FindPrestigeTooltipLine", 1)[1].spl
 )[0]
 require(
     'GameTooltip:HookScript("OnTooltipSetUnit"' not in tooltip_block
-    and 'pcall(hook, GameTooltip, "OnUpdate", EnsureCurrentUnitTooltip)' in tooltip_block
-    and "elapsed < 0.12" in tooltip_block
+    and 'pcall(hooksecurefunc, GameTooltip, "SetUnit", CaptureTooltipUnit)' in tooltip_block
+    and 'pcall(hook, GameTooltip, "OnUpdate"' not in tooltip_block
+    and "EnsureCurrentUnitTooltip" not in tooltip_block
     and "pcall(UnitExists, unit)" in tooltip_block
-    and "pcall(UnitIsPlayer, unit)" in tooltip_block,
-    "tooltip sharing uses a throttled supported hook and guards restricted unit values",
+    and "pcall(UnitIsPlayer, unit)" in tooltip_block
+    and 'pcall(tooltip.EnableMouse, tooltip, false)' in tooltip_block
+    and "tooltip.__foreverPrestigeMouseRestoreHooked = hideHookOK" in tooltip_block,
+    "tooltip sharing uses a single SetUnit post-hook, avoids polling and guards clicks/restricted unit values",
 )
 require(
     "IsSecretValue(message)" in data_source
