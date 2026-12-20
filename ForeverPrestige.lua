@@ -1438,7 +1438,7 @@ end
 -- creature name, but still clear mobText with SetText(""); an uninitialized
 -- FontString throws "font not set" in that path. Invalid custom fonts also
 -- fall back to the client's standard font instead of breaking XP display.
-local function SetFloatingXPFont(fontString, font, size, outline)
+XP_FLOATING_FRAMES.SetFont = function(fontString, font, size, outline)
     local path = type(font) == "table" and font.path or nil
     if type(path) == "string" and path ~= "" then
         local ok = pcall(fontString.SetFont, fontString, path, size, outline)
@@ -1564,8 +1564,8 @@ local function ShowFloatingPrestigeXP(amount, creatureName, targetUnit, targetGU
     frame:SetPoint(anchorPoint, UIParent, "CENTER",
         anchorX, anchorY + sign * stackIndex * stackSpacing)
 
-    SetFloatingXPFont(frame.xpText, font, fontSize, outline)
-    SetFloatingXPFont(frame.mobText, font, math.max(8, math.floor(fontSize * 0.48)), outline)
+    XP_FLOATING_FRAMES.SetFont(frame.xpText, font, fontSize, outline)
+    XP_FLOATING_FRAMES.SetFont(frame.mobText, font, math.max(8, math.floor(fontSize * 0.48)), outline)
     frame.xpText:SetText("|c" .. color.hex .. "+" .. tostring(amount) .. " XP|r")
     if creatureName and creatureName ~= "" then
         frame.mobText:SetText("|cffd8c5ed" .. tostring(creatureName) .. "|r")

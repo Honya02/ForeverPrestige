@@ -1229,9 +1229,9 @@ require(
     and "XP_FLOATING_FRAMES.UpdateFrame = function" in source
     and 'frame.xpText = frame:CreateFontString(nil, "OVERLAY", "GameFontNormal")' in source
     and 'frame.mobText = frame:CreateFontString(nil, "OVERLAY", "GameFontNormal")' in source
-    and "local function SetFloatingXPFont(fontString, font, size, outline)" in source
-    and "SetFloatingXPFont(frame.xpText, font, fontSize, outline)" in floating_xp_fn
-    and "SetFloatingXPFont(frame.mobText, font, math.max(8, math.floor(fontSize * 0.48)), outline)" in floating_xp_fn
+    and "XP_FLOATING_FRAMES.SetFont = function(fontString, font, size, outline)" in source
+    and "XP_FLOATING_FRAMES.SetFont(frame.xpText, font, fontSize, outline)" in floating_xp_fn
+    and "XP_FLOATING_FRAMES.SetFont(frame.mobText, font, math.max(8, math.floor(fontSize * 0.48)), outline)" in floating_xp_fn
     and 'frame:SetScript("OnUpdate", XP_FLOATING_FRAMES.UpdateFrame)' in source
     and "XP_FLOATING_FRAMES.AcquireFrame = function" in source
     and "for item in pairs(XP_FLOATING_FRAMES.active) do" in floating_xp_fn
