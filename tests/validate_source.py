@@ -1245,7 +1245,7 @@ require(
     "if progressOnly then return end" in hud_progress
     and "RefreshPrestigeUI = function(progressOnly)" in source
     and "UpdatePrestigeHUD(progressOnly == true)" in source
-    and "RefreshPrestigeUI(levelsGained == 0)" in source,
+    and "pcall(RefreshPrestigeUI, levelsGained == 0)" in source,
     "ordinary XP gains refresh HUD values without reapplying fonts, colors, sizes and frame decoration",
 )
 
