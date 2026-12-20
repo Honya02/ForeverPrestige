@@ -415,8 +415,9 @@ require(
 
 
 require(
-    "cp ForeverPrestige.lua ForeverPrestigeData.lua ForeverPrestige_Forever.toc THIRD_PARTY_NOTICES.md icon.tga icon.png dist/ForeverPrestige/" in Path(".github/workflows/release.yml").read_text(encoding="utf-8"),
-    "release packaging includes the ID tracking module required by the TOC",
+    "cp ForeverPrestige.lua ForeverPrestigeData.lua ForeverPrestige_Forever.toc THIRD_PARTY_NOTICES.md icon.tga icon.png" in Path(".github/workflows/release.yml").read_text(encoding="utf-8")
+    and "AchievmentSound1.ogg dist/ForeverPrestige/" in Path(".github/workflows/release.yml").read_text(encoding="utf-8"),
+    "release packaging includes the ID tracking module and bundled achievement sound",
 )
 
 
