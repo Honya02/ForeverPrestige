@@ -1355,40 +1355,40 @@ local function GetXPAnchor(settings)
     return x, y
 end
 
-local function GetNamePlateScreenPosition(unitToken)
-    if type(unitToken) ~= "string" or not unitToken:match("^nameplate%d+$") then return nil end
-    local namespace = _G.C_NamePlate
-    if type(namespace) ~= "table" or type(namespace.GetNamePlateForUnit) ~= "function" then return nil end
-
-    local plateOK, plate = pcall(namespace.GetNamePlateForUnit, unitToken)
-    if not plateOK or not plate then return nil end
-
-    local anchor = plate
-    local unitFrameOK, unitFrame = pcall(function() return plate.UnitFrame end)
-    if unitFrameOK and unitFrame then anchor = unitFrame end
-    if type(anchor.GetCenter) ~= "function" or type(anchor.GetTop) ~= "function"
-        or type(UIParent.GetCenter) ~= "function" then
-        return nil
-    end
-
-    local centerOK, centerX = pcall(anchor.GetCenter, anchor)
-    local topOK, top = pcall(anchor.GetTop, anchor)
-    local uiCenterOK, uiCenterX, uiCenterY = pcall(UIParent.GetCenter, UIParent)
-    if not centerOK or not topOK or not uiCenterOK
-        or type(centerX) ~= "number" or type(top) ~= "number"
-        or type(uiCenterX) ~= "number" or type(uiCenterY) ~= "number" then
-        return nil
-    end
-
-    -- Snapshot the plate location at kill time. Do not keep the floating frame
-    -- anchored to a nameplate that the client may hide or reuse for another unit.
-    return centerX - uiCenterX, top + 8 - uiCenterY
-end
-
 local function ShowFloatingPrestigeXP(amount, creatureName, targetUnit)
     if not UIParent or not CreateFrame then return end
     local settings = GetNotificationSettings()
     if not settings.showFloatingXP then return end
+
+    local function GetNamePlateScreenPosition(unitToken)
+        if type(unitToken) ~= "string" or not unitToken:match("^nameplate%d+$") then return nil end
+        local namespace = _G.C_NamePlate
+        if type(namespace) ~= "table" or type(namespace.GetNamePlateForUnit) ~= "function" then return nil end
+    
+        local plateOK, plate = pcall(namespace.GetNamePlateForUnit, unitToken)
+        if not plateOK or not plate then return nil end
+    
+        local anchor = plate
+        local unitFrameOK, unitFrame = pcall(function() return plate.UnitFrame end)
+        if unitFrameOK and unitFrame then anchor = unitFrame end
+        if type(anchor.GetCenter) ~= "function" or type(anchor.GetTop) ~= "function"
+            or type(UIParent.GetCenter) ~= "function" then
+            return nil
+        end
+    
+        local centerOK, centerX = pcall(anchor.GetCenter, anchor)
+        local topOK, top = pcall(anchor.GetTop, anchor)
+        local uiCenterOK, uiCenterX, uiCenterY = pcall(UIParent.GetCenter, UIParent)
+        if not centerOK or not topOK or not uiCenterOK
+            or type(centerX) ~= "number" or type(top) ~= "number"
+            or type(uiCenterX) ~= "number" or type(uiCenterY) ~= "number" then
+            return nil
+        end
+    
+        -- Snapshot the plate location at kill time. Do not keep the floating frame
+        -- anchored to a nameplate that the client may hide or reuse for another unit.
+        return centerX - uiCenterX, top + 8 - uiCenterY
+    end
 
     local active = {}
     local usedSlots = {}
@@ -3328,7 +3328,7 @@ local function GetCachedNameplateName(unit)
     return GetReadableUnitName(unit) or NAMEPLATE_NAME_CACHE[unit]
 end
 
-local function GetNameplateUnitForGUID(targetGUID)
+NAMEPLATE_GUID_NAME_CACHE.GetUnitForGUID = function(targetGUID)
     if not IsReadableGUID(targetGUID) or type(UnitGUID) ~= "function" then return nil end
     for i = 1, 40 do
         local unit = "nameplate" .. i
@@ -3671,7 +3671,7 @@ local function HandleObservedKill(targetGUID, source)
 
     local classification, unitToken = GetKillClassification(targetGUID)
     local creatureName = GetReadableUnitName(unitToken) or GetNameplateNameForGUID(targetGUID)
-    local nameplateUnit = GetNameplateUnitForGUID(targetGUID)
+    local nameplateUnit = NAMEPLATE_GUID_NAME_CACHE.GetUnitForGUID(targetGUID)
     if not nameplateUnit and type(unitToken) == "string"
         and unitToken:match("^nameplate%d+$") then
         nameplateUnit = unitToken
@@ -5041,7 +5041,7 @@ local function BuildFloatingPanel(parent)
             if settings.xpDisplayMode == "NAMEPLATE" and type(UnitGUID) == "function" then
                 local guidOK, guid = pcall(UnitGUID, "target")
                 if guidOK and IsReadableGUID(guid) then
-                    previewUnit = GetNameplateUnitForGUID(guid)
+                    previewUnit = NAMEPLATE_GUID_NAME_CACHE.GetUnitForGUID(guid)
                 end
             end
             ShowFloatingPrestigeXP(100, "Defias Pillager", previewUnit)

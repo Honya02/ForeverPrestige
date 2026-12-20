@@ -1141,13 +1141,13 @@ require(
 
 # Floating Prestige XP can keep its original fixed anchor or snapshot the
 # killed unit's visible nameplate location. A missing plate safely falls back.
-nameplate_position = source.split("local function GetNamePlateScreenPosition", 1)[1].split(
-    "local function ShowFloatingPrestigeXP", 1
-)[0]
 floating_xp_fn = source.split("local function ShowFloatingPrestigeXP", 1)[1].split(
     "local function ShowAchievementCelebration", 1
 )[0]
-nameplate_unit_fn = source.split("local function GetNameplateUnitForGUID", 1)[1].split(
+nameplate_position = floating_xp_fn.split("local function GetNamePlateScreenPosition", 1)[1].split(
+    "    local active = {}", 1
+)[0]
+nameplate_unit_fn = source.split("NAMEPLATE_GUID_NAME_CACHE.GetUnitForGUID = function", 1)[1].split(
     "local function GetNameplateNameForGUID", 1
 )[0]
 require(
@@ -1169,6 +1169,9 @@ require(
 )
 require(
     'local function AddXPToProfile(profile, amount, source, skipAchievements, targetName, targetUnit)' in source
+    and 'NAMEPLATE_GUID_NAME_CACHE.GetUnitForGUID = function(targetGUID)' in source
+    and 'local function GetNameplateUnitForGUID' not in source
+    and source.index("local function GetNamePlateScreenPosition") > source.index("local function ShowFloatingPrestigeXP")
     and 'ShowFloatingPrestigeXP(amount, targetName, targetUnit)' in source
     and 'local function RegisterKill(profile, targetGUID, classification, creatureName, targetUnit)' in source
     and 'AddXPToProfile(ForeverPrestigeDB, reward.xp, "Kill: " .. reward.label, true, creatureName, nameplateUnit)' in source
@@ -1192,7 +1195,7 @@ require(
     and '{ value = "FIXED", text = "Fixed position" }' in level_floating_panel
     and '{ value = "NAMEPLATE", text = "Above nameplate" }' in level_floating_panel
     and 'Above nameplate uses the killed unit\'s visible nameplate.' in level_floating_panel
-    and 'previewUnit = GetNameplateUnitForGUID(guid)' in level_floating_panel,
+    and 'previewUnit = NAMEPLATE_GUID_NAME_CACHE.GetUnitForGUID(guid)' in level_floating_panel,
     "Floating XP settings expose Fixed/Above nameplate modes and preview can use the current target's nameplate",
 )
 
