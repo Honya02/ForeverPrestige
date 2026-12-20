@@ -3,7 +3,7 @@
 ## Notes: Prestige progression beyond level 60
 ## IconTexture: Interface\AddOns\ForeverPrestige\icon.tga
 ## Author: ForeverPrestige
-## Version: 8.1.22
+## Version: 8.1.23
 ## SavedVariables: ForeverPrestigeAccountDB
 ## SavedVariablesPerCharacter: ForeverPrestigeDB
 ## Dependencies: NorgannonDB
