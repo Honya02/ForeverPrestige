@@ -958,6 +958,7 @@ local function InitializeProfile(profile)
 
     profile.settings = type(profile.settings) == "table" and profile.settings or {}
     profile.settings.showAchievementToast = profile.settings.showAchievementToast ~= false
+    profile.settings.showPrestigeLevelTooltip = profile.settings.showPrestigeLevelTooltip ~= false
     profile.settings.showFloatingXP = profile.settings.showFloatingXP ~= false
     profile.settings.playAchievementSound = profile.settings.playAchievementSound ~= false
     profile.settings.achievementSound = profile.settings.achievementSound or "ACHIEVEMENT"
@@ -4853,6 +4854,16 @@ local function BuildGeneralPanel(parent)
     L:Add(Check(L.content, "Achievement sound",
         function() return S().playAchievementSound end,
         function(value) S().playAchievementSound = value end))
+    L:Add(Check(L.content, "Prestige Level in player tooltips",
+        function() return S().showPrestigeLevelTooltip end,
+        function(value)
+            S().showPrestigeLevelTooltip = value
+            if not value and GameTooltip and type(GameTooltip.Hide) == "function" then
+                GameTooltip.__foreverPrestigeCurrentUnit = nil
+                pcall(GameTooltip.Hide, GameTooltip)
+            end
+        end,
+        "Show Prestige Level when hovering players who also use ForeverPrestige. Disable this if you have trouble clicking or healing through nameplates."))
     L:Add(Note(L.content, "Tip: type /prestige config to open these settings directly."))
     L:Finish()
     return L
@@ -5164,7 +5175,7 @@ local PROFILE_KEYS = {
     "prestigeLevelOutline", "prestigeLevelTextR", "prestigeLevelTextG", "prestigeLevelTextB",
     "prestigeLevelTextTier", "prestigeLevelNumberAlpha", "prestigeLevelRankFont", "prestigeLevelRankFontSize",
     "prestigeLevelRankOutline", "prestigeLevelRankTextR", "prestigeLevelRankTextG", "prestigeLevelRankTextB",
-    "prestigeLevelRankTextA", "showFloatingXP", "xpFont", "xpFontSize", "xpColor", "xpColorR", "xpColorG",
+    "prestigeLevelRankTextA", "showFloatingXP", "showPrestigeLevelTooltip", "xpFont", "xpFontSize", "xpColor", "xpColorR", "xpColorG",
     "xpColorB", "xpDirection", "xpStackMode", "xpDisplayMode", "xpDuration", "xpAlpha", "xpScale", "xpOutline", "xpStackSpacing",
     "xpTravelDistance", "showAchievementToast", "toastPosition", "toastX", "toastY", "toastScale", "toastDuration",
     "toastAlpha", "toastFont", "toastFontSize", "toastBgR", "toastBgG", "toastBgB", "toastBgA", "toastBorderR",
@@ -6697,11 +6708,27 @@ end
 
 local function AddPrestigeLevelToTooltip(tooltip, unit)
     if not tooltip or not unit or IsSecretValue(unit) then return end
+    if not GetNotificationSettings().showPrestigeLevelTooltip then return end
     if type(UnitExists) ~= "function" or type(UnitIsPlayer) ~= "function" then return end
     local existsOK, exists = pcall(UnitExists, unit)
     if not existsOK or IsSecretValue(exists) or not exists then return end
     local playerOK, isPlayer = pcall(UnitIsPlayer, unit)
     if not playerOK or IsSecretValue(isPlayer) or not isPlayer then return end
+
+    -- The tooltip is drawn above the nameplate under the cursor. Keep it
+    -- click-through so it cannot eat mouse presses used for targeting/healing.
+    if tooltip.__foreverPrestigeMouseRestoreHooked
+        and type(tooltip.IsMouseEnabled) == "function"
+        and type(tooltip.EnableMouse) == "function" then
+        local mouseOK, mouseEnabled = pcall(tooltip.IsMouseEnabled, tooltip)
+        if mouseOK and not IsSecretValue(mouseEnabled) and type(mouseEnabled) == "boolean" then
+            if tooltip.__foreverPrestigeMouseWasEnabled == nil then
+                tooltip.__foreverPrestigeMouseWasEnabled = mouseEnabled
+            end
+            if mouseEnabled then pcall(tooltip.EnableMouse, tooltip, false) end
+        end
+    end
+
     local existingLine, existingText = FindPrestigeTooltipLine(tooltip)
 
     -- Detect the local player before requiring a readable character name.
@@ -6742,86 +6769,72 @@ local function AddPrestigeLevelToTooltip(tooltip, unit)
         if existingText and existingText:find("waiting for addon data", 1, true)
             and type(existingLine.SetText) == "function" then
             pcall(existingLine.SetText, existingLine, line)
-            if type(tooltip.Show) == "function" then pcall(tooltip.Show, tooltip) end
         end
         return
     end
     if type(tooltip.AddLine) == "function" then
-        local addOK = pcall(tooltip.AddLine, tooltip, line)
-        if addOK and type(tooltip.Show) == "function" then pcall(tooltip.Show, tooltip) end
+        pcall(tooltip.AddLine, tooltip, line)
     end
 end
 
 local function RefreshPrestigeTooltipForSender(sender)
-    if not GameTooltip or type(GameTooltip.IsShown) ~= "function"
-        or type(GameTooltip.GetUnit) ~= "function" then return end
+    if not GetNotificationSettings().showPrestigeLevelTooltip then return end
+    if not GameTooltip or type(GameTooltip.IsShown) ~= "function" then return end
     local shownOK, shown = pcall(GameTooltip.IsShown, GameTooltip)
     if not shownOK or not shown then return end
-    local unitOK, _, unit = pcall(GameTooltip.GetUnit, GameTooltip)
-    if not unitOK or not unit or IsSecretValue(unit) then return end
+    local unit = GameTooltip.__foreverPrestigeCurrentUnit
+    if not unit and type(GameTooltip.GetUnit) == "function" then
+        local unitOK, _, currentUnit = pcall(GameTooltip.GetUnit, GameTooltip)
+        if unitOK and not IsSecretValue(currentUnit) and type(currentUnit) == "string" then
+            unit = currentUnit
+        end
+    end
+    if not unit or IsSecretValue(unit) then return end
     local key = GetUnitPlayerKey(unit)
     if not PlayerKeysMatch(key, sender) then return end
     GameTooltip.__foreverPrestigeCurrentUnit = unit
-    if type(GameTooltip.SetUnit) == "function" then
-        pcall(GameTooltip.SetUnit, GameTooltip, unit)
-    end
+    -- The pending line is replaced in-place; rebuilding the tooltip with
+    -- SetUnit would make it flash under the mouse pointer.
+    pcall(AddPrestigeLevelToTooltip, GameTooltip, unit)
 end
 
 local function InstallPrestigeTooltipSharing()
     local register = C_ChatInfo and C_ChatInfo.RegisterAddonMessagePrefix or RegisterAddonMessagePrefix
     if type(register) == "function" then pcall(register, PRESTIGE_COMM_PREFIX) end
     if not GameTooltip or type(GameTooltip.HookScript) ~= "function" then return end
+    if GameTooltip.__foreverPrestigeTooltipHooksInstalled then return end
 
-    -- Capture the unit directly from SetUnit. GetUnit() is not consistently
-    -- populated on Forever's unit-frame tooltips, so relying on it alone makes
-    -- the line silently disappear.
+    -- OnHide restores the tooltip's original mouse state. Register this before
+    -- applying mouse pass-through so nameplates can always receive clicks.
+    local hideHookOK = pcall(GameTooltip.HookScript, GameTooltip, "OnHide", function(tooltip)
+        local previousMouseState = tooltip.__foreverPrestigeMouseWasEnabled
+        if previousMouseState ~= nil and type(tooltip.EnableMouse) == "function" then
+            pcall(tooltip.EnableMouse, tooltip, previousMouseState)
+        end
+        tooltip.__foreverPrestigeMouseWasEnabled = nil
+        tooltip.__foreverPrestigeCurrentUnit = nil
+    end)
+    GameTooltip.__foreverPrestigeMouseRestoreHooked = hideHookOK
+
+    -- Add the line once, immediately after Blizzard has populated the unit
+    -- tooltip. No per-frame polling, no tooltip Show(), and no SetUnit rebuilds.
     local function CaptureTooltipUnit(tooltip, unit)
         if not tooltip or IsSecretValue(unit) or type(unit) ~= "string" then return end
         tooltip.__foreverPrestigeCurrentUnit = unit
-    end
-
-    if type(hooksecurefunc) == "function" and type(GameTooltip.SetUnit) == "function" then
-        pcall(hooksecurefunc, GameTooltip, "SetUnit", CaptureTooltipUnit)
-    end
-
-    -- The tooltip may be rebuilt after SetUnit; poll only while it is visible
-    -- and re-add the line after Blizzard finishes refreshing its contents.
-    local elapsed = 0
-    local function EnsureCurrentUnitTooltip(tooltip, delta)
-        if not tooltip or type(tooltip.IsShown) ~= "function" then return end
-        elapsed = elapsed + (tonumber(delta) or 0)
-        if elapsed < 0.12 then return end
-        elapsed = 0
-        local shownOK, shown = pcall(tooltip.IsShown, tooltip)
-        if not shownOK or not shown then
-            tooltip.__foreverPrestigeCurrentUnit = nil
-            return
-        end
-
-        local unit = tooltip.__foreverPrestigeCurrentUnit
-        if not unit and type(tooltip.GetUnit) == "function" then
-            local unitOK, _, currentUnit = pcall(tooltip.GetUnit, tooltip)
-            if unitOK and not IsSecretValue(currentUnit) and type(currentUnit) == "string" then
-                unit = currentUnit
-            end
-        end
-        if not unit or IsSecretValue(unit) then return end
-        tooltip.__foreverPrestigeCurrentUnit = unit
+        if not GetNotificationSettings().showPrestigeLevelTooltip then return end
         pcall(AddPrestigeLevelToTooltip, tooltip, unit)
     end
 
-    local hook = GameTooltip.HookScript
-    local hookOK = pcall(hook, GameTooltip, "OnUpdate", EnsureCurrentUnitTooltip)
-    if type(GameTooltip.HookScript) == "function" then
-        pcall(GameTooltip.HookScript, GameTooltip, "OnHide", function(tooltip)
-            tooltip.__foreverPrestigeCurrentUnit = nil
-        end)
+    local hookOK = false
+    if type(hooksecurefunc) == "function" and type(GameTooltip.SetUnit) == "function" then
+        hookOK = pcall(hooksecurefunc, GameTooltip, "SetUnit", CaptureTooltipUnit)
     end
-    if not hookOK and type(Print) == "function" then
+    if hookOK then
+        GameTooltip.__foreverPrestigeTooltipHooksInstalled = true
+    elseif type(Print) == "function" then
         pcall(Print, "Prestige tooltip sharing unavailable on this client.")
     end
 end
-
 local eventFrame = CreateFrame("Frame")
 eventFrame:RegisterEvent("PLAYER_LOGIN")
 eventFrame:RegisterEvent("PLAYER_ENTERING_WORLD")

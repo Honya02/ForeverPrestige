@@ -82,24 +82,26 @@ tooltip_add = source.split("local function FindPrestigeTooltipLine", 1)[1].split
     "local function RefreshPrestigeTooltipForSender", 1
 )[0]
 require(
-    'pcall(hook, GameTooltip, "OnUpdate", EnsureCurrentUnitTooltip)' in tooltip_hook
-    and 'pcall(hooksecurefunc, GameTooltip, "SetUnit", CaptureTooltipUnit)' in tooltip_hook
+    'pcall(hooksecurefunc, GameTooltip, "SetUnit", CaptureTooltipUnit)' in tooltip_hook
     and "CaptureTooltipUnit" in tooltip_hook
-    and "elapsed < 0.12" in tooltip_hook
-    and "tooltip.__foreverPrestigeCurrentUnit" in tooltip_hook
-    and "FindPrestigeTooltipLine" in source
+    and 'pcall(hook, GameTooltip, "OnUpdate"' not in tooltip_hook
+    and "EnsureCurrentUnitTooltip" not in tooltip_hook
+    and "elapsed < 0.12" not in tooltip_hook
+    and 'pcall(AddPrestigeLevelToTooltip, tooltip, unit)' in tooltip_hook
+    and "tooltip.__foreverPrestigeMouseRestoreHooked = hideHookOK" in tooltip_hook
+    and 'pcall(tooltip.EnableMouse, tooltip, false)' in tooltip_add
     and 'lineText:find("Prestige Level:", 1, true)' in tooltip_add
-    and "waiting for addon data" in tooltip_add
-    and 'pcall(AddPrestigeLevelToTooltip, tooltip, unit)' in tooltip_hook,
-    "Prestige tooltip uses a throttled safe hook and replaces temporary peer placeholders",
+    and "waiting for addon data" in tooltip_add,
+    "Prestige tooltip is added once after SetUnit, uses no OnUpdate polling, and lets clicks pass through",
 )
 tooltip_refresh = source.split("local function RefreshPrestigeTooltipForSender", 1)[1].split(
     "local function InstallPrestigeTooltipSharing", 1
 )[0]
 require(
     "GameTooltip.__foreverPrestigeCurrentUnit = unit" in tooltip_refresh
-    and "GameTooltip.SetUnit, GameTooltip, unit" in tooltip_refresh,
-    "a received peer Prestige Level refreshes the hovered player's tooltip",
+    and "pcall(AddPrestigeLevelToTooltip, GameTooltip, unit)" in tooltip_refresh
+    and "GameTooltip.SetUnit" not in tooltip_refresh,
+    "a received peer Prestige Level replaces the pending tooltip line without rebuilding the tooltip",
 )
 
 hud_icon_fn = source.split("local function CreatePrestigeHUD", 1)[1].split(
@@ -1197,6 +1199,26 @@ require(
     and 'Above nameplate uses the killed unit\'s visible nameplate.' in level_floating_panel
     and 'previewUnit = NAMEPLATE_GUID_NAME_CACHE.GetUnitForGUID(guid)' in level_floating_panel,
     "Floating XP settings expose Fixed/Above nameplate modes and preview can use the current target's nameplate",
+)
+
+
+
+
+# Prestige tooltip sharing can be disabled independently from the addon.
+tooltip_add_check = source.split("local function AddPrestigeLevelToTooltip", 1)[1].split(
+    "local function RefreshPrestigeTooltipForSender", 1
+)[0]
+general_panel = source.split("local function BuildGeneralPanel", 1)[1].split(
+    "local function BuildBarPanel", 1
+)[0]
+require(
+    'profile.settings.showPrestigeLevelTooltip = profile.settings.showPrestigeLevelTooltip ~= false' in source
+    and '"showPrestigeLevelTooltip"' in source[source.index("local PROFILE_KEYS = {"):source.index("\\n}", source.index("local PROFILE_KEYS = {"))]
+    and 'Check(L.content, "Prestige Level in player tooltips"' in general_panel
+    and 'S().showPrestigeLevelTooltip = value' in general_panel
+    and 'if not value and GameTooltip' in general_panel
+    and 'if not GetNotificationSettings().showPrestigeLevelTooltip then return end' in tooltip_add_check,
+    "Prestige player-tooltip display is enabled by default and has an independent setting toggle",
 )
 
 print("All ForeverPrestige static regression checks passed.")
