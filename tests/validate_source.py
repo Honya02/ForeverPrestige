@@ -1229,4 +1229,17 @@ require(
     "Prestige player-tooltip display is enabled by default and has an independent setting toggle",
 )
 
+local local_player_tooltip_hook = source.split("local function InstallPrestigeTooltipSharing", 1)[1].split(
+    "local eventFrame = CreateFrame", 1
+)[0]
+require(
+    "local function AddLocalPlayerFrameTooltip()" in local_player_tooltip_hook
+    and 'pcall(AddPrestigeLevelToTooltip, tooltip, "player")' in local_player_tooltip_hook
+    and "HookLocalPlayerFrame(_G.PlayerFrame)" in local_player_tooltip_hook
+    and "HookLocalPlayerFrame(_G.PlayerFrameHealthBar)" in local_player_tooltip_hook
+    and "HookLocalPlayerFrame(_G.PlayerFrameManaBar)" in local_player_tooltip_hook
+    and "HookLocalPlayerFrame(_G.PlayerFramePortrait)" in local_player_tooltip_hook,
+    "the local PlayerFrame explicitly adds the local Prestige Level using the player token",
+)
+
 print("All ForeverPrestige static regression checks passed.")

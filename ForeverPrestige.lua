@@ -6970,6 +6970,32 @@ local function InstallPrestigeTooltipSharing()
         pcall(AddPrestigeLevelToTooltip, tooltip, unit)
     end
 
+    -- The local PlayerFrame is not guaranteed to call GameTooltip:SetUnit
+    -- with a readable "player" token on every Forever UI build. Hook its
+    -- hover path explicitly and use the literal local unit token, bypassing
+    -- restricted unit-identity checks used for other players.
+    local function AddLocalPlayerFrameTooltip()
+        if not GetNotificationSettings().showPrestigeLevelTooltip then return end
+        local tooltip = GameTooltip
+        if not tooltip or type(tooltip.IsShown) ~= "function" then return end
+        local shownOK, shown = pcall(tooltip.IsShown, tooltip)
+        if not shownOK or not shown then return end
+        MakeTooltipClickThrough(tooltip)
+        pcall(AddPrestigeLevelToTooltip, tooltip, "player")
+    end
+
+    local function HookLocalPlayerFrame(frame)
+        if not frame or type(frame.HookScript) ~= "function"
+            or frame.__foreverPrestigeLocalTooltipHooked then return end
+        local ok = pcall(frame.HookScript, frame, "OnEnter", AddLocalPlayerFrameTooltip)
+        if ok then frame.__foreverPrestigeLocalTooltipHooked = true end
+    end
+
+    HookLocalPlayerFrame(_G.PlayerFrame)
+    HookLocalPlayerFrame(_G.PlayerFrameHealthBar)
+    HookLocalPlayerFrame(_G.PlayerFrameManaBar)
+    HookLocalPlayerFrame(_G.PlayerFramePortrait)
+
     local hookOK = false
     if type(hooksecurefunc) == "function" and type(GameTooltip.SetUnit) == "function" then
         hookOK = pcall(hooksecurefunc, GameTooltip, "SetUnit", CaptureTooltipUnit)
