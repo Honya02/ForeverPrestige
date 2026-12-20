@@ -1231,6 +1231,8 @@ require(
     and 'frame.mobText = frame:CreateFontString(nil, "OVERLAY")' in source
     and 'frame:SetScript("OnUpdate", XP_FLOATING_FRAMES.UpdateFrame)' in source
     and "XP_FLOATING_FRAMES.AcquireFrame = function" in source
+    and "for item in pairs(XP_FLOATING_FRAMES.active) do" in floating_xp_fn
+    and "XP_FLOATING_ACTIVE" not in source
     and "local frame = XP_FLOATING_FRAMES.AcquireFrame()" in floating_xp_fn
     and 'frame:SetScript("OnUpdate", function(self, delta)' not in floating_xp_fn,
     "floating XP notifications reuse pooled frames and FontStrings instead of allocating UI objects for every XP event",

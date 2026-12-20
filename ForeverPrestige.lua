@@ -1442,7 +1442,7 @@ local function ShowFloatingPrestigeXP(amount, creatureName, targetUnit, targetGU
 
     local activeCount = 0
     local usedSlots = {}
-    for item in pairs(XP_FLOATING_ACTIVE) do
+    for item in pairs(XP_FLOATING_FRAMES.active) do
         if item and item:IsShown() then
             activeCount = activeCount + 1
             if item.xpStackIndex ~= nil then
