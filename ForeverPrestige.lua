@@ -1575,7 +1575,7 @@ local function ShowAchievementCelebration(achievement)
     local frame = CreateFrame("Frame", nil, UIParent)
     frame:SetFrameStrata("DIALOG")
     frame:SetFrameLevel(80)
-    frame:SetSize(360, 84)
+    frame:SetSize(360, 104)
     frame:SetScale(math.max(0.75, math.min(1.5, settings.toastScale or 1)))
     if settings.toastX ~= nil and settings.toastY ~= nil then
         frame:SetPoint("CENTER", UIParent, "CENTER", settings.toastX, settings.toastY)
@@ -1590,7 +1590,6 @@ local function ShowAchievementCelebration(achievement)
         end
     end
 
-    -- Keep the toast deliberately compact and uncluttered.
     local bg = frame:CreateTexture(nil, "BACKGROUND")
     bg:SetTexture("Interface\\Buttons\\WHITE8X8")
     bg:SetVertexColor(0.025, 0.025, 0.03, tonumber(settings.toastBgA) or 0.96)
@@ -1616,34 +1615,44 @@ local function ShowAchievementCelebration(achievement)
 
     local icon = frame:CreateTexture(nil, "ARTWORK")
     icon:SetTexture(achievement.icon or "Interface\\Icons\\INV_Misc_Note_01")
-    icon:SetSize(48, 48)
-    icon:SetPoint("LEFT", frame, "LEFT", 16, 0)
+    icon:SetSize(52, 52)
+    icon:SetPoint("LEFT", frame, "LEFT", 14, 0)
     icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
 
     local toastFont = XP_FONTS[tonumber(settings.toastFont) or 1] or XP_FONTS[1]
     local toastFontSize = math.max(9, math.min(24, tonumber(settings.toastFontSize) or 13))
+    local textLeft = 80
+    local textWidth = 264
 
+    -- Each label has its own fixed row; no anchors depend on another
+    -- FontString's measured height, preventing text overlap in the game client.
     local heading = frame:CreateFontString(nil, "OVERLAY")
-    heading:SetPoint("TOPLEFT", icon, "TOPRIGHT", 13, -5)
-    heading:SetWidth(270)
+    heading:SetPoint("TOPLEFT", frame, "TOPLEFT", textLeft, -12)
+    heading:SetWidth(textWidth)
+    heading:SetHeight(18)
     heading:SetJustifyH("LEFT")
-    heading:SetFont(toastFont.path, math.max(9, toastFontSize - 1), "OUTLINE")
+    heading:SetWordWrap(false)
+    heading:SetFont(toastFont.path, math.max(9, toastFontSize - 2), "OUTLINE")
     heading:SetText("ACHIEVEMENT UNLOCKED")
     heading:SetTextColor(1, 0.82, 0.30, 1)
 
     local name = frame:CreateFontString(nil, "OVERLAY")
-    name:SetPoint("TOPLEFT", heading, "BOTTOMLEFT", 0, -3)
-    name:SetWidth(270)
+    name:SetPoint("TOPLEFT", frame, "TOPLEFT", textLeft, -39)
+    name:SetWidth(textWidth)
+    name:SetHeight(20)
     name:SetJustifyH("LEFT")
-    name:SetFont(toastFont.path, toastFontSize + 1, "OUTLINE")
+    name:SetWordWrap(false)
+    name:SetFont(toastFont.path, math.min(16, toastFontSize + 1), "OUTLINE")
     name:SetText(achievement.name or "Achievement")
     name:SetTextColor(0.96, 0.94, 0.88, 1)
 
     local rewardXP = math.max(1, math.floor((tonumber(achievement.reward) or 0) * 0.1))
     local reward = frame:CreateFontString(nil, "OVERLAY")
-    reward:SetPoint("BOTTOMLEFT", icon, "BOTTOMRIGHT", 13, 1)
-    reward:SetWidth(270)
+    reward:SetPoint("TOPLEFT", frame, "TOPLEFT", textLeft, -70)
+    reward:SetWidth(textWidth)
+    reward:SetHeight(16)
     reward:SetJustifyH("LEFT")
+    reward:SetWordWrap(false)
     reward:SetFont(toastFont.path, math.max(8, toastFontSize - 3), "OUTLINE")
     reward:SetText("+" .. tostring(rewardXP) .. " Prestige XP")
     reward:SetTextColor(0.65, 0.88, 0.62, 1)
