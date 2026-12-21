@@ -2024,9 +2024,18 @@ local function CreatePrestigeHUD()
         bar:SetMinMaxValues(0, 1)
         bar:SetValue(0)
         bar:SetMovable(true)
-        bar:EnableMouse(false)
+        -- The XP bar opens the main Prestige window on click. Mouse input is
+        -- also used by the existing move mode, where dragging takes priority.
+        bar:EnableMouse(true)
         bar:RegisterForDrag("LeftButton")
         bar:SetClampedToScreen(true)
+        bar:SetScript("OnMouseUp", function(self, button)
+            if button == "LeftButton" and not self.moveMode then
+                if type(OpenPrestigeUI) == "function" then
+                    pcall(OpenPrestigeUI, nil, true)
+                end
+            end
+        end)
 
         -- Border: four edge textures outside the bar, thickness/color from settings.
         bar.edges = {}
